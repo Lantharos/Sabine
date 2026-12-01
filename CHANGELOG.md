@@ -1,4 +1,4 @@
-# Unreleased
+# Sabine 0.116
 
 - A window's background follows the desktop's light or dark appearance, so light windows no longer
   turn grey or dark while they open, close or fade. `.background_colors(light, dark)` sets one for
