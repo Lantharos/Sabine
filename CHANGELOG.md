@@ -1,3 +1,8 @@
+# Unreleased
+
+- On Linux, a global shortcut the desktop accepted without giving it keys, such as one another app
+  holds, is reported as not registered instead of silently never firing.
+
 # Sabine 0.116
 
 - A window's background follows the desktop's light or dark appearance, so light windows no longer
