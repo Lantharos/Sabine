@@ -115,7 +115,9 @@ async fn run_session(
     let bound = registrations
         .iter()
         .filter(|registration| {
-            let bound = accepted.iter().any(|(id, _)| *id == registration.id);
+            let bound = accepted
+                .iter()
+                .any(|(id, options)| *id == registration.id && has_trigger(options));
             if !bound {
                 report_shortcut_failure(events, registration, "the desktop did not bind it");
             }
@@ -169,6 +171,16 @@ async fn create_session(
         .ok_or("the portal did not open a shortcut session")?
         .try_clone()?;
     Ok(OwnedObjectPath::try_from(String::try_from(handle)?)?)
+}
+
+/// Whether the desktop gave a bound shortcut keys to press. A desktop lists
+/// every requested shortcut, including those it left without keys because
+/// another app holds them.
+fn has_trigger(options: &HashMap<String, OwnedVariant>) -> bool {
+    options
+        .get("trigger_description")
+        .and_then(|trigger| <&str>::try_from(&**trigger).ok())
+        .is_some_and(|trigger| !trigger.trim().is_empty())
 }
 
 /// The XDG shortcut trigger, such as `CTRL+SHIFT+space`.
