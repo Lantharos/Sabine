@@ -12,7 +12,6 @@ pub struct Color {
 impl Color {
     pub(crate) const WHITE: Self = Self::rgb(1.0, 1.0, 1.0);
     pub(crate) const TEXT: Self = Self::rgb(0.95, 0.95, 0.95);
-    pub(crate) const WINDOW: Self = Self::rgb8(17, 17, 19);
 
     /// Creates an opaque color from the same 8-bit channels used by CSS.
     pub const fn rgb8(r: u8, g: u8, b: u8) -> Self {
@@ -57,6 +56,31 @@ impl Color {
 
     pub(crate) fn linear_rgb(self) -> [f32; 3] {
         [self.r, self.g, self.b].map(srgb_to_linear)
+    }
+}
+
+/// A color for each of the desktop's light and dark appearances.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SchemeColor {
+    pub(crate) light: Color,
+    pub(crate) dark: Color,
+}
+
+impl SchemeColor {
+    pub(crate) const WINDOW: Self = Self {
+        light: Color::rgb8(250, 250, 249),
+        dark: Color::rgb8(17, 17, 19),
+    };
+
+    pub(crate) const fn same(color: Color) -> Self {
+        Self {
+            light: color,
+            dark: color,
+        }
+    }
+
+    pub(crate) const fn for_scheme(self, dark: bool) -> Color {
+        if dark { self.dark } else { self.light }
     }
 }
 

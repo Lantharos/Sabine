@@ -85,6 +85,7 @@ impl OsrNativeHost {
                     }
                 }),
                 accelerated_paint,
+                background_color: self.background_color(),
             },
         ) {
             Ok(launch) => launch,

@@ -13,6 +13,7 @@ use winit::{
 };
 
 use crate::osr::host::ui::chrome::resize_direction_at;
+use crate::window::style::Color;
 
 use super::OsrNativeHost;
 
@@ -370,6 +371,9 @@ impl OsrNativeHost {
             appearance_json(&appearance, backdrop)
         ));
         if desktop_changed {
+            if let Some(window) = &self.window {
+                window.request_redraw();
+            }
             let mut output = std::io::stdout().lock();
             let _ = writeln!(output, "{}", crate::window::appearance_line(&appearance));
             let _ = output.flush();
@@ -380,6 +384,13 @@ impl OsrNativeHost {
         self.published_appearance
             .or_else(|| self.current_appearance())
             .map(|(appearance, _)| appearance)
+    }
+
+    /// The window's background for the desktop's current appearance.
+    pub(in crate::osr::host) fn background_color(&self) -> Color {
+        self.config
+            .background_color
+            .for_scheme(self.appearance().is_none_or(|appearance| appearance.dark))
     }
 
     pub(in crate::osr::host) fn appearance_json(&self) -> serde_json::Value {

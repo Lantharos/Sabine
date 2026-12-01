@@ -224,6 +224,7 @@ Every builder method takes `self` and returns `Self`, so calls chain. A window t
 | --- | --- |
 | `transparent(bool)` | A transparent window. `false` also removes the background effect and blur region |
 | `background_color(SabineColor)` | The color before the first frame and behind Sabine's own surfaces |
+| `background_colors(light, dark)` | The same, one color for each of the desktop's appearances |
 | `splash(bool)` | Shows Sabine's loading screen when the page takes longer than 1.5 seconds to appear |
 | `splash_after(Duration)` | The same, after another delay |
 | `glass()` | `background_effect(WindowBackgroundEffect::Glass)` |

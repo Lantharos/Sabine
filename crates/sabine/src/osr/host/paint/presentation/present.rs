@@ -106,7 +106,7 @@ impl OsrNativeHost {
     /// window with Sabine's rounded chrome draws its tinted backdrop, which
     /// leaves the corners clear.
     fn fill_backdrop(&self, list: &mut DisplayList, width: f32, height: f32) {
-        let background = self.config.background_color;
+        let background = self.background_color();
         let opaque_swapchain = self
             .renderer
             .as_ref()
@@ -150,7 +150,7 @@ impl OsrNativeHost {
                     y: rect.y as f32,
                     width: rect.width as f32,
                     height: rect.height as f32,
-                    color: self.config.background_color,
+                    color: self.background_color(),
                 });
             }
         }

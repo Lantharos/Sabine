@@ -353,12 +353,14 @@ The background color is what the window shows before the page has painted: behin
 it loads, on Sabine's loading screen, and around the last frame while the page catches up with a
 resize. Chromium
 also uses it as the page's default background, so an opaque window never flashes another color
-before the page's styles apply. The default is `#111113`.
+before the page's styles apply. It follows the desktop's light or dark appearance: the defaults are
+`#fafaf9` and `#111113`.
 
-Set it to your page's background:
+Set it to your page's background, once for both appearances or once for each:
 
 ```rust
 window.background_color(SabineColor::rgb8(250, 249, 247))
+window.background_colors(SabineColor::rgb8(250, 249, 247), SabineColor::rgb8(24, 24, 27))
 ```
 
 `SabineColor::rgb8` and `SabineColor::rgba8` take the same 8-bit channels as CSS, and

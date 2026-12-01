@@ -247,7 +247,10 @@ fn spawn_osr_host_child(
         "always_on_top": config.always_on_top,
         "overlay": config.overlay,
         "transparent": config.transparent,
-        "background_color": config.background_color.to_rgba8(),
+        "background_color": {
+            "light": config.background_color.light.to_rgba8(),
+            "dark": config.background_color.dark.to_rgba8(),
+        },
         "splash_delay_ms": config.splash.map(|delay| delay.as_millis() as u64),
         "background_effect": config.background_effect.as_str(),
         "backdrop_role": config.backdrop.role.as_str(),

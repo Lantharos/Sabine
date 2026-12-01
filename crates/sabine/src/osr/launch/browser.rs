@@ -8,12 +8,15 @@ use crate::host::browser_profile_dir;
 #[cfg(target_os = "linux")]
 use crate::host::ld_library_path;
 use crate::osr::transport::IpcEndpoint;
+use crate::window::style::Color;
 
 pub(crate) struct CefViewport {
     pub(in crate::osr) page: crate::osr::host::viewport::PageViewport,
     pub(crate) frame_rate: u32,
     pub(crate) accelerated_paint: bool,
     pub(crate) parent_window: Option<u64>,
+    /// What the browser paints where the page has no background of its own.
+    pub(crate) background_color: Color,
 }
 
 /// How a window's browser starts: in a Chromium of the window's own, or in
@@ -67,6 +70,7 @@ pub(crate) fn browser_launch(
         &binary_dir,
         &profile,
         config,
+        viewport.background_color,
         &window,
     )?;
     Ok(BrowserLaunch {
@@ -115,7 +119,7 @@ fn window_switches(
         .into(),
         format!(
             "--sabine-background-color={}",
-            config.background_color.to_opaque_argb_hex()
+            viewport.background_color.to_opaque_argb_hex()
         )
         .into(),
     ]);
@@ -160,6 +164,7 @@ fn own_browser_command(
     binary_dir: &Path,
     cache_dir: &Path,
     config: &crate::osr::host::OsrHostConfig,
+    background_color: Color,
     window: &[OsString],
 ) -> Result<Command, String> {
     #[cfg(target_os = "linux")]
@@ -211,7 +216,7 @@ fn own_browser_command(
         if config.transparent {
             "0x00000000".to_string()
         } else {
-            config.background_color.to_opaque_argb_hex()
+            background_color.to_opaque_argb_hex()
         }
     ));
     command.stdin(Stdio::null());

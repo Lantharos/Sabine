@@ -5,12 +5,12 @@ use std::time::Instant;
 use crate::render::{
     DisplayList, RectCommand, RoundedRectCommand, TextAlign, TextCommand, TextWeight,
 };
-use crate::window::style::Color;
 
 use crate::osr::host::native::OsrNativeHost;
 use crate::osr::host::types::{
     LOADING_ANIMATION_INTERVAL, LOADING_MESSAGE_INTERVAL, NativeLoading,
 };
+use crate::osr::host::ui::surface::Palette;
 use messages::loading_message;
 
 impl OsrNativeHost {
@@ -22,6 +22,7 @@ impl OsrNativeHost {
         height: f32,
         opacity: f32,
     ) {
+        let text = Palette::new(self.appearance()).text;
         let content_y = self.titlebar_height();
         let content_height = (height - content_y).max(1.0);
         list.push(RectCommand {
@@ -29,7 +30,7 @@ impl OsrNativeHost {
             y: content_y,
             width,
             height: content_height,
-            color: self.config.background_color.opacity(opacity),
+            color: self.background_color().opacity(opacity),
         });
         let center_y = content_y + content_height * 0.5;
         list.push(TextCommand {
@@ -45,7 +46,7 @@ impl OsrNativeHost {
             height: 24.0,
             size: 14.0,
             line_height: 20.0,
-            color: Color::TEXT.opacity(0.78 * opacity),
+            color: text.opacity(0.78 * opacity),
             align: TextAlign::Center,
             weight: TextWeight::Regular,
         });
@@ -61,7 +62,7 @@ impl OsrNativeHost {
                 width: (track_width - 16.0) / 3.0,
                 height: 3.0,
                 radius: 2.0,
-                color: Color::TEXT.opacity(dot_opacity * opacity),
+                color: text.opacity(dot_opacity * opacity),
             });
         }
     }

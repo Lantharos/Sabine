@@ -11,7 +11,7 @@ use sabine_platform::{
 use crate::osr::protocol::{
     control_regions_from_json, lifecycle_from_json, rects_from_json, regions_from_json,
 };
-use crate::window::style::Color;
+use crate::window::style::{Color, SchemeColor};
 use crate::{SabineLifecyclePolicy, SabineWindowChrome, SabineWindowControlRegion};
 
 #[derive(Clone, Debug)]
@@ -43,7 +43,7 @@ pub(crate) struct OsrHostConfig {
     pub always_on_top: bool,
     pub overlay: Option<crate::SabineOverlay>,
     pub transparent: bool,
-    pub background_color: Color,
+    pub background_color: SchemeColor,
     pub splash: Option<Duration>,
     pub background_effect: WindowBackgroundEffect,
     pub backdrop: WindowBackdrop,
@@ -195,7 +195,7 @@ impl OsrHostConfig {
                 .get("transparent")
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(false),
-            background_color: color_value(&value, "background_color")?,
+            background_color: scheme_color_value(&value, "background_color")?,
             splash: value
                 .get("splash_delay_ms")
                 .and_then(serde_json::Value::as_u64)
@@ -293,6 +293,16 @@ impl OsrHostConfig {
     }
 }
 
+fn scheme_color_value(value: &serde_json::Value, key: &str) -> Result<SchemeColor, String> {
+    let colors = value
+        .get(key)
+        .ok_or_else(|| format!("OSR host config missing {key}"))?;
+    Ok(SchemeColor {
+        light: color_value(colors, "light")?,
+        dark: color_value(colors, "dark")?,
+    })
+}
+
 fn color_value(value: &serde_json::Value, key: &str) -> Result<Color, String> {
     let components = value
         .get(key)
@@ -342,7 +352,7 @@ mod tests {
             "host_binary": "/runtime/sabine-host",
             "url": "sabine://app/index.html",
             "app_id": "com.example.notes",
-            "background_color": [0, 0, 0, 255],
+            "background_color": { "light": [255, 255, 255, 255], "dark": [0, 0, 0, 255] },
             "bridge_policy": { "enabled": true },
             "dev_mode": false,
         });

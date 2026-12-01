@@ -10,7 +10,7 @@ use sabine_runtime::RuntimeConfig;
 use sabine_service::AppUpdateConfig;
 
 use crate::launch::browser::BrowserOptions;
-use crate::window::style::Color;
+use crate::window::style::SchemeColor;
 use crate::{SabineError, SabineResult};
 
 /// How long a launching window with a loading screen waits before showing it.
@@ -60,7 +60,7 @@ pub(crate) struct SabineWindowConfig {
     #[cfg(target_os = "linux")]
     pub desktop_entry: Option<String>,
     pub transparent: bool,
-    pub background_color: Color,
+    pub background_color: SchemeColor,
     /// How long a launching window waits for its page before showing Sabine's
     /// loading screen. Without it, the window appears with its first frame.
     pub splash: Option<Duration>,
@@ -141,7 +141,7 @@ impl Default for SabineWindowConfig {
             #[cfg(target_os = "linux")]
             desktop_entry: None,
             transparent: false,
-            background_color: Color::WINDOW,
+            background_color: SchemeColor::WINDOW,
             splash: None,
             chrome: SabineWindowChrome::System,
             titlebar_overlay: false,

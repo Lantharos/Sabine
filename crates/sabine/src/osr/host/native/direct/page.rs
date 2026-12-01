@@ -230,7 +230,7 @@ impl OsrNativeHost {
         let Some(direct) = &self.direct else {
             return;
         };
-        let [red, green, blue, alpha] = self.config.background_color.to_rgba8();
+        let [red, green, blue, alpha] = self.background_color().to_rgba8();
         let backdrop = if self.config.transparent {
             Backdrop {
                 color: [red, green, blue, alpha],

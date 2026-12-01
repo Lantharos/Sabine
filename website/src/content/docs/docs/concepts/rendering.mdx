@@ -171,7 +171,7 @@ Windows are opaque unless they are transparent: `.transparent(true)`, or a backg
 - On Windows, transparent windows have no redirection bitmap, so the page's pixels reveal the native backdrop through DirectComposition.
 - On Wayland, the window's opaque region tells the compositor which parts need no blending. The Linux first-frame buffer is drawn only under the opaque region.
 
-The window's background color is used before the first frame, under the opaque region and by Sabine's loading screen. It is passed to Chromium too, so the page doesn't jump from a different surface color before the document paints. Set it with `.background_color(SabineColor::rgb8(r, g, b))`; the default is `#111113`.
+The window's background color is used before the first frame, under the opaque region and by Sabine's loading screen. It follows the desktop's light or dark appearance, so a light window never shows a dark surface while it opens, closes or fades. It is passed to Chromium too, so the page doesn't jump from a different surface color before the document paints. Set one color with `.background_color(SabineColor::rgb8(r, g, b))`, or one for each appearance with `.background_colors(light, dark)`; the defaults are `#fafaf9` and `#111113`.
 
 Native video plays on a surface beneath the page, so it needs a transparent window. See [Glass and effects](/docs/windows/glass-and-effects/) and [Native video](/docs/web/native-video/).
 

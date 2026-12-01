@@ -21,6 +21,7 @@ use super::{
     SabineWindowControlAction, SabineWindowControlRegion,
 };
 use crate::window::origins::{allow_origin, allow_url_origin};
+use crate::window::style::SchemeColor;
 pub use app_chrome::AppChrome;
 
 impl SabineWindow {
@@ -223,9 +224,17 @@ impl SabineWindow {
     }
 
     /// Sets the app's natural background used before its first web frame and
-    /// by Sabine's native startup and resume surfaces.
+    /// by Sabine's native startup and resume surfaces, in both light and dark
+    /// appearances.
     pub fn background_color(mut self, color: SabineColor) -> Self {
-        self.config.background_color = color;
+        self.config.background_color = SchemeColor::same(color);
+        self
+    }
+
+    /// Sets the app's natural background for the desktop's light and dark
+    /// appearances. The window follows the appearance as it changes.
+    pub fn background_colors(mut self, light: SabineColor, dark: SabineColor) -> Self {
+        self.config.background_color = SchemeColor { light, dark };
         self
     }
 
