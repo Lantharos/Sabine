@@ -143,6 +143,21 @@ impl OsrNativeHost {
         self.wheel_at_pointer(0, dy, modifiers);
     }
 
+    /// Rotations reach pages as `touchpad.rotate`, in degrees clockwise, since
+    /// no web event carries a touchpad's rotation.
+    pub(in crate::osr::host) fn forward_rotation(&self, counterclockwise: f32) {
+        if counterclockwise == 0.0 {
+            return;
+        }
+        let Some((x, y)) = self.content_position(self.cursor_x, self.cursor_y) else {
+            return;
+        };
+        self.send_control(format!(
+            "rotate\t{{\"degrees\":{},\"x\":{x},\"y\":{y}}}\n",
+            -counterclockwise
+        ));
+    }
+
     fn wheel_at_pointer(&self, dx: i32, dy: i32, modifiers: u32) {
         if dx == 0 && dy == 0 {
             return;

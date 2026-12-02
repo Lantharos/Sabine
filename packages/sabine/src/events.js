@@ -18,6 +18,7 @@ export const events = {
   displaysChanged: on("system.displays"),
   storeChanged: on("store.changed"),
   pen: on("pen.state"),
+  touchpadRotate: on("touchpad.rotate"),
   notificationClick: on("notification.click"),
   notificationClose: on("notification.close"),
   notificationError: on("notification.error"),

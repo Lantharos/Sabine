@@ -112,6 +112,10 @@ void SabineOsrHandler::HandleControlLine(
     EmitPrimaryEvent("pen.state", parts[1]);
     return;
   }
+  if (parts.size() == 2 && parts[0] == "rotate") {
+    EmitPrimaryEvent("touchpad.rotate", parts[1]);
+    return;
+  }
   if (parts.size() == 3 && parts[0] == "paint_release") {
     ReleaseSharedPaint(
         static_cast<uint32_t>(std::strtoul(parts[1].c_str(), nullptr, 10)),

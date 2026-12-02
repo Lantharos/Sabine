@@ -1,3 +1,8 @@
+# Sabine 0.118
+
+- Pages on Linux and macOS hear two fingers turning on a touchpad through `events.touchpadRotate`, in degrees
+  clockwise around the pointer, for rotating a canvas or a map.
+
 # Sabine 0.117
 
 - Windows on Kestrel hear when their glass is Rina, clear glass that bends what is behind them

@@ -69,6 +69,15 @@ export interface PenEvent {
   tiltY: number | null;
 }
 
+/** Two fingers turning on a touchpad, sent as they turn. */
+export interface TouchpadRotateEvent {
+  /** How far they turned since the last event, clockwise. */
+  degrees: number;
+  /** The pointer, in CSS pixels from the page's top left. */
+  x: number;
+  y: number;
+}
+
 /** A desktop notification the window showed, by its `id`. */
 export interface NotificationEvent {
   id: string;
@@ -103,6 +112,7 @@ export declare const events: {
   displaysChanged: Listen<Display[]>;
   storeChanged: Listen<StoreChangedEvent>;
   pen: Listen<PenEvent>;
+  touchpadRotate: Listen<TouchpadRotateEvent>;
   notificationClick: Listen<NotificationClickEvent>;
   notificationClose: Listen<NotificationEvent>;
   notificationError: Listen<NotificationErrorEvent>;

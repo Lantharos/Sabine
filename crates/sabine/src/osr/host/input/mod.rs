@@ -167,6 +167,7 @@ impl ApplicationHandler for OsrNativeHost {
                 if self.popup_menu.is_some() || self.sheets.is_open() => {}
             WindowEvent::MouseWheel { delta, .. } => self.forward_mouse_wheel(delta),
             WindowEvent::PinchGesture { delta, .. } => self.forward_pinch(delta),
+            WindowEvent::RotationGesture { delta, .. } => self.forward_rotation(delta),
             WindowEvent::DragEntered { id, position } if !self.clipboard_owns_drops() => {
                 self.drag_entered(event_loop, id, position);
             }

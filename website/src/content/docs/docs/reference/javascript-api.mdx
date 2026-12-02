@@ -248,6 +248,7 @@ events.appearanceChanged(({ colorScheme }) => applyTheme(colorScheme));
 | `rendererCrashed` | `RendererCrashedEvent` | The page's or a guest's renderer stopped. |
 | `storeChanged` | `StoreChangedEvent` | A key of the [store](#store) changed, from any window or the app's Rust side. |
 | `pen` | `PenEvent` | A pen or its eraser comes near the screen or leaves it, touches or lifts, a barrel button goes down or up, or the pen tilts. |
+| `touchpadRotate` | `TouchpadRotateEvent` | Two fingers turn on a touchpad, on Linux and macOS. |
 | `notificationClick` | `NotificationClickEvent` | A desktop notification the window showed, or one of its buttons, was clicked. |
 | `notificationClose` | `NotificationEvent` | One of its notifications was dismissed or closed. |
 | `notificationError` | `NotificationErrorEvent` | One of its notifications could not be shown. |
@@ -328,6 +329,12 @@ interface PenEvent {
   buttons: number; // 1 is the barrel button, 2 the second one
   tiltX: number | null; // degrees toward the right, -90 to 90; null when the pen doesn't tell
   tiltY: number | null; // degrees toward the user, -90 to 90; null when the pen doesn't tell
+}
+
+interface TouchpadRotateEvent {
+  degrees: number; // turned since the last event, clockwise
+  x: number; // the pointer, in CSS pixels from the page's top left
+  y: number;
 }
 ```
 
