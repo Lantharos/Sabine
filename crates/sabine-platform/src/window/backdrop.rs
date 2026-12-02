@@ -35,6 +35,7 @@ pub enum BackdropPreference {
     Luca,
     Maris,
     Niko,
+    Rina,
 }
 
 impl BackdropPreference {
@@ -44,6 +45,7 @@ impl BackdropPreference {
             "luca" => Some(Self::Luca),
             "maris" => Some(Self::Maris),
             "niko" => Some(Self::Niko),
+            "rina" => Some(Self::Rina),
             _ => None,
         }
     }
@@ -54,22 +56,25 @@ impl BackdropPreference {
             Self::Luca => "luca",
             Self::Maris => "maris",
             Self::Niko => "niko",
+            Self::Rina => "rina",
         }
     }
 }
 
 /// The material a window's glass has. On Kestrel, Luca is a blur of what is
 /// behind the window, Maris the desktop's surface colour over a wide blur of
-/// the wallpaper and Niko a blur of what is behind the window in the
-/// lightness of the surface colour. Maris and Niko already are the whole
-/// surface, so pages draw no tint of their own over them. Everywhere else
-/// glass is Luca.
+/// the wallpaper, Niko a blur of what is behind the window in the
+/// lightness of the surface colour and Rina clear glass that bends what is
+/// behind the window through a bevel along its edge. Maris and Niko already
+/// are the whole surface, so pages draw no tint of their own over them, and
+/// over Rina they draw a light one. Everywhere else glass is Luca.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BackdropMaterial {
     #[default]
     Luca,
     Maris,
     Niko,
+    Rina,
 }
 
 impl BackdropMaterial {
@@ -78,6 +83,7 @@ impl BackdropMaterial {
             Self::Luca => "luca",
             Self::Maris => "maris",
             Self::Niko => "niko",
+            Self::Rina => "rina",
         }
     }
 }

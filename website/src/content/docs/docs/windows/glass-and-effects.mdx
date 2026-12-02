@@ -99,14 +99,15 @@ Any effect other than `None` turns on transparency, as `.glass()` does.
   </TabItem>
 </Tabs>
 
-## Luca, Maris and Niko on Kestrel
+## Glass materials on Kestrel
 
-Kestrel, the desktop of Luft, draws glass as one of three materials: Luca, a blur of what is behind
+Kestrel, the desktop of Luft, draws glass as one of four materials: Luca, a blur of what is behind
 the window or only of the wallpaper; Maris, the desktop's surface colour over a wide blur of the
-wallpaper, covering most of it; and Niko, a blur of what is behind the window in the lightness of
-the surface colour. People choose one for app windows and one for panels and menus. Maris and Niko
-already are the whole surface, so a page draws no tint of its own over them, while over Luca it
-keeps the translucent backgrounds that make text readable.
+wallpaper, covering most of it; Niko, a blur of what is behind the window in the lightness of the
+surface colour; and Rina, clear glass that bends what is behind the window through a bevel along its
+edge. People choose one for app windows and one for panels and menus. Maris and Niko already are the
+whole surface, so a page draws no tint of its own over them. Over Luca it keeps the translucent
+backgrounds that make text readable, and over Rina a much lighter one, so the glass stays clear.
 
 Pages hear which material their window's glass has as `backdrop` in
 [`system.appearance()`](/docs/desktop/appearance-and-shell/), and through
@@ -132,6 +133,10 @@ events.appearanceChanged(applyBackdrop);
 [data-backdrop="niko"] .sidebar {
   background: transparent;
 }
+
+[data-backdrop="rina"] .sidebar {
+  background: rgb(20 20 24 / 0.12);
+}
 ```
 
 `.backdrop(role, preference)` says what the glass is for and which material the window would like:
@@ -152,6 +157,7 @@ window.glass().backdrop(BackdropRole::Transient, BackdropPreference::User)
 | `BackdropPreference::User` | What people chose for the role, the default |
 | `BackdropPreference::Maris` | Maris |
 | `BackdropPreference::Niko` | Niko, which blurs only the wallpaper whenever people's Luca does |
+| `BackdropPreference::Rina` | Rina, which shows only the wallpaper whenever people's Luca blurs only the wallpaper |
 | `BackdropPreference::Luca` | Luca, which blurs only the wallpaper whenever people's Luca does, such as while the power saver is on |
 
 Sabine speaks Kestrel's `kestrel_glass_v1` protocol for this. On other desktops, and on other

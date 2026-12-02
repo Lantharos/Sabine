@@ -1,5 +1,8 @@
 # Unreleased
 
+- Windows on Kestrel hear when their glass is Rina, clear glass that bends what is behind them
+  through a bevel along their edge, as `backdrop: "rina"`, and can ask for it with
+  `BackdropPreference::Rina`. Pages draw a much lighter tint over Rina than over Luca.
 - On Linux, a global shortcut the desktop accepted without giving it keys, such as one another app
   holds, is reported as not registered instead of silently never firing.
 

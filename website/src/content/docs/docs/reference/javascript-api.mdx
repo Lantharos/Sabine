@@ -1225,7 +1225,7 @@ const system: {
 interface SystemAppearance {
   colorScheme: "light" | "dark";
   accentColor: string | null; // "#rrggbb" where the desktop has one
-  backdrop: "luca" | "maris" | "niko";
+  backdrop: "luca" | "maris" | "niko" | "rina";
 }
 
 interface PowerState {
@@ -1235,7 +1235,7 @@ interface PowerState {
 ```
 
 The desktop's light or dark preference and accent color, and the material of the window's glass,
-see [Luca, Maris and Niko on Kestrel](/docs/windows/glass-and-effects/#luca-maris-and-niko-on-kestrel). Pages also get the accent color as the
+see [Glass materials on Kestrel](/docs/windows/glass-and-effects/#glass-materials-on-kestrel). Pages also get the accent color as the
 `--sabine-accent-color` CSS property, and hear about changes through `events.appearanceChanged`.
 
 ```ts

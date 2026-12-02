@@ -26,16 +26,19 @@
   <interface name="kestrel_glass_manager_v1" version="1">
     <description summary="the material of a surface's glass">
       Glass is the part of a surface a client asks to blur through
-      ext_background_effect_v1. Kestrel draws it as one of three materials:
+      ext_background_effect_v1. Kestrel draws it as one of four materials:
       Luca, a blur of what is behind the surface or only of the wallpaper;
       Maris, the desktop's surface colour over a wide blur of the wallpaper
-      that covers most of it; and Niko, a blur of what is behind the surface
-      that takes the lightness of the surface colour.
+      that covers most of it; Niko, a blur of what is behind the surface
+      that takes the lightness of the surface colour; and Rina, clear glass
+      that shows what is behind the surface, or only the wallpaper, and
+      bends it through a bevel along its outline.
 
       Through a glass object, a client says what kind of surface the glass
       belongs to and which material it would like, and hears which material
-      the glass has. A client draws its own tint over Luca glass, and none
-      over Maris or Niko glass, which already are the whole surface.
+      the glass has. A client draws its own tint over Luca and Rina glass,
+      and none over Maris or Niko glass, which already are the whole
+      surface.
     </description>
 
     <enum name="error">
@@ -80,6 +83,7 @@
       <entry name="luca" value="1" summary="Luca"/>
       <entry name="maris" value="2" summary="Maris"/>
       <entry name="niko" value="3" summary="Niko"/>
+      <entry name="rina" value="4" summary="Rina"/>
     </enum>
 
     <enum name="material">
@@ -89,6 +93,8 @@
              summary="the surface colour over a wide blur of the wallpaper"/>
       <entry name="niko" value="2"
              summary="a blur of what is behind, or of the wallpaper only, in the lightness of the surface colour"/>
+      <entry name="rina" value="3"
+             summary="what is behind, or the wallpaper only, unblurred and bent through a bevel along the outline"/>
     </enum>
 
     <request name="destroy" type="destructor">
@@ -105,8 +111,8 @@
 
     <request name="set_preference">
       <description summary="ask for a material">
-        Maris is always granted. Luca and Niko are granted too, and then blur
-        only the wallpaper whenever the person's Luca glass does, such as
+        Maris is always granted. Luca, Niko and Rina are granted too, and then
+        blur only the wallpaper whenever the person's Luca glass does, such as
         while the power saver is on. The default is user.
       </description>
       <arg name="preference" type="uint" enum="preference"/>

@@ -4,12 +4,14 @@ export interface SystemAppearance {
   accentColor: string | null;
   /**
    * The material of the window's glass. On Kestrel, `"maris"` is the
-   * desktop's surface colour over a wide blur of the wallpaper and `"niko"` a
-   * blur of what is behind the window in the lightness of the surface colour.
-   * Both already are the whole surface, so pages draw no tint of their own
-   * over them. Everywhere else glass is `"luca"`.
+   * desktop's surface colour over a wide blur of the wallpaper, `"niko"` a
+   * blur of what is behind the window in the lightness of the surface colour
+   * and `"rina"` clear glass that bends what is behind the window through a
+   * bevel along its edge. Maris and Niko already are the whole surface, so
+   * pages draw no tint of their own over them, and over Rina a light one.
+   * Everywhere else glass is `"luca"`.
    */
-  backdrop: "luca" | "maris" | "niko";
+  backdrop: "luca" | "maris" | "niko" | "rina";
 }
 
 /** A rectangle of the desktop in physical pixels. */
