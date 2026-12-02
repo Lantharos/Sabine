@@ -165,5 +165,20 @@ pub(crate) async fn urls_within_reach(urls: Vec<String>) -> Result<Vec<String>, 
 }
 
 fn file_path(url: &str) -> Option<PathBuf> {
-    url::Url::parse(url).ok()?.to_file_path().ok()
+    let url = url::Url::parse(url).ok()?;
+    (url.scheme() == "file").then(|| url.to_file_path().ok())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::file_path;
+
+    #[test]
+    fn only_file_urls_name_files() {
+        assert_eq!(
+            file_path("file:///home/me/notes.txt"),
+            Some("/home/me/notes.txt".into())
+        );
+        assert_eq!(file_path("notes://localhost:5173/open/1"), None);
+    }
 }
