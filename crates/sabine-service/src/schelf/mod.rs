@@ -1,6 +1,7 @@
 //! Apps that come from schelf.store: its update feeds, signed by store keys
 //! the built-in root vouches for, its rollouts, and its revocation list.
 
+mod hybrid;
 mod keys;
 mod notices;
 #[cfg(target_os = "linux")]
@@ -16,9 +17,8 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use ed25519_dalek::VerifyingKey;
-
 use crate::{AppReleaseManifest, ServiceResult};
+use hybrid::HybridKey;
 use keys::{Envelope, StoreKeys, untrusted};
 pub use notices::StoreNotice;
 pub use notices::installed_by_store;
@@ -51,7 +51,7 @@ pub(crate) fn update_download_url(url: &str) -> String {
 /// What Sabine keeps of Schelf's signed files, under `directory`.
 pub(crate) struct Trust {
     directory: PathBuf,
-    root: VerifyingKey,
+    root: HybridKey,
     fetch: Fetch,
 }
 

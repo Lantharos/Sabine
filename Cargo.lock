@@ -3577,6 +3577,7 @@ dependencies = [
 name = "sabine-service"
 version = "0.117.0"
 dependencies = [
+ "aws-lc-rs",
  "base64",
  "clap",
  "dirs",

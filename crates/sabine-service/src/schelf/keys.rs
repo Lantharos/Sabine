@@ -1,10 +1,9 @@
 use std::{collections::BTreeMap, time::SystemTime};
 
-use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
-use crate::release::signing::{app_release_signed_by, decode_array};
+use super::hybrid::HybridKey;
+use crate::release::signing::app_release_payload;
 use crate::{AppReleaseManifest, ServiceError, ServiceResult};
 
 const ROOT_KEY: &str = include_str!("../../schelf-root-key.txt");
@@ -17,9 +16,8 @@ pub(crate) struct Envelope {
 }
 
 impl Envelope {
-    fn verifies(&self, key: &VerifyingKey, body: &[u8]) -> bool {
-        decode_array::<64>(&self.sig, "signature")
-            .is_ok_and(|signature| key.verify(body, &Signature::from_bytes(&signature)).is_ok())
+    fn verifies(&self, key: &HybridKey, body: &[u8]) -> bool {
+        key.signed(body, &self.sig)
     }
 }
 
@@ -43,26 +41,26 @@ struct StoreKeyEntry {
 /// The store signing keys the root vouches for at one moment.
 pub(crate) struct StoreKeys {
     pub issued: SystemTime,
-    keys: BTreeMap<String, VerifyingKey>,
+    keys: BTreeMap<String, HybridKey>,
 }
 
 impl StoreKeys {
     /// Reads `store-keys.json`, keeping the keys that `root` signed, that
     /// aren't revoked and that are valid at `now`.
     pub fn verify(
-        root: &VerifyingKey,
+        root: &HybridKey,
         body: &[u8],
         envelope: &Envelope,
         now: SystemTime,
     ) -> ServiceResult<Self> {
-        if envelope.key != key_id(root) || !envelope.verifies(root, body) {
+        if envelope.key != root.id() || !envelope.verifies(root, body) {
             return Err(untrusted(
                 "store-keys.json isn't signed by the Schelf root key",
             ));
         }
         let file: StoreKeysFile = serde_json::from_slice(body)
             .map_err(|error| untrusted(&format!("store-keys.json is invalid: {error}")))?;
-        if file.version != 1 {
+        if file.version != 2 {
             return Err(untrusted(&format!(
                 "store-keys.json has unsupported version {}",
                 file.version
@@ -77,7 +75,7 @@ impl StoreKeys {
                 continue;
             }
             let key = verifying_key(&entry.public_key)?;
-            if key_id(&key) != entry.id {
+            if key.id() != entry.id {
                 return Err(untrusted(&format!(
                     "store key {} doesn't match its public key",
                     entry.id
@@ -101,29 +99,19 @@ impl StoreKeys {
     /// Whether a current store key signed the update feed `release`: the one
     /// it names, or any of them when it names none.
     pub fn signed_feed(&self, release: &AppReleaseManifest) -> bool {
+        let Ok(payload) = app_release_payload(release) else {
+            return false;
+        };
+        let signed = |key: &HybridKey| key.signed(&payload, &release.signature);
         match &release.key {
-            Some(id) => self
-                .keys
-                .get(id)
-                .is_some_and(|key| app_release_signed_by(release, key)),
-            None => self
-                .keys
-                .values()
-                .any(|key| app_release_signed_by(release, key)),
+            Some(id) => self.keys.get(id).is_some_and(signed),
+            None => self.keys.values().any(signed),
         }
     }
 }
 
-pub(crate) fn root_key() -> VerifyingKey {
-    verifying_key(ROOT_KEY).expect("the built-in Schelf root key is valid")
-}
-
-/// A key's id: the first 16 hex digits of the SHA-256 of its public key.
-pub(crate) fn key_id(key: &VerifyingKey) -> String {
-    Sha256::digest(key.as_bytes())[..8]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+pub(crate) fn root_key() -> HybridKey {
+    HybridKey::read(ROOT_KEY).expect("the built-in Schelf root key is valid")
 }
 
 pub(crate) fn timestamp(value: &str) -> ServiceResult<SystemTime> {
@@ -133,9 +121,8 @@ pub(crate) fn timestamp(value: &str) -> ServiceResult<SystemTime> {
         .map_err(|error| untrusted(&format!("invalid timestamp {value}: {error}")))
 }
 
-fn verifying_key(encoded: &str) -> ServiceResult<VerifyingKey> {
-    VerifyingKey::from_bytes(&decode_array::<32>(encoded, "store public key")?)
-        .map_err(|_| untrusted("a Schelf public key is invalid"))
+fn verifying_key(encoded: &str) -> ServiceResult<HybridKey> {
+    HybridKey::read(encoded).ok_or_else(|| untrusted("a Schelf public key is invalid"))
 }
 
 pub(crate) fn untrusted(message: &str) -> ServiceError {
@@ -146,29 +133,39 @@ pub(crate) fn untrusted(message: &str) -> ServiceError {
 mod tests {
     use std::time::Duration;
 
-    use base64::{Engine, engine::general_purpose::STANDARD};
-    use ed25519_dalek::{Signer, SigningKey};
-
+    use super::super::hybrid::signer::Signer;
     use super::*;
 
-    fn signing_key(seed: u8) -> SigningKey {
-        SigningKey::from_bytes(&[seed; 32])
+    fn signing_key(seed: u8) -> Signer {
+        Signer::new([seed; 64])
     }
 
-    fn envelope(key: &SigningKey, body: &[u8]) -> Envelope {
+    /// Someone who broke one of the two algorithms: they hold that half of
+    /// key `seed` and a key of their own for the other.
+    fn half_of(seed: u8, half: usize) -> Signer {
+        let mut stolen = [0xee; 64];
+        stolen[half * 32..(half + 1) * 32].fill(seed);
+        Signer::new(stolen)
+    }
+
+    fn public(key: &Signer) -> HybridKey {
+        HybridKey::read(&key.public()).unwrap()
+    }
+
+    fn envelope(key: &Signer, body: &[u8]) -> Envelope {
         Envelope {
-            key: key_id(&key.verifying_key()),
-            sig: STANDARD.encode(key.sign(body).to_bytes()),
+            key: key.id(),
+            sig: key.sign(body),
         }
     }
 
-    fn store_keys_body(store: &SigningKey, revoked: &[&str]) -> Vec<u8> {
+    fn store_keys_body(store: &Signer, revoked: &[&str]) -> Vec<u8> {
         serde_json::to_vec(&serde_json::json!({
-            "version": 1,
+            "version": 2,
             "issued": "2026-11-03T10:00:00.000Z",
             "keys": [{
-                "id": key_id(&store.verifying_key()),
-                "public_key": STANDARD.encode(store.verifying_key().as_bytes()),
+                "id": store.id(),
+                "public_key": store.public(),
                 "not_before": "2026-11-01T00:00:00.000Z",
                 "expires": "2027-11-01T00:00:00Z",
             }],
@@ -192,8 +189,14 @@ mod tests {
         .unwrap()
     }
 
-    fn sign_feed(release: &mut AppReleaseManifest, key: &SigningKey) {
-        crate::sign_app_release(release, &STANDARD.encode(key.to_bytes())).unwrap();
+    fn sign_feed(release: &mut AppReleaseManifest, key: &Signer) {
+        release.signature.clear();
+        release.signature = key.sign(&app_release_payload(release).unwrap());
+    }
+
+    fn trusted(root: &Signer, store: &Signer) -> StoreKeys {
+        let body = store_keys_body(store, &[]);
+        StoreKeys::verify(&public(root), &body, &envelope(root, &body), now()).unwrap()
     }
 
     #[test]
@@ -201,33 +204,39 @@ mod tests {
         let root = signing_key(1);
         let store = signing_key(2);
         let body = store_keys_body(&store, &[]);
-        let keys = StoreKeys::verify(&root.verifying_key(), &body, &envelope(&root, &body), now())
-            .unwrap();
+        let keys = trusted(&root, &store);
         let mut release = feed();
         sign_feed(&mut release, &store);
         assert!(keys.signed_feed(&release));
 
         let impostor = signing_key(3);
         assert!(
-            StoreKeys::verify(
-                &root.verifying_key(),
-                &body,
-                &envelope(&impostor, &body),
-                now()
-            )
-            .is_err()
+            StoreKeys::verify(&public(&root), &body, &envelope(&impostor, &body), now()).is_err()
         );
         let mut tampered = body.clone();
         tampered.extend_from_slice(b" ");
         assert!(
-            StoreKeys::verify(
-                &root.verifying_key(),
-                &tampered,
-                &envelope(&root, &body),
-                now()
-            )
-            .is_err()
+            StoreKeys::verify(&public(&root), &tampered, &envelope(&root, &body), now()).is_err()
         );
+    }
+
+    #[test]
+    fn breaking_one_of_the_two_algorithms_forges_nothing() {
+        let root = signing_key(1);
+        let store = signing_key(2);
+        let keys = trusted(&root, &store);
+        let planted = store_keys_body(&signing_key(3), &[]);
+        for half in [0, 1] {
+            let forged = Envelope {
+                key: root.id(),
+                ..envelope(&half_of(1, half), &planted)
+            };
+            assert!(StoreKeys::verify(&public(&root), &planted, &forged, now()).is_err());
+            let mut release = feed();
+            release.key = Some(store.id());
+            sign_feed(&mut release, &half_of(2, half));
+            assert!(!keys.signed_feed(&release));
+        }
     }
 
     #[test]
@@ -237,20 +246,15 @@ mod tests {
         let mut release = feed();
         sign_feed(&mut release, &store);
 
-        let revoked = store_keys_body(&store, &[&key_id(&store.verifying_key())]);
-        let keys = StoreKeys::verify(
-            &root.verifying_key(),
-            &revoked,
-            &envelope(&root, &revoked),
-            now(),
-        )
-        .unwrap();
+        let revoked = store_keys_body(&store, &[&store.id()]);
+        let keys =
+            StoreKeys::verify(&public(&root), &revoked, &envelope(&root, &revoked), now()).unwrap();
         assert!(!keys.signed_feed(&release));
 
         let body = store_keys_body(&store, &[]);
         let later = now() + Duration::from_secs(400 * 24 * 60 * 60);
-        let keys = StoreKeys::verify(&root.verifying_key(), &body, &envelope(&root, &body), later)
-            .unwrap();
+        let keys =
+            StoreKeys::verify(&public(&root), &body, &envelope(&root, &body), later).unwrap();
         assert!(!keys.signed_feed(&release));
     }
 
@@ -258,11 +262,9 @@ mod tests {
     fn feeds_name_the_key_that_signed_them() {
         let root = signing_key(1);
         let store = signing_key(2);
-        let body = store_keys_body(&store, &[]);
-        let keys = StoreKeys::verify(&root.verifying_key(), &body, &envelope(&root, &body), now())
-            .unwrap();
+        let keys = trusted(&root, &store);
         let mut release = feed();
-        release.key = Some(key_id(&store.verifying_key()));
+        release.key = Some(store.id());
         sign_feed(&mut release, &store);
         assert!(keys.signed_feed(&release));
 
@@ -277,6 +279,6 @@ mod tests {
 
     #[test]
     fn key_ids_match_the_stores() {
-        assert_eq!(key_id(&root_key()), "02753446e2b2ff40");
+        assert_eq!(root_key().id(), "268e9bd7b71d8108");
     }
 }

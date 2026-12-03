@@ -26,14 +26,9 @@ pub fn verify_app_release(
 }
 
 /// Whether `key` signed `manifest`.
-pub(crate) fn app_release_signed_by(manifest: &AppReleaseManifest, key: &VerifyingKey) -> bool {
-    let Ok(signature) = decode_array::<64>(&manifest.signature, "update signature") else {
-        return false;
-    };
-    unsigned_payload(manifest).is_ok_and(|payload| {
-        key.verify(&payload, &Signature::from_bytes(&signature))
-            .is_ok()
-    })
+/// The bytes the signature of `manifest` is over.
+pub(crate) fn app_release_payload(manifest: &AppReleaseManifest) -> ServiceResult<Vec<u8>> {
+    unsigned_payload(manifest)
 }
 
 pub fn sign_system_release(

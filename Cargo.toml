@@ -124,6 +124,7 @@ tray-icon = { version = "0.26.1", default-features = false }
 toml_edit = "0.25.17"
 ureq = { version = "3.5.2", default-features = false, features = ["gzip", "rustls-no-provider", "rustls-webpki-roots"] }
 base64 = "0.23.1"
+aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys", "alloc"] }
 ed25519-dalek = "3.0.0"
 url = "2.5.8"
 uds_windows = "1.2.1"
