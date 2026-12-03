@@ -53,7 +53,8 @@ impl From<Failure> for RuntimeError {
 }
 
 fn fetch_once(url: &str, limit: u64, timeout: Duration) -> Result<Vec<u8>, Failure> {
-    let mut response = ureq::get(url)
+    let mut response = super::agent()
+        .get(url)
         .header("User-Agent", USER_AGENT)
         .config()
         .https_only(true)

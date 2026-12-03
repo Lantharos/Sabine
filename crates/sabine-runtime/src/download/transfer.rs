@@ -105,7 +105,8 @@ impl Transfer<'_> {
         total: &mut Option<u64>,
         progress: &mut impl FnMut(DownloadProgress),
     ) -> Result<bool, TransferError> {
-        let mut request = ureq::get(self.url)
+        let mut request = super::agent()
+            .get(self.url)
             .config()
             .https_only(true)
             .timeout_global(Some(self.timeout))

@@ -2,6 +2,8 @@
 
 - Pages on Linux and macOS hear two fingers turning on a touchpad through `events.touchpadRotate`, in degrees
   clockwise around the pointer, for rotating a canvas or a map.
+- Runtime downloads speak TLS through aws-lc-rs and offer the hybrid post-quantum key exchange
+  X25519MLKEM768 first, and Sabine no longer pulls in ring.
 
 # Sabine 0.117
 

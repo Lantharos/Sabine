@@ -4,6 +4,7 @@ pub(crate) mod transfer;
 
 use std::{
     path::{Path, PathBuf},
+    sync::{Arc, LazyLock},
     time::{Duration, Instant},
 };
 
@@ -11,6 +12,19 @@ use sha1::Sha1;
 
 use crate::error::RuntimeError;
 use crate::types::{RuntimeInstallProgress, RuntimeInstallStep};
+
+/// Downloads over TLS that prefers hybrid post-quantum key exchange.
+pub(crate) fn agent() -> &'static ureq::Agent {
+    static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
+        let tls = ureq::tls::TlsConfig::builder()
+            .unversioned_rustls_crypto_provider(Arc::new(
+                rustls::crypto::aws_lc_rs::default_provider(),
+            ))
+            .build();
+        ureq::Agent::config_builder().tls_config(tls).build().into()
+    });
+    &AGENT
+}
 
 pub(crate) fn download_file(
     url: &str,
