@@ -4,6 +4,8 @@
   clockwise around the pointer, for rotating a canvas or a map.
 - Runtime downloads speak TLS through aws-lc-rs and offer the hybrid post-quantum key exchange
   X25519MLKEM768 first, and Sabine no longer pulls in ring.
+- App updates from schelf.store are taken only when their feed carries both an Ed25519 and an
+  ML-DSA-65 signature under the store's new root, so forging one needs both algorithms broken.
 
 # Sabine 0.117
 
