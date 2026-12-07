@@ -268,6 +268,9 @@ impl Session {
             MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA => {
                 self.read_tracks();
                 self.report_size();
+                // The engine replaces its swapchain once the format is known,
+                // so a handle taken before then never shows a frame.
+                self.bound = false;
                 self.bind();
             }
             MF_MEDIA_ENGINE_EVENT_LOADEDDATA => {
@@ -280,6 +283,7 @@ impl Session {
             }
             MF_MEDIA_ENGINE_EVENT_FORMATCHANGE | MF_MEDIA_ENGINE_EVENT_FIRSTFRAMEREADY => {
                 self.report_size();
+                self.bound = false;
                 self.bind();
             }
             MF_MEDIA_ENGINE_EVENT_TRACKSCHANGE => self.read_tracks(),
