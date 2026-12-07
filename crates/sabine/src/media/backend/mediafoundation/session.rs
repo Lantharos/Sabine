@@ -27,7 +27,7 @@ use windows::Win32::{
     },
     System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize},
 };
-use windows::core::{BSTR, HRESULT};
+use windows::core::HRESULT;
 
 use super::companion::{Companions, Settings};
 use super::engine::Engine;
@@ -108,7 +108,7 @@ impl Session {
                 .SetDefaultPlaybackRate(options.rate)
                 .map_err(|error| error.message())?;
             media
-                .SetSource(&BSTR::from(options.uri.as_str()))
+                .SetSource(&super::source(&options.uri))
                 .map_err(|error| error.message())?;
         }
         let settings = Settings {

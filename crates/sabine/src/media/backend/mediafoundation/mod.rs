@@ -12,6 +12,8 @@ mod worker;
 
 use std::{sync::Arc, thread::JoinHandle};
 
+use windows::core::BSTR;
+
 use windows::Win32::Graphics::DirectComposition::{
     IDCompositionRectangleClip, IDCompositionVisual,
 };
@@ -22,6 +24,21 @@ use crate::media::command::{Command, Events, Failures, PlayerOptions};
 use crate::media::geometry::Layout;
 use crate::render::Composition;
 use worker::{Order, Surface, Worker};
+
+/// What the media engine should open for a URI. Media Foundation decodes the
+/// escapes in a file URL with the system code page rather than UTF-8, so a
+/// name outside it, such as one with an emoji, points at a file that isn't
+/// there. A plain path has no escapes to get wrong.
+fn source(uri: &str) -> BSTR {
+    let path = url::Url::parse(uri)
+        .ok()
+        .filter(|url| url.scheme() == "file")
+        .and_then(|url| url.to_file_path().ok());
+    match path {
+        Some(path) => BSTR::from(path.to_string_lossy().as_ref()),
+        None => BSTR::from(uri),
+    }
+}
 
 #[derive(Default)]
 pub(in crate::media) struct MediaFoundation {

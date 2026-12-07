@@ -8,7 +8,6 @@
 use std::sync::Arc;
 
 use windows::Win32::Media::MediaFoundation::IMFMediaEngineEx;
-use windows::core::BSTR;
 
 use super::engine::Engine;
 use super::streams;
@@ -79,7 +78,7 @@ impl Companions {
                 .and_then(|()| media.SetLoop(self.settings.looping))
                 .and_then(|()| media.SetMuted(self.settings.muted))
                 .and_then(|()| media.SetDefaultPlaybackRate(self.settings.rate))
-                .and_then(|()| media.SetSource(&BSTR::from(self.uri.as_str())))
+                .and_then(|()| media.SetSource(&super::source(&self.uri)))
         }
         .map_err(|error| error.message())?;
         Ok(Companion {
