@@ -382,6 +382,7 @@ impl OsrNativeHost {
             background_effect: self.config.background_effect,
             backdrop: self.config.backdrop,
             regions: self.regions(),
+            overlay: self.config.overlay.is_some(),
         }
     }
 
@@ -395,7 +396,11 @@ impl OsrNativeHost {
     /// window rounds them.
     pub(super) fn regions(&self) -> WindowRegions {
         let mut regions = self.config.regions.zoomed(self.page_zoom);
-        if self.config.overlay.is_some() {
+        // Overlays let the pointer through. Wayland does that with an empty
+        // input region; Windows and macOS turn off hit testing instead, and
+        // on Windows the input region is the window's shape, which an overlay
+        // may want for its own outline.
+        if cfg!(target_os = "linux") && self.config.overlay.is_some() {
             regions.input = Some(sabine_platform::WindowRegion::empty());
         }
         if self.rounds_corners() {

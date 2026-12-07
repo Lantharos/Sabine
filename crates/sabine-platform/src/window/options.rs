@@ -100,6 +100,9 @@ pub struct WindowOptions {
     pub background_effect: WindowBackgroundEffect,
     pub backdrop: WindowBackdrop,
     pub regions: WindowRegions,
+    /// Floats above every window with no frame, border or shadow of its own,
+    /// so only what the page draws shows.
+    pub overlay: bool,
 }
 
 impl WindowOptions {
@@ -125,6 +128,7 @@ impl Default for WindowOptions {
             background_effect: WindowBackgroundEffect::None,
             backdrop: WindowBackdrop::default(),
             regions: WindowRegions::default(),
+            overlay: false,
         }
     }
 }

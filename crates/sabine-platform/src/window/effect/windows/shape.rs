@@ -10,8 +10,9 @@ use windows::Win32::{
     Foundation::{HWND, RECT},
     Graphics::{
         Dwm::{
-            DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
-            DwmSetWindowAttribute,
+            DWM_WINDOW_CORNER_PREFERENCE, DWMNCRENDERINGPOLICY, DWMNCRP_DISABLED,
+            DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DWMWA_NCRENDERING_POLICY,
+            DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DwmSetWindowAttribute,
         },
         Gdi::{ExtCreateRegion, RDH_RECTANGLES, RGNDATA, RGNDATAHEADER, SetWindowRgn},
     },
@@ -27,6 +28,34 @@ pub(super) fn round_corners(hwnd: HWND) {
             DWMWA_WINDOW_CORNER_PREFERENCE,
             (&DWMWCP_ROUND as *const DWM_WINDOW_CORNER_PREFERENCE).cast(),
             size_of_val(&DWMWCP_ROUND) as u32,
+        );
+    }
+}
+
+/// Leaves out everything Windows draws around a window: its rounded corners,
+/// its border and its shadow. Windows 10 has no border to remove and ignores
+/// that part.
+pub(super) fn drop_frame(hwnd: HWND) {
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            (&DWMWCP_DONOTROUND as *const DWM_WINDOW_CORNER_PREFERENCE).cast(),
+            size_of_val(&DWMWCP_DONOTROUND) as u32,
+        );
+        let none = DWMWA_COLOR_NONE;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_BORDER_COLOR,
+            (&none as *const u32).cast(),
+            size_of_val(&none) as u32,
+        );
+        let disabled = DWMNCRP_DISABLED;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_NCRENDERING_POLICY,
+            (&disabled as *const DWMNCRENDERINGPOLICY).cast(),
+            size_of_val(&disabled) as u32,
         );
     }
 }

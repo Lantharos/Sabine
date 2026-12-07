@@ -45,7 +45,9 @@ impl Backend {
             material_shown: true,
             shape: None,
         };
-        if !options.chrome.uses_native_decorations() {
+        if options.overlay {
+            shape::drop_frame(backend.hwnd);
+        } else if !options.chrome.uses_native_decorations() {
             shape::round_corners(backend.hwnd);
         }
         if !backend.show_material(window.theme().unwrap_or(Theme::Light))

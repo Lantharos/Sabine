@@ -1,3 +1,11 @@
+# Sabine 0.119
+
+- On Windows, a video whose picture a page asked for before it loaded shows instead of staying blank.
+- On Windows, videos open when their file name falls outside the system code page, such as one with an
+  emoji in it.
+- Overlays on Windows show only what their page draws, with no frame, border or shadow around them, and
+  take the shape of their input region.
+
 # Sabine 0.118
 
 - Pages on Linux and macOS hear two fingers turning on a touchpad through `events.touchpadRotate`, in degrees
