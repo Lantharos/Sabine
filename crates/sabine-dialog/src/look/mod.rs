@@ -187,3 +187,14 @@ pub(crate) fn mix(under: [u8; 3], over: [u8; 3], opacity: f32) -> [u8; 3] {
         (under + (over - under) * opacity).round() as u8
     })
 }
+
+/// White or near black, whichever reads better on `fill`.
+#[cfg(target_os = "linux")]
+pub(crate) fn readable_on([red, green, blue]: [u8; 3]) -> [u8; 3] {
+    let luma = 0.2126 * f32::from(red) + 0.7152 * f32::from(green) + 0.0722 * f32::from(blue);
+    if luma > 160.0 {
+        [20, 20, 22]
+    } else {
+        [255, 255, 255]
+    }
+}

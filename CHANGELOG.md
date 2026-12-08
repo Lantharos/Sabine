@@ -21,6 +21,16 @@
 - On macOS, tablet pens reach pages as pens, with pressure, tilt and the eraser.
 - On Windows, a window on another virtual desktop counts as out of sight, so its page pauses like a
   minimized one.
+- Dialogs over pages look like the desktop's own: a content dialog on Windows 11, an alert on GNOME, a
+  message box on KDE Plasma and Luft's dialog on Luft, in the desktop's colors, and native alerts on
+  macOS.
+- Message dialogs can mark a destructive button with `destructive_button` (`destructiveButton` in
+  pages), and the prompt for leaving a page with unsaved changes marks its **Leave** button.
+- When an app can't open, its notice is short, keeps the error under **Details**, and offers
+  **Show logs** and **Open again**.
+- Apps without an `id` take one made from their `name`, and development runs without either take one
+  made from the executable's name.
+- The documentation is published as `llms.txt` for tools that read it.
 
 # Sabine 0.118
 

@@ -14,14 +14,14 @@ pub fn log_directory() -> PathBuf {
         .to_path_buf()
 }
 
-#[cfg(not(target_os = "macos"))]
+/// `message` followed by where the logs are and what was logged lately.
 pub(crate) fn details(message: &str) -> String {
     format!("{message}\n\n{}", activity(message))
 }
 
 /// Where the logs are and what Sabine apps logged lately, leaving out
 /// `failure` itself.
-pub(crate) fn activity(failure: &str) -> String {
+fn activity(failure: &str) -> String {
     let failure = failure.trim();
     let mut text = format!("Logs: {}", log_directory().display());
     let since = SystemTime::now()

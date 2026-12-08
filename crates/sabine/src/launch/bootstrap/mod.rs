@@ -1,4 +1,5 @@
 mod emergency;
+mod failure;
 mod icons;
 pub(crate) mod installer;
 pub(crate) mod standalone;
@@ -22,19 +23,7 @@ pub(crate) const NOTICE_ARG: &str = "--sabine-notice";
 
 pub(crate) const BLOCKED_ARG: &str = "--sabine-blocked";
 
-pub(crate) fn show_failure(title: &str, error: &dyn std::fmt::Display) {
-    sabine_runtime::report_error("startup", error);
-    let message = error.to_string();
-    let shown = std::env::current_exe().ok().is_some_and(|executable| {
-        background_command(executable)
-            .args([NOTICE_ARG, title, &message])
-            .status()
-            .is_ok_and(|status| status.success())
-    });
-    if !shown {
-        emergency::show(title, &message);
-    }
-}
+pub(crate) use failure::{FAILURE_ARG, REOPEN_ARG, Reopen, show_failure};
 
 pub(crate) const BOOTSTRAP_ARG: &str = "--sabine-bootstrap";
 
@@ -64,6 +53,12 @@ pub(crate) fn run_from_args(args: &[OsString]) -> bool {
             });
         std::process::exit(if remove { 0 } else { 2 });
     }
+    if let Some(index) = args.iter().position(|arg| arg == FAILURE_ARG) {
+        failure::show(&args[index + 1..]);
+    }
+    if let Some(index) = args.iter().position(|arg| arg == REOPEN_ARG) {
+        failure::reopen(&args[index + 1..]);
+    }
     if let Some(index) = args.iter().position(|arg| arg == NOTICE_ARG) {
         if let (Some(title), Some(message)) = (args.get(index + 1), args.get(index + 2))
             && let Err(error) = sabine_dialog::show_notice(title, message, icons::sabine)
@@ -79,7 +74,7 @@ pub(crate) fn run_from_args(args: &[OsString]) -> bool {
     let BootstrapRequest { runtime, register } = match read_bootstrap() {
         Ok(request) => request,
         Err(error) => {
-            show_failure("Sabine setup could not start", &error);
+            show_failure("Sabine setup could not start", &error, Reopen::Never);
             std::process::exit(1);
         }
     };
@@ -104,11 +99,11 @@ pub(crate) fn run_from_args(args: &[OsString]) -> bool {
         Ok(sabine_dialog::ProgressOutcome::Complete) => true,
         Ok(sabine_dialog::ProgressOutcome::Cancelled) => std::process::exit(2),
         Ok(sabine_dialog::ProgressOutcome::Failed(error)) => {
-            show_failure("Sabine setup failed", &error);
+            show_failure("Sabine setup failed", &error, Reopen::Never);
             std::process::exit(3);
         }
         Err(error) => {
-            show_failure("Sabine setup could not continue", &error);
+            show_failure("Sabine setup could not continue", &error, Reopen::Never);
             std::process::exit(1);
         }
     }

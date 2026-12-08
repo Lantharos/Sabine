@@ -67,8 +67,13 @@ pub fn uninstall_with_prompt() -> ServiceResult<()> {
     )
     .map_err(ServiceError::Update)?;
     if let ProgressOutcome::Failed(error) = outcome {
-        sabine_dialog::show_notice("Sabine couldn't be uninstalled", &error, sabine_icon)
-            .map_err(ServiceError::Update)?;
+        sabine_dialog::show_failure(sabine_dialog::Failure {
+            title: "Sabine couldn't be uninstalled",
+            error: &error,
+            icon: sabine_icon,
+            reopen: false,
+        })
+        .map_err(ServiceError::Update)?;
     }
     Ok(())
 }

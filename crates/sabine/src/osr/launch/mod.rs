@@ -22,7 +22,11 @@ pub(crate) fn starts_window_host(args: &[OsString]) -> bool {
 
 pub(crate) fn run_window_host() {
     if let Err(error) = crate::osr::host::run() {
-        crate::launch::bootstrap::show_failure("The application could not continue", &error);
+        crate::launch::bootstrap::show_failure(
+            "The app couldn't continue",
+            &error,
+            crate::launch::bootstrap::Reopen::Never,
+        );
         std::process::exit(1);
     }
 }

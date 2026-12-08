@@ -58,7 +58,7 @@ impl SabineWindow {
 pub fn dispatch_host_mode_from_args(args: &[OsString]) -> bool;
 ```
 
-`SabineWindow::main` is the recommended entry point. It runs Sabine's internal modes when the executable was started as a window host, setup window or notice, loads `Sabine.toml`, hands a window configured from it to `build`, launches it, waits, and exits with the window's exit status. When `build` returns an error, or the launch fails, it shows a native notice and exits with status 1. A launch handed to an already running instance exits with status 0.
+`SabineWindow::main` is the recommended entry point. It runs Sabine's internal modes when the executable was started as a window host, setup window or notice, loads `Sabine.toml`, hands a window configured from it to `build`, launches it, waits, and exits with the window's exit status. When `build` returns an error, or the launch fails, it shows a notice in the desktop's style and exits with status 1. A launch handed to an already running instance exits with status 0.
 
 ```rust
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]

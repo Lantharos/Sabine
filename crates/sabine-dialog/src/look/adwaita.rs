@@ -1,4 +1,4 @@
-use super::{Buttons, Field, Font, Paint, Scheme, Style, Weight, alpha, mix, rgb};
+use super::{Buttons, Field, Font, Paint, Scheme, Style, Weight, alpha, mix, readable_on, rgb};
 
 const GNOME_BLUE: [u8; 3] = [0x35, 0x84, 0xe4];
 const FAMILY: &str = "Adwaita Sans";
@@ -63,7 +63,7 @@ pub(super) fn style(scheme: &Scheme) -> Style {
                 fill: rgb(accent),
                 hovered: rgb(mix(accent, [255, 255, 255], 0.1)),
                 pressed: rgb(mix(accent, [0, 0, 0], 0.2)),
-                text: [255, 255, 255, 255],
+                text: rgb(readable_on(accent)),
                 edge: None,
             },
             destructive: Paint {

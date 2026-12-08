@@ -29,6 +29,8 @@ pub(crate) fn dispatch_host_mode_from_args(args: &[OsString]) -> bool {
     let modes = [
         bootstrap::BOOTSTRAP_ARG,
         bootstrap::NOTICE_ARG,
+        bootstrap::FAILURE_ARG,
+        bootstrap::REOPEN_ARG,
         bootstrap::BLOCKED_ARG,
         crate::updates::APPLY_UPDATE_ARG,
     ];

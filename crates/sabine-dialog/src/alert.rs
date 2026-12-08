@@ -11,7 +11,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString};
 
-use crate::{IconHook, Prompt, diagnostics};
+use crate::{Failure, IconHook, Prompt, diagnostics};
 
 const DETAILS_SIZE: NSSize = NSSize::new(420.0, 160.0);
 
@@ -34,12 +34,33 @@ pub fn confirm(prompt: Prompt) -> Result<bool, String> {
     Ok(first_chosen != prompt.cancel_by_default)
 }
 
-/// Shows what went wrong, with recent activity from Sabine's logs and a way
-/// to open them.
+/// Tells people something, with a single button to close it.
 pub fn show_notice(title: &str, message: &str, _icon: IconHook) -> Result<(), String> {
     let alert = new_alert(title, message)?;
+    alert.addButtonWithTitle(&NSString::from_str("OK"));
+    alert.runModal();
+    Ok(())
+}
+
+/// Says something went wrong, with the error and recent activity from
+/// Sabine's logs among its details, and returns whether people chose to open
+/// the app again.
+pub fn show_failure(failure: Failure) -> Result<bool, String> {
+    let message = if failure.reopen {
+        "Something went wrong. Opening it again usually works."
+    } else {
+        "Something went wrong."
+    };
+    let alert = new_alert(failure.title, message)?;
     let main_thread = MainThreadMarker::from(&*alert);
-    alert.addButtonWithTitle(&NSString::from_str("Close"));
+    if failure.reopen {
+        alert.addButtonWithTitle(&NSString::from_str("Open Again"));
+        alert
+            .addButtonWithTitle(&NSString::from_str("Close"))
+            .setKeyEquivalent(&NSString::from_str("\u{1b}"));
+    } else {
+        alert.addButtonWithTitle(&NSString::from_str("Close"));
+    }
     let show_logs = alert.addButtonWithTitle(&NSString::from_str("Show Logs"));
     let opener = LogsOpener::new(main_thread, alert.clone(), message.to_owned());
     unsafe {
@@ -48,10 +69,10 @@ pub fn show_notice(title: &str, message: &str, _icon: IconHook) -> Result<(), St
     }
     alert.setAccessoryView(Some(&details_view(
         main_thread,
-        &diagnostics::activity(message),
+        &diagnostics::details(failure.error),
     )));
-    alert.runModal();
-    Ok(())
+    let chosen = alert.runModal();
+    Ok(failure.reopen && chosen == NSAlertFirstButtonReturn)
 }
 
 /// An alert in front of the other apps, which this process may have no
