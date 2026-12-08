@@ -88,9 +88,10 @@ Each owned IOSurface reaches the window once, as a Mach port sent to a bootstrap
 
 Chromium reports which rectangle of a page changed, and that is all Sabine copies and uploads:
 
-- Every slot remembers the area that changed since it last received a frame, and a frame copies only that area into it.
+- Every slot remembers the area that changed since it last received a frame, as up to four separate rectangles, and a frame copies only those into it. A caret in one corner and a clock in the other stay two small copies instead of one that spans the page.
+- Slots on Linux and Windows, and the window's textures for software paints, are allocated in 256-pixel steps and only made smaller once a frame needs far less, so resizing a window reuses them instead of allocating new ones for every size.
 - On Linux, Chromium reports damage against the frame before, so a frame that follows one the host never copied is copied whole.
-- Chromium changes some pixels without reporting them, such as the edges of icons and rounded corners when an animated layer comes or goes. Once a page has painted nothing for 100 milliseconds, the Linux host copies its last frame again whole from the buffer Chromium drew it into, so the window settles on the page exactly as drawn.
+- Chromium changes some pixels without reporting them, such as the edges of icons and rounded corners when an animated layer comes or goes. Once a page has painted nothing for 100 milliseconds, the Linux host copies what it painted since it last paused again, with a 32-pixel margin, from the buffer Chromium drew it into, so the window settles on the page exactly as drawn. Before CEF 158, or where the driver attaches no fences to dma-bufs, a frame may have been copied half drawn, so the whole frame is copied again instead.
 - Every frame names the area that changed since the surface's frame before it. A page in a [subsurface on Linux](#the-page-in-a-subsurface-on-linux) tells the compositor only about that area, unless the frame before never reached the compositor.
 - Software paints upload only their dirty rectangles.
 

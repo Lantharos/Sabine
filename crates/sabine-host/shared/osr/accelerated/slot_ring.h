@@ -21,8 +21,36 @@ struct RingSlot {
   uint64_t resource_id = 0;
   bool in_use = false;
   uint64_t token = 0;
-  PixelRegion stale;
+  DamageRegion stale;
+  // The size of the frame the slot's pixels belong to, which its texture may
+  // be larger than.
+  int frame_width = 0;
+  int frame_height = 0;
+
+  // Readies the slot for a `width` by `height` frame, which it takes whole
+  // when it held one of another size.
+  void Hold(int width, int height) {
+    if (frame_width != width || frame_height != height) {
+      stale = DamageRegion::Whole(width, height);
+      frame_width = width;
+      frame_height = height;
+    }
+  }
 };
+
+// Slot textures are allocated in steps, so a window resized a few pixels at a
+// time reuses them, and are only made smaller once a frame needs far less.
+constexpr uint32_t kTextureStep = 256;
+
+inline uint32_t TextureExtent(uint32_t current, uint32_t needed) {
+  const auto rounded = [](uint32_t extent) {
+    return (extent + kTextureStep - 1) / kTextureStep * kTextureStep;
+  };
+  if (needed <= current && current <= rounded(needed + needed / 2)) {
+    return current;
+  }
+  return rounded(needed);
+}
 
 // A frame copied into one of a surface's slots, as the window is handed it,
 // with the resources the copy replaced, whose imports can be dropped.
@@ -32,6 +60,9 @@ struct CopiedSlot {
   uint64_t slot_token = 0;
   uint32_t width = 0;
   uint32_t height = 0;
+  // The slot's texture, which holds the frame in its top-left corner.
+  uint32_t texture_width = 0;
+  uint32_t texture_height = 0;
   // The pixels that differ from the surface's previous frame, numbered one
   // less, which the window may present instead of the whole frame.
   PixelRegion damage;
@@ -48,18 +79,18 @@ struct SurfaceRing {
   PixelRegion unsent;
   uint64_t sequence = 0;
 
-  void Damage(const PixelRegion& damage) {
+  void Damage(const DamageRegion& damage) {
     for (Slot& slot : slots) {
       slot.stale.Unite(damage);
     }
-    unsent.Unite(damage);
+    unsent.Unite(damage.Bounds());
   }
 
   // Hands out the frame just copied into slot `index`, with what changed
   // since the previous frame and the pixels `redrawn` that it shows anew.
-  void Hand(uint32_t index, const PixelRegion& redrawn, CopiedSlot* out) {
+  void Hand(uint32_t index, const DamageRegion& redrawn, CopiedSlot* out) {
     PixelRegion damage = std::exchange(unsent, {});
-    damage.Unite(redrawn);
+    damage.Unite(redrawn.Bounds());
     out->slot_index = index;
     out->damage = damage.Within(static_cast<int>(out->width),
                                 static_cast<int>(out->height));

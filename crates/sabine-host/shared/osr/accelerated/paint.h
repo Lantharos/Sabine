@@ -93,6 +93,8 @@ class AcceleratedPaint {
   struct CopiedFrame {
     uint32_t width = 0;
     uint32_t height = 0;
+    uint32_t texture_width = 0;
+    uint32_t texture_height = 0;
     uint64_t resource_id = 0;
     uint32_t resource_slot = 0;
     uint64_t shared_handle = 0;
@@ -111,7 +113,7 @@ class AcceleratedPaint {
             const CopiedFrame& copied,
             const Content& content);
   bool Copy(const AcceleratedSurfaceKey& surface,
-            const PixelRegion& damage,
+            const DamageRegion& damage,
             const CefAcceleratedPaintInfo& info,
             CopiedFrame* out);
   // Fills `out` for a frame `copied` into a slot, announcing the slot's

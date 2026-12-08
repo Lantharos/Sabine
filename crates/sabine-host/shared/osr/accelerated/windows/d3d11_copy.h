@@ -20,7 +20,7 @@ struct AccelD3d11CopiedFrame : CopiedSlot {
 /// are copied, and the copy has finished when this returns.
 bool CopyAcceleratedD3d11Frame(const AcceleratedSurfaceKey& surface,
                                HANDLE cef_shared_handle,
-                               const PixelRegion& damage,
+                               const DamageRegion& damage,
                                AccelD3d11CopiedFrame* out);
 
 /// Allow a copied texture slot to be reused after the compositor stops sampling

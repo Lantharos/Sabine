@@ -9,8 +9,10 @@
 // Before Chromium 158 it also hands over frames it is still drawing, and
 // drivers that attach no implicit fence to the dma-buf, such as NVIDIA's, let
 // such a frame be copied half drawn (chromiumembedded/cef#4313). Once a page
-// stops painting, its last frame is copied again whole from the dma-buf it was
-// drawn into, so the window settles on the page as drawn.
+// stops painting, what it painted since it last paused is copied again, with
+// a margin, from the dma-buf its last frame was drawn into, so the window
+// settles on the page as drawn. Where frames may have been copied half drawn,
+// the whole frame is copied again.
 
 namespace sabine_osr {
 

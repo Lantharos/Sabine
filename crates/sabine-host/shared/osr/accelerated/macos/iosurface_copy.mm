@@ -191,7 +191,7 @@ bool EnsureOwnedSlot(OwnedSurfaceSlot* slot,
   slot->texture = texture;
   slot->resource_id = g_surfaces.NewResourceId();
   slot->stale =
-      PixelRegion::Whole(static_cast<int>(width), static_cast<int>(height));
+      DamageRegion::Whole(static_cast<int>(width), static_cast<int>(height));
   return true;
 }
 
@@ -201,19 +201,21 @@ bool EnsureOwnedSlot(OwnedSurfaceSlot* slot,
 // before the callback returns.
 bool Copy(id<MTLTexture> source,
           id<MTLTexture> target,
-          const PixelRegion& region) {
+          const DamageRegion& region) {
   id<MTLCommandBuffer> commands = [g_queue commandBuffer];
   id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
-  const MTLOrigin origin = MTLOriginMake(region.x, region.y, 0);
-  [blit copyFromTexture:source
-            sourceSlice:0
-            sourceLevel:0
-           sourceOrigin:origin
-             sourceSize:MTLSizeMake(region.width, region.height, 1)
-              toTexture:target
-       destinationSlice:0
-       destinationLevel:0
-      destinationOrigin:origin];
+  for (const PixelRegion& rect : region) {
+    const MTLOrigin origin = MTLOriginMake(rect.x, rect.y, 0);
+    [blit copyFromTexture:source
+              sourceSlice:0
+              sourceLevel:0
+             sourceOrigin:origin
+               sourceSize:MTLSizeMake(rect.width, rect.height, 1)
+                toTexture:target
+         destinationSlice:0
+         destinationLevel:0
+        destinationOrigin:origin];
+  }
   [blit endEncoding];
   [commands commit];
   [commands waitUntilCompleted];
@@ -235,7 +237,7 @@ bool CopyIntoSlot(id<MTLTexture> source,
   }
   const int width = static_cast<int>(IOSurfaceGetWidth(slot->surface));
   const int height = static_cast<int>(IOSurfaceGetHeight(slot->surface));
-  const PixelRegion region = slot->stale.Within(width, height);
+  const DamageRegion region = slot->stale.Within(width, height);
   if (!region.empty() && !Copy(source, slot->texture, region)) {
     return false;
   }
@@ -244,6 +246,8 @@ bool CopyIntoSlot(id<MTLTexture> source,
   out->resource_id = slot->resource_id;
   out->width = static_cast<uint32_t>(width);
   out->height = static_cast<uint32_t>(height);
+  out->texture_width = out->width;
+  out->texture_height = out->height;
   return true;
 }
 
@@ -251,7 +255,7 @@ bool CopyIntoSlot(id<MTLTexture> source,
 
 bool CopyAcceleratedIOSurfaceFrame(const AcceleratedSurfaceKey& surface,
                                    void* cef_io_surface,
-                                   const PixelRegion& damage,
+                                   const DamageRegion& damage,
                                    AccelIOSurfaceCopiedFrame* out) {
   IOSurfaceRef source_surface = static_cast<IOSurfaceRef>(cef_io_surface);
   if (!source_surface || !EnsureDevice()) {

@@ -13,7 +13,7 @@
 namespace sabine_osr {
 
 bool AcceleratedPaint::Copy(const AcceleratedSurfaceKey& surface,
-                            const PixelRegion& damage,
+                            const DamageRegion& damage,
                             const CefAcceleratedPaintInfo& info,
                             CopiedFrame* out) {
   AccelD3d11CopiedFrame copied{};

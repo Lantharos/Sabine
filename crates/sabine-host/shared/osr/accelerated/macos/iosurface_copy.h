@@ -21,7 +21,7 @@ struct AccelIOSurfaceCopiedFrame : CopiedSlot {
 // when this returns.
 bool CopyAcceleratedIOSurfaceFrame(const AcceleratedSurfaceKey& surface,
                                    void* cef_io_surface,
-                                   const PixelRegion& damage,
+                                   const DamageRegion& damage,
                                    AccelIOSurfaceCopiedFrame* out);
 void ReleaseAcceleratedIOSurfaceFrame(uint64_t slot_token);
 std::vector<uint64_t> RetireAcceleratedIOSurfaceBrowser(int browser_id);

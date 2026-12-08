@@ -14,7 +14,7 @@ constexpr int64_t kReopenRetryMs = 250;
 }  // namespace
 
 bool AcceleratedPaint::Copy(const AcceleratedSurfaceKey& surface,
-                            const PixelRegion& damage,
+                            const DamageRegion& damage,
                             const CefAcceleratedPaintInfo& info,
                             CopiedFrame* out) {
   AccelDmabufCopiedFrame copied{};
@@ -42,8 +42,8 @@ bool AcceleratedPaint::ShareDmabufCopy(DmabufCopy result,
         const std::vector<char> payload = BuildDmabufAnnouncePayload(
             copied.resource_id, copied.modifier, copied.stride, copied.offset);
         return transport_.SendWithFd(
-            kAccelDmabuf, copied.width, copied.height, 0, 0, payload.data(),
-            static_cast<uint32_t>(payload.size()), copied.fd);
+            kAccelDmabuf, copied.texture_width, copied.texture_height, 0, 0,
+            payload.data(), static_cast<uint32_t>(payload.size()), copied.fd);
       },
       out);
 }

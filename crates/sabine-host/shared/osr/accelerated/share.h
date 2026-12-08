@@ -37,9 +37,10 @@ bool AcceleratedPaint::ShareCopiedSlot(const CopiedSlot& copied,
     }
     announced_resources_.insert(copied.resource_id);
   }
-  *out = {copied.width,      copied.height,  copied.resource_id,
-          copied.slot_index, shared_handle,  copied.slot_token,
-          copied.damage,     copied.sequence};
+  *out = {copied.width,          copied.height,      copied.texture_width,
+          copied.texture_height, copied.resource_id, copied.slot_index,
+          shared_handle,         copied.slot_token,  copied.damage,
+          copied.sequence};
   return true;
 }
 

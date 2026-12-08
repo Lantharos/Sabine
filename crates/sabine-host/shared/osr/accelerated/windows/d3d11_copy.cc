@@ -59,8 +59,8 @@ struct OwnedSharedSlot : RingSlot {
   ComPtr<ID3D11Texture2D> texture;
   ComPtr<ID3D12Resource> resource12;
   HANDLE shared_handle = nullptr;
-  int width = 0;
-  int height = 0;
+  UINT width = 0;
+  UINT height = 0;
   DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
 
   void Reset() {
@@ -77,6 +77,8 @@ struct OwnedSharedSlot : RingSlot {
     in_use = false;
     token = 0;
     stale = {};
+    frame_width = 0;
+    frame_height = 0;
   }
 };
 
@@ -200,10 +202,12 @@ DXGI_FORMAT TypelessFormat(DXGI_FORMAT format) {
 }
 
 bool EnsureOwnedSharedSlot(OwnedSharedSlot* slot,
-                           int width,
-                           int height,
+                           UINT frame_width,
+                           UINT frame_height,
                            DXGI_FORMAT format,
                            std::vector<uint64_t>* retired) {
+  const UINT width = TextureExtent(slot->width, frame_width);
+  const UINT height = TextureExtent(slot->height, frame_height);
   if (slot->texture && slot->width == width && slot->height == height &&
       slot->format == format) {
     return true;
@@ -257,7 +261,6 @@ bool EnsureOwnedSharedSlot(OwnedSharedSlot* slot,
   slot->height = height;
   slot->format = format;
   slot->resource_id = g_surfaces.NewResourceId();
-  slot->stale = PixelRegion::Whole(width, height);
   return true;
 }
 
@@ -271,22 +274,25 @@ bool CopyIntoSlot(ID3D11Texture2D* source,
                   OwnedSharedSlot* slot,
                   AccelD3d11CopiedFrame* out,
                   bool* lost) {
-  const int width = static_cast<int>(source_desc.Width);
-  const int height = static_cast<int>(source_desc.Height);
-  if (!EnsureOwnedSharedSlot(slot, width, height, source_desc.Format,
-                             &out->retired_resource_ids)) {
+  if (!EnsureOwnedSharedSlot(slot, source_desc.Width, source_desc.Height,
+                             source_desc.Format, &out->retired_resource_ids)) {
     return false;
   }
-  const PixelRegion region = slot->stale.Within(width, height);
+  const int width = static_cast<int>(source_desc.Width);
+  const int height = static_cast<int>(source_desc.Height);
+  slot->Hold(width, height);
+  const DamageRegion region = slot->stale.Within(width, height);
   if (!region.empty()) {
-    const D3D11_BOX box{static_cast<UINT>(region.x),
-                        static_cast<UINT>(region.y),
-                        0,
-                        static_cast<UINT>(region.x + region.width),
-                        static_cast<UINT>(region.y + region.height),
-                        1};
-    g_d3d11->context->CopySubresourceRegion(slot->texture.Get(), 0, box.left,
-                                            box.top, 0, source, 0, &box);
+    for (const PixelRegion& rect : region) {
+      const D3D11_BOX box{static_cast<UINT>(rect.x),
+                          static_cast<UINT>(rect.y),
+                          0,
+                          static_cast<UINT>(rect.x + rect.width),
+                          static_cast<UINT>(rect.y + rect.height),
+                          1};
+      g_d3d11->context->CopySubresourceRegion(slot->texture.Get(), 0, box.left,
+                                              box.top, 0, source, 0, &box);
+    }
     const uint64_t value = ++g_d3d11->fence_value;
     if (FAILED(g_d3d11->context->Signal(g_d3d11->fence.Get(), value))) {
       return false;
@@ -302,6 +308,8 @@ bool CopyIntoSlot(ID3D11Texture2D* source,
   out->resource_id = slot->resource_id;
   out->width = source_desc.Width;
   out->height = source_desc.Height;
+  out->texture_width = slot->width;
+  out->texture_height = slot->height;
   return true;
 }
 
@@ -375,7 +383,7 @@ bool SupportedFormat(DXGI_FORMAT format) {
 
 bool CopyAcceleratedD3d11Frame(const AcceleratedSurfaceKey& surface,
                                HANDLE cef_shared_handle,
-                               const PixelRegion& damage,
+                               const DamageRegion& damage,
                                AccelD3d11CopiedFrame* out) {
   if (!cef_shared_handle) {
     return false;

@@ -132,14 +132,14 @@ AcceleratedPaint::Presented AcceleratedPaint::Present(
   const int frame_h = info.extra.coded_size.height;
   const AcceleratedSurfaceKey surface{browser->GetIdentifier(),
                                       type == PET_POPUP};
-  PixelRegion damage;
+  DamageRegion damage;
   if (FollowsCopiedCapture(surface, info.extra)) {
     for (const CefRect& rect : dirty_rects) {
       damage.Unite(PixelRegion{rect.x, rect.y, rect.width, rect.height});
     }
   }
   if (damage.empty()) {
-    damage = PixelRegion::Whole(frame_w, frame_h);
+    damage = DamageRegion::Whole(frame_w, frame_h);
   }
   if (info.extra.has_capture_counter) {
     copied_captures_[surface] = info.extra.capture_counter;
@@ -183,9 +183,9 @@ bool AcceleratedPaint::Send(const AcceleratedTarget& target,
   meta.damage = copied.damage;
   meta.sequence = copied.sequence;
   BuildAccelPayload(target.guest_id, meta, &payload_);
-  const bool sent = transport_.Send(target.kind, copied.width, copied.height,
-                                    target.x, target.y, payload_.data(),
-                                    static_cast<uint32_t>(payload_.size()));
+  const bool sent = transport_.Send(
+      target.kind, copied.texture_width, copied.texture_height, target.x,
+      target.y, payload_.data(), static_cast<uint32_t>(payload_.size()));
   if (!sent) {
     Discard(copied);
   }

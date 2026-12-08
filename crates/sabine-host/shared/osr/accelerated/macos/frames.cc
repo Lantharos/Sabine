@@ -11,7 +11,7 @@ void AcceleratedPaint::UseSurfaceService(const std::string& service_name) {
 }
 
 bool AcceleratedPaint::Copy(const AcceleratedSurfaceKey& surface,
-                            const PixelRegion& damage,
+                            const DamageRegion& damage,
                             const CefAcceleratedPaintInfo& info,
                             CopiedFrame* out) {
   if (!surface_broker_) {

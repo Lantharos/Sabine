@@ -100,7 +100,7 @@ class RuntimeProbe : public CefClient,
     }
     auto* source = static_cast<IOSurfaceRef>(info.shared_texture_io_surface);
     const sabine_osr::AcceleratedSurfaceKey surface{browser->GetIdentifier()};
-    const auto whole = sabine_osr::PixelRegion::Whole(
+    const auto whole = sabine_osr::DamageRegion::Whole(
         static_cast<int>(IOSurfaceGetWidth(source)),
         static_cast<int>(IOSurfaceGetHeight(source)));
     sabine_osr::AccelIOSurfaceCopiedFrame copied{};

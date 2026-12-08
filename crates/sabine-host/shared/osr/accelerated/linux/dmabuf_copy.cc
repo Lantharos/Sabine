@@ -3,9 +3,11 @@
 #include <sys/stat.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <optional>
+#include <utility>
 
 #include "osr/accelerated/linux/copy_sync.h"
 #include "osr/accelerated/linux/dmabuf_image.h"
@@ -20,6 +22,9 @@ constexpr size_t kSourcesPerSurface = 6;
 // gives up for good.
 constexpr std::chrono::seconds kReopenTimeout{20};
 constexpr std::chrono::milliseconds kReopenInterval{250};
+// How far around the pixels a page painted a settled frame is copied again,
+// for the pixels Chromium changed next to them without reporting.
+constexpr int kSettleMargin = 32;
 
 struct OwnedSlot : RingSlot {
   DmabufImage image;
@@ -30,7 +35,7 @@ struct OwnedSlot : RingSlot {
   // that attach none to the dma-buf, such as NVIDIA's, let a copy start
   // before Chromium finished drawing. The pixels a copy took for new damage
   // are copied again the next time the slot receives a frame.
-  PixelRegion unsettled;
+  DamageRegion unsettled;
 };
 
 struct Source {
@@ -51,7 +56,9 @@ struct SurfaceSources {
   uint64_t last_source = 0;
   SharedFormat last_format = SharedFormat::kBgra;
   // What the last frame took from a frame Chromium may still have drawn.
-  PixelRegion shown_unsettled;
+  DamageRegion shown_unsettled;
+  // What the page painted since its frame was last settled.
+  DamageRegion since_settle;
 };
 
 using SurfaceSlots = SurfaceRing<OwnedSlot, SurfaceSources>;
@@ -182,7 +189,7 @@ VkImageMemoryBarrier Transfer(VkImage image,
 void RecordCopy(VulkanContext* vulkan,
                 VkImage source,
                 OwnedSlot* slot,
-                const PixelRegion& region) {
+                const DamageRegion& region) {
   VkImage target = slot->image.image;
   VkCommandBuffer commands = slot->submission.commands;
   const uint32_t ours = vulkan->queue_family;
@@ -202,16 +209,20 @@ void RecordCopy(VulkanContext* vulkan,
   vulkan->vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                                VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0,
                                nullptr, 2, acquire);
-  VkImageCopy copy{};
-  copy.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-  copy.dstSubresource = copy.srcSubresource;
-  copy.srcOffset = {region.x, region.y, 0};
-  copy.dstOffset = copy.srcOffset;
-  copy.extent = {static_cast<uint32_t>(region.width),
-                 static_cast<uint32_t>(region.height), 1};
+  std::array<VkImageCopy, DamageRegion::kDamageRects> copies{};
+  uint32_t copy_count = 0;
+  for (const PixelRegion& rect : region) {
+    VkImageCopy& copy = copies[copy_count++];
+    copy.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.dstSubresource = copy.srcSubresource;
+    copy.srcOffset = {rect.x, rect.y, 0};
+    copy.dstOffset = copy.srcOffset;
+    copy.extent = {static_cast<uint32_t>(rect.width),
+                   static_cast<uint32_t>(rect.height), 1};
+  }
   vulkan->vkCmdCopyImage(commands, source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                         target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
-                         &copy);
+                         target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                         copy_count, copies.data());
   const VkImageMemoryBarrier release[] = {
       Transfer(source, VK_ACCESS_TRANSFER_READ_BIT, 0,
                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL,
@@ -229,13 +240,15 @@ void RecordCopy(VulkanContext* vulkan,
 bool EnsureSlot(VulkanContext* vulkan,
                 OwnedSlot* slot,
                 SharedFormat format,
-                uint32_t width,
-                uint32_t height,
+                uint32_t frame_width,
+                uint32_t frame_height,
                 std::vector<uint64_t>* retired) {
   if (!slot->submission.commands &&
       !CreateCopySubmission(vulkan, &slot->submission)) {
     return false;
   }
+  const uint32_t width = TextureExtent(slot->image.width, frame_width);
+  const uint32_t height = TextureExtent(slot->image.height, frame_height);
   if (slot->image.image && slot->format == format &&
       slot->image.width == width && slot->image.height == height) {
     return true;
@@ -253,8 +266,8 @@ bool EnsureSlot(VulkanContext* vulkan,
   }
   slot->format = format;
   slot->resource_id = g_surfaces.NewResourceId();
-  slot->stale =
-      PixelRegion::Whole(static_cast<int>(width), static_cast<int>(height));
+  slot->frame_width = 0;
+  slot->frame_height = 0;
   return true;
 }
 
@@ -277,8 +290,10 @@ bool CopyIntoSlot(VulkanContext* vulkan,
   }
   const int surface_width = static_cast<int>(width);
   const int surface_height = static_cast<int>(height);
-  const PixelRegion changed = slot->stale.Within(surface_width, surface_height);
-  PixelRegion region = changed;
+  slot->Hold(surface_width, surface_height);
+  const DamageRegion changed =
+      slot->stale.Within(surface_width, surface_height);
+  DamageRegion region = changed;
   region.Unite(slot->unsettled.Within(surface_width, surface_height));
   if (!region.empty()) {
     RecordCopy(vulkan, source.image.image, slot, region);
@@ -290,12 +305,14 @@ bool CopyIntoSlot(VulkanContext* vulkan,
     source.read_by = slot->submission.submitted;
   }
   slot->unsettled =
-      FramesMayStillBeDrawing() && source_fd ? changed : PixelRegion{};
+      FramesMayStillBeDrawing() && source_fd ? changed : DamageRegion{};
   out->slot_token = g_surfaces.Claim(*slot);
   out->fd = slot->image.fd;
   out->resource_id = slot->resource_id;
   out->width = width;
   out->height = height;
+  out->texture_width = slot->image.width;
+  out->texture_height = slot->image.height;
   out->modifier = slot->image.modifier;
   out->stride = slot->image.stride;
   out->offset = slot->image.offset;
@@ -307,13 +324,14 @@ bool CopyIntoSlot(VulkanContext* vulkan,
 DmabufCopy CopyFrame(VulkanContext* vulkan,
                      const AcceleratedSurfaceKey& surface,
                      const CefAcceleratedPaintInfo& info,
-                     const PixelRegion& damage,
+                     const DamageRegion& damage,
                      AccelDmabufCopiedFrame* out) {
   const SharedFormat format = info.format == CEF_COLOR_TYPE_BGRA_8888
                                   ? SharedFormat::kBgra
                                   : SharedFormat::kRgba;
   SurfaceSlots& slots = g_surfaces[surface];
   slots.Damage(damage);
+  slots.extra.since_settle.Unite(damage);
   const std::optional<uint32_t> slot_index = slots.FreeSlot();
   if (!slot_index) {
     return DmabufCopy::kSlotsBusy;
@@ -343,7 +361,7 @@ void DestroySurface(VulkanContext* vulkan, SurfaceSlots& slots) {
 // later frame tries again.
 DmabufCopy ReopenAndCopy(const AcceleratedSurfaceKey& surface,
                          const CefAcceleratedPaintInfo& info,
-                         const PixelRegion& damage,
+                         const DamageRegion& damage,
                          AccelDmabufCopiedFrame* out) {
   const auto now = std::chrono::steady_clock::now();
   if (now - g_device_loss->tried_at < kReopenInterval) {
@@ -375,7 +393,7 @@ bool AcceleratedDmabufAvailable() {
 
 DmabufCopy CopyAcceleratedDmabufFrame(const AcceleratedSurfaceKey& surface,
                                       const CefAcceleratedPaintInfo& info,
-                                      const PixelRegion& damage,
+                                      const DamageRegion& damage,
                                       AccelDmabufCopiedFrame* out) {
   if (info.plane_count < 1) {
     return DmabufCopy::kFailed;
@@ -423,11 +441,15 @@ DmabufCopy CopyFinishedDmabufFrame(const AcceleratedSurfaceKey& surface,
   if (!slot_index) {
     return DmabufCopy::kSlotsBusy;
   }
-  const PixelRegion whole =
-      PixelRegion::Whole(static_cast<int>(source->image.width),
-                         static_cast<int>(source->image.height));
-  slots.slots[*slot_index].stale = whole;
-  slots.unsent.Unite(whole);
+  const int width = static_cast<int>(source->image.width);
+  const int height = static_cast<int>(source->image.height);
+  const DamageRegion painted = std::exchange(slots.extra.since_settle, {});
+  if (FramesMayStillBeDrawing() || !vulkan->implicit_fences) {
+    slots.slots[*slot_index].stale = DamageRegion::Whole(width, height);
+    slots.unsent = PixelRegion::Whole(width, height);
+  } else {
+    slots.Damage(painted.Grown(kSettleMargin).Within(width, height));
+  }
   if (!CopyIntoSlot(vulkan, slots, *slot_index, *source,
                     slots.extra.last_format, std::nullopt, out)) {
     return DmabufCopy::kFailed;
