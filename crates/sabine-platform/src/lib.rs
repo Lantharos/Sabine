@@ -9,8 +9,6 @@ mod shortcut_inhibit;
 mod tasks;
 mod window;
 
-#[cfg(target_os = "linux")]
-pub use desktop::KestrelColors;
 pub use desktop::{
     AppBadge, AppProgress, Appearance, AppearanceWatcher, AutostartEntry, DeepLinkRegistration,
     GlobalShortcutActivation, GlobalShortcutFailure, GlobalShortcutRegistration, IdleEvents,

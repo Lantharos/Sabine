@@ -5,7 +5,6 @@ use tokio::task::JoinHandle;
 use winit::window::{Theme, Window};
 use zbus::{Connection, OwnedVariant};
 
-use super::kestrel::{self, KestrelColors, KestrelSchemes};
 use super::{Appearance, channel};
 use crate::portal;
 
@@ -20,7 +19,6 @@ const PREFER_LIGHT: u32 = 2;
 /// whenever it changes.
 pub struct AppearanceWatcher {
     state: Arc<Mutex<PortalAppearance>>,
-    kestrel: Arc<Mutex<KestrelSchemes>>,
     watch: JoinHandle<()>,
 }
 
@@ -43,23 +41,14 @@ impl PortalAppearance {
 impl AppearanceWatcher {
     pub fn start(wake: impl Fn() + Send + Sync + 'static) -> Self {
         let state = Arc::new(Mutex::new(PortalAppearance::default()));
-        let kestrel = Arc::new(Mutex::new(KestrelSchemes::default()));
-        let (watched, schemes) = (Arc::clone(&state), Arc::clone(&kestrel));
+        let watched = Arc::clone(&state);
         let watch = crate::async_runtime().spawn(async move {
             let Ok(connection) = Connection::session().await else {
                 return;
             };
-            let _ = futures_util::future::join(
-                watch(&connection, &watched, &wake),
-                kestrel::watch(&connection, &schemes, &wake),
-            )
-            .await;
+            let _ = watch(&connection, &watched, &wake).await;
         });
-        Self {
-            state,
-            kestrel,
-            watch,
-        }
+        Self { state, watch }
     }
 
     /// The portal's appearance. Without a light or dark preference, the
@@ -74,15 +63,6 @@ impl AppearanceWatcher {
             },
             accent: state.accent,
         }
-    }
-
-    /// The colors Kestrel gives its `dark` or light scheme, on Luft.
-    pub fn kestrel(&self, dark: bool) -> Option<KestrelColors> {
-        let schemes = *self
-            .kestrel
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        if dark { schemes.dark } else { schemes.light }
     }
 }
 

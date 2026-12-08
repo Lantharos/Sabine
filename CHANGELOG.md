@@ -21,9 +21,8 @@
 - On macOS, tablet pens reach pages as pens, with pressure, tilt and the eraser.
 - On Windows, a window on another virtual desktop counts as out of sight, so its page pauses like a
   minimized one.
-- Dialogs over pages look like the desktop's own: a content dialog on Windows 11, an alert on GNOME, a
-  message box on KDE Plasma and Luft's dialog on Luft, in the desktop's colors, and native alerts on
-  macOS.
+- Dialogs over pages look like the desktop's own: a content dialog on Windows 11, an alert on GNOME and
+  a message box on KDE Plasma, in the desktop's colors, and the desktop's own alerts on macOS and Luft.
 - Message dialogs can mark a destructive button with `destructive_button` (`destructiveButton` in
   pages), and the prompt for leaving a page with unsaved changes marks its **Leave** button.
 - Apps show alerts with `emitter.alert` and `dialog.alert` in pages: up to six buttons with roles,

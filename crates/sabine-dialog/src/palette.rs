@@ -61,8 +61,6 @@ impl Theme {
         crate::look::Scheme {
             dark: appearance.dark,
             accent: appearance.accent,
-            #[cfg(target_os = "linux")]
-            kestrel: self.watcher.kestrel(appearance.dark),
         }
     }
 }

@@ -103,8 +103,7 @@ impl NoticeWindow {
         let attributes = WindowAttributes::default()
             .with_title(&self.notice.title)
             .with_surface_size(LogicalSize::new(f64::from(self.width), f64::from(height)))
-            .with_resizable(false)
-            .with_decorations(!self.look.frameless());
+            .with_resizable(false);
         let attributes = (self.notice.icon)(attributes);
         let window: Arc<dyn Window> = Arc::from(
             event_loop
@@ -368,10 +367,6 @@ impl ApplicationHandler for NoticeWindow {
                     self.interaction.pressed = hovered;
                     if let Some(part) = hovered {
                         self.interaction.focus = Some(part);
-                    } else if self.look.frameless()
-                        && let Some(window) = &self.window
-                    {
-                        let _ = window.drag_window();
                     }
                 } else if let Some(part) = self
                     .interaction
@@ -416,7 +411,5 @@ fn resting_scheme() -> Scheme {
     Scheme {
         dark: false,
         accent: None,
-        #[cfg(target_os = "linux")]
-        kestrel: None,
     }
 }

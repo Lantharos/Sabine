@@ -1,5 +1,3 @@
-#[cfg(target_os = "linux")]
-mod kestrel;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "linux")]
@@ -7,8 +5,6 @@ mod portal;
 #[cfg(target_os = "windows")]
 mod windows;
 
-#[cfg(target_os = "linux")]
-pub use kestrel::KestrelColors;
 #[cfg(target_os = "macos")]
 pub use macos::AppearanceWatcher;
 #[cfg(target_os = "linux")]

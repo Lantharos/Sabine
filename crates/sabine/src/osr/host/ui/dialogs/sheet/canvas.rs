@@ -18,8 +18,6 @@ impl OsrNativeHost {
         Look::current().style(&Scheme {
             dark,
             accent: appearance.and_then(|appearance| appearance.accent),
-            #[cfg(target_os = "linux")]
-            kestrel: self.appearance.kestrel(dark),
         })
     }
 }

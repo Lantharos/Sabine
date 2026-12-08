@@ -1,5 +1,5 @@
-//! How dialogs look on each desktop: Windows 11's content dialogs, Luft's,
-//! GNOME's alert dialogs and KDE's message boxes.
+//! How dialogs look on each desktop: Windows 11's content dialogs, GNOME's
+//! alert dialogs and KDE's message boxes.
 
 #[cfg(target_os = "linux")]
 mod adwaita;
@@ -7,8 +7,6 @@ mod adwaita;
 mod breeze;
 #[cfg(target_os = "windows")]
 mod fluent;
-#[cfg(target_os = "linux")]
-mod luft;
 
 /// A color as red, green, blue and alpha.
 pub type Rgba = [u8; 4];
@@ -18,8 +16,6 @@ pub type Rgba = [u8; 4];
 pub enum Look {
     #[cfg(target_os = "windows")]
     Fluent,
-    #[cfg(target_os = "linux")]
-    Luft,
     #[cfg(target_os = "linux")]
     Adwaita,
     #[cfg(target_os = "linux")]
@@ -32,14 +28,13 @@ impl Look {
         Self::Fluent
     }
 
-    /// Luft's on Kestrel, KDE's on Plasma, and GNOME's everywhere else.
+    /// KDE's on Plasma, and GNOME's everywhere else.
     #[cfg(target_os = "linux")]
     pub fn current() -> Self {
         let desktops = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
         desktops
             .split(':')
             .find_map(|desktop| match desktop.to_ascii_lowercase().as_str() {
-                "kestrel" => Some(Self::Luft),
                 "kde" => Some(Self::Breeze),
                 "gnome" => Some(Self::Adwaita),
                 _ => None,
@@ -52,20 +47,10 @@ impl Look {
             #[cfg(target_os = "windows")]
             Self::Fluent => fluent::style(scheme),
             #[cfg(target_os = "linux")]
-            Self::Luft => luft::style(scheme),
-            #[cfg(target_os = "linux")]
             Self::Adwaita => adwaita::style(scheme),
             #[cfg(target_os = "linux")]
             Self::Breeze => breeze::style(scheme),
         }
-    }
-
-    /// Whether the window's frame is the dialog itself, with no title bar.
-    pub fn frameless(self) -> bool {
-        #[cfg(target_os = "linux")]
-        return self == Self::Luft;
-        #[cfg(target_os = "windows")]
-        false
     }
 }
 
@@ -74,8 +59,6 @@ impl Look {
 pub struct Scheme {
     pub dark: bool,
     pub accent: Option<[u8; 3]>,
-    #[cfg(target_os = "linux")]
-    pub kestrel: Option<sabine_platform::KestrelColors>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
