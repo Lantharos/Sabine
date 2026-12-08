@@ -137,7 +137,7 @@ impl GpuRenderer {
             .formats
             .iter()
             .copied()
-            .find(wgpu::TextureFormat::is_srgb)
+            .find(wgpu::TextureFormat::has_srgb_suffix)
             .or_else(|| capabilities.formats.first().copied())
             .ok_or_else(|| RendererError::Surface("the surface offers no formats".to_string()))?;
         let present_mode = select_present_mode(&capabilities.present_modes, false)?;
@@ -218,9 +218,7 @@ impl GpuRenderer {
 
     #[cfg(target_os = "linux")]
     pub(crate) fn imports_dmabuf(&self) -> bool {
-        self.device
-            .features()
-            .contains(wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF)
+        device::imports_dmabuf(&self.device)
     }
 
     #[cfg(windows)]
@@ -411,13 +409,8 @@ impl GpuRenderer {
 async fn request_device(
     adapter: &wgpu::Adapter,
 ) -> Result<(wgpu::Device, wgpu::Queue), RendererError> {
-    #[cfg(target_os = "linux")]
-    let required_features = adapter.features() & wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF;
-    #[cfg(not(target_os = "linux"))]
-    let required_features = wgpu::Features::empty();
     let descriptor = wgpu::DeviceDescriptor {
         label: Some("sabine-gpu"),
-        required_features,
         memory_hints: wgpu::MemoryHints::MemoryUsage,
         ..Default::default()
     };

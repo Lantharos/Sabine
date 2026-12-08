@@ -36,7 +36,7 @@ pub(super) fn resolve(
             && let NamedReferenceType::Reference { generics, .. } = &reference.inner
             && let Some(accepted) = lookup.get(reference)
             && let Some(base) = accepted.name.strip_suffix(DESERIALIZE)
-            && let Some(sent) = lookup.into_unsorted_iter().find(|named| {
+            && let Some((sent, _)) = lookup.iter_references().find(|(_, named)| {
                 named.module_path == accepted.module_path
                     && named.name == format!("{base}{SERIALIZE}")
                     && received.contains(&key(named))
@@ -48,7 +48,7 @@ pub(super) fn resolve(
     for dt in inputs.iter_mut() {
         walk(dt, &mut prefer_received);
     }
-    resolved.iter_mut(|named| {
+    resolved.for_each_named_mut(|named| {
         if let Some(ty) = &mut named.ty {
             walk(ty, &mut prefer_received);
         }
@@ -56,13 +56,13 @@ pub(super) fn resolve(
 
     let used = reachable(&resolved, outputs.iter().chain(inputs.iter()));
     let split = resolved
-        .into_unsorted_iter()
+        .iter_unsorted()
         .filter_map(|named| {
             let base = named.name.strip_suffix(SERIALIZE)?;
             Some((named.module_path.clone(), Cow::Owned(base.to_string())))
         })
         .collect::<HashSet<_>>();
-    resolved.iter_mut(|named| {
+    resolved.for_each_named_mut(|named| {
         let variant = [SERIALIZE, DESERIALIZE]
             .into_iter()
             .find_map(|suffix| named.name.strip_suffix(suffix))
@@ -82,7 +82,7 @@ pub(super) fn resolve(
 fn split_by_phase(types: &Types) -> Result<Types, String> {
     let mut names = Vec::new();
     let mut distinct = types.clone();
-    distinct.iter_mut(|named| {
+    distinct.for_each_named_mut(|named| {
         let name = std::mem::take(&mut named.name);
         named.name = Cow::Owned(format!("{name}{DISTINCT}{}{DISTINCT}", names.len()));
         names.push(name);
@@ -91,7 +91,7 @@ fn split_by_phase(types: &Types) -> Result<Types, String> {
         .map_types(&distinct)
         .map_err(|error| error.to_string())?
         .into_owned();
-    split.iter_mut(|named| {
+    split.for_each_named_mut(|named| {
         let original = named.name.split(DISTINCT).collect::<Vec<_>>();
         if let [_, index, suffix] = original[..]
             && let Some(name) = index

@@ -41,6 +41,7 @@ pub(crate) fn import_d3d12(
         format,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     };
 
     let hal_texture = {
@@ -72,11 +73,12 @@ pub(crate) fn import_d3d12(
                 desc.size,
                 desc.mip_level_count,
                 desc.sample_count,
+                None,
             )
         }
     };
 
     Ok(unsafe {
-        device.create_texture_from_hal::<Dx12>(hal_texture, &desc, wgpu::TextureUses::empty())
+        device.create_texture_from_hal::<Dx12>(hal_texture, &desc, wgpu::TextureUses::empty(), true)
     })
 }

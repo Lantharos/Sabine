@@ -5,4 +5,4 @@ mod producer_linux;
 pub(in crate::render::gpu) mod retirement;
 
 #[cfg(target_os = "linux")]
-pub(in crate::render::gpu) use producer_linux::{ProducerWaits, open_device};
+pub(in crate::render::gpu) use producer_linux::{ProducerWaits, imports_dmabuf, open_device};

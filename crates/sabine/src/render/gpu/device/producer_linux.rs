@@ -3,7 +3,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use ash::{khr, vk};
+use ash::{ext, khr, vk};
 use wgpu::hal::api::Vulkan;
 
 use crate::render::{GpuRenderer, RendererError};
@@ -49,6 +49,17 @@ pub(in crate::render::gpu) async fn open_device(
     };
     unsafe { adapter.create_device_from_hal(opened, descriptor) }
         .map_err(|error| RendererError::Device(error.to_string()))
+}
+
+/// Whether the device imports dma-bufs, which takes Vulkan's dma-buf and
+/// DRM format modifier extensions.
+pub(in crate::render::gpu) fn imports_dmabuf(device: &wgpu::Device) -> bool {
+    let Some(hal_device) = (unsafe { device.as_hal::<Vulkan>() }) else {
+        return false;
+    };
+    let enabled = hal_device.enabled_device_extensions();
+    enabled.contains(&ext::external_memory_dma_buf::NAME)
+        && enabled.contains(&ext::image_drm_format_modifier::NAME)
 }
 
 fn imports_sync_files(adapter: &wgpu::hal::vulkan::Adapter) -> bool {

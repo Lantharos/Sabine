@@ -45,6 +45,7 @@ pub(crate) fn import_dmabuf(
                     usage: wgpu::TextureUses::RESOURCE | wgpu::TextureUses::COPY_SRC,
                     memory_flags: wgpu::hal::MemoryFlags::empty(),
                     view_formats: Vec::new(),
+                    texture_binding_view_dimension: None,
                 },
                 dmabuf.modifier,
                 u64::from(dmabuf.stride),
@@ -65,8 +66,10 @@ pub(crate) fn import_dmabuf(
                 format,
                 usage,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             },
             wgpu::TextureUses::empty(),
+            true,
         )
     })
 }

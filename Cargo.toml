@@ -46,44 +46,44 @@ sabine = { path = "crates/sabine", version = "0.119.0" }
 sabine-service = { path = "crates/sabine-service", version = "0.119.0" }
 
 accesskit = "0.25.2"
-accesskit_macos = "0.27.2"
-accesskit_unix = "0.24.1"
-accesskit_windows = "0.35.2"
+accesskit_macos = "0.27.3"
+accesskit_unix = "0.24.2"
+accesskit_windows = "0.35.3"
 ash = "0.38.0"
 bzip2 = "0.6.1"
-flate2 = "1.1.10"
-zip = { version = "9.7.3", default-features = false, features = ["deflate-flate2", "deflate64", "bzip2", "lzma", "xz", "zstd"] }
+flate2 = "1.1.11"
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2", "deflate64", "bzip2", "lzma", "xz", "zstd"] }
 tar = { version = "0.4.46", default-features = false }
-zstd = { version = "0.14.4", default-features = false }
+zstd = { version = "0.14.5", default-features = false }
 bytemuck = { version = "1.25.2", features = ["derive"] }
-cc = "1.8.0"
+cc = "1.13.0"
 crossbeam-channel = "0.5.17"
-ctrlc = "3.5.2"
+ctrlc = "3.5.4"
 dirs = "7.0.0"
 dunce = "1.0.5"
 embed-resource = "3.0.12"
 editpe = { version = "0.2.4", default-features = false, features = ["std"] }
 fontconfig = "0.11.0"
 futures-util = "0.3.34"
-getrandom = "0.4.3"
-global-hotkey = "0.9.0"
-glyphon = "0.12.0"
-glow = "0.17.0"
+getrandom = "0.4.4"
+global-hotkey = "0.11.0"
+glyphon = { git = "https://github.com/grovesNL/glyphon", rev = "8c1c2abdac42b08a4d835022809cd0be13d7fe06" }
+glow = "0.18.0"
 icns = { version = "0.5.0", default-features = false, features = ["pngio"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "bmp", "ico"] }
-jiff = { version = "1.0.1", default-features = false, features = ["std"] }
+jiff = { version = "1.1.0", default-features = false, features = ["std"] }
 khronos-egl = { version = "6.0.0", features = ["dynamic"] }
-landlock = "0.4.7"
-libc = "0.2.190"
-mime = "0.3.17"
-notify = "8.2.2"
+landlock = "0.4.8"
+libc = "0.2.191"
+mime = "0.3.18"
+notify = "9.0.0"
 log = { version = "0.4.35", features = ["std"] }
-lopdf = { version = "0.46.0", default-features = false }
-libloading = "0.9.0"
-resvg = "0.48.1"
-pollster = "0.4.0"
-clap = { version = "4.6.7", features = ["derive"] }
-console = "0.16.6"
+lopdf = { version = "0.48.0", default-features = false }
+libloading = "0.9.1"
+resvg = "0.51.0"
+pollster = "1.0.3"
+clap = { version = "4.6.10", features = ["derive"] }
+console = "0.16.8"
 indicatif = "0.18.6"
 objc2 = "0.6.5"
 block2 = "0.6.2"
@@ -99,45 +99,45 @@ objc2-user-notifications = { version = "0.3.2", default-features = false, featur
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-graphics", "CALayer", "CAMetalLayer", "CATransaction"] }
 objc2-security = { version = "0.3.2", default-features = false, features = ["std", "SecBase", "SecItem"] }
 objc2-metal = { version = "0.3.2", default-features = false, features = ["std", "MTLAllocation", "MTLDevice", "MTLPixelFormat", "MTLResource", "MTLTexture", "objc2-io-surface"] }
-mach2 = "0.7.0"
+mach2 = "0.8.1"
 raw-window-handle = "0.6.2"
-rfd = "0.17.2"
+rfd = "0.18.0"
 roxmltree = "0.21.2"
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 serde_ignored = "0.1.14"
-specta = { version = "=2.0.0-rc.27", features = ["derive", "serde_json"] }
-specta-serde = "0.0.14"
-specta-typescript = "0.0.14"
+specta = { version = "=2.0.0-rc.29", features = ["derive", "serde_json1"] }
+specta-serde = "0.0.16"
+specta-typescript = "0.0.16"
 softbuffer = { version = "0.4.8", default-features = false, features = ["wayland", "wayland-dlopen"] }
 dotenvy = "0.15.7"
-rustls = { version = "0.23.47", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
-self-replace = "1.5.0"
+rustls = { version = "0.23.48", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+self-replace = "1.5.1"
 semver = "1.0.28"
 sha1 = "0.11.0"
-sha2 = "0.11.1"
+sha2 = "0.11.3"
 tempfile = "3.27.0"
 thiserror = "2.0.21"
-tokio = { version = "1.53.3", features = ["rt", "rt-multi-thread", "sync", "time", "macros"] }
-toml = "1.1.8"
-tray-icon = { version = "0.26.1", default-features = false }
-toml_edit = "0.25.17"
-ureq = { version = "3.5.2", default-features = false, features = ["gzip", "rustls-no-provider", "rustls-webpki-roots"] }
+tokio = { version = "1.54.1", features = ["rt", "rt-multi-thread", "sync", "time", "macros"] }
+toml = "1.2.3"
+tray-icon = { version = "0.28.0", default-features = false }
+toml_edit = "0.25.21"
+ureq = { version = "3.6.0", default-features = false, features = ["gzip", "rustls-no-provider", "rustls-webpki-roots"] }
 base64 = "0.23.1"
 aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys", "alloc"] }
 ed25519-dalek = "3.0.0"
-url = "2.5.8"
+url = "2.5.9"
 uds_windows = "1.2.1"
 wayland-backend = { version = "0.3.17", features = ["client_system"] }
 wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", features = ["client", "staging", "unstable"] }
 wayland-scanner = "0.31.11"
-wgpu = "30.0.1"
+wgpu = "31.0.1"
 winit = { git = "https://github.com/Lantharos/winit", rev = "a98b13fcbef6f8349137e01d6ce8900cd643bb60", default-features = false, features = ["wayland", "wayland-dlopen", "wayland-csd-adwaita"] }
 xdg-mime = "0.4.0"
 windows = "0.62.2"
 windows-core = "0.62.2"
-zbus = { version = "6.0.0", default-features = false, features = ["tokio"] }
+zbus = { version = "6.6.0", default-features = false, features = ["tokio"] }
 
 [patch.crates-io]
 dpi = { git = "https://github.com/Lantharos/winit", rev = "a98b13fcbef6f8349137e01d6ce8900cd643bb60" }

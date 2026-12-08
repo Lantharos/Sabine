@@ -171,20 +171,23 @@ fn install_icon_set(app_id: &str, icon: &Path, root: &Path) -> Result<(), String
 fn render_svg(path: &Path) -> Result<DynamicImage, String> {
     use resvg::{tiny_skia, usvg};
     let source = path.canonicalize().map_err(|error| error.to_string())?;
-    let mut options = usvg::Options {
+    let options = usvg::Options {
         resources_dir: source.parent().map(Path::to_path_buf),
         ..usvg::Options::default()
     };
-    let select_font = usvg::FontResolver::default_font_selector();
-    options.font_resolver.select_font = Box::new(move |font, database| {
-        if database.is_empty() {
-            load_svg_fonts(std::sync::Arc::make_mut(database));
-        }
-        select_font(font, database)
+    let fonts = usvg::FontdbResolver::new(|| {
+        let mut database = usvg::fontdb::Database::new();
+        load_svg_fonts(&mut database);
+        database
     });
+    let resolvers = usvg::Resolvers {
+        font: &fonts,
+        ..usvg::Resolvers::default()
+    };
     let tree = usvg::Tree::from_data(
         &fs::read(&source).map_err(|error| error.to_string())?,
         &options,
+        &resolvers,
     )
     .map_err(|error| format!("failed to parse SVG icon {}: {error}", source.display()))?;
     let size = tree.size();

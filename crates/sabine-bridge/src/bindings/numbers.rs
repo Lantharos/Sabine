@@ -12,7 +12,7 @@ pub(super) struct JsonNumbers;
 impl Format for JsonNumbers {
     fn map_types(&'_ self, types: &Types) -> Result<Cow<'_, Types>, FormatError> {
         let mut types = types.clone();
-        types.iter_mut(|named| {
+        types.for_each_named_mut(|named| {
             if let Some(ty) = &mut named.ty {
                 as_numbers(ty);
             }

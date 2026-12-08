@@ -158,11 +158,11 @@ fn forward_events(tray_id: String, entries: MenuEntries, events: EventQueue) {
             )));
         }
     }));
-    MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+    MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |event: MenuEvent| {
         if let Some(activation) = entries.activate(&tray_id, &event.id) {
             let _ = events.send(PlatformEvent::Tray(activation));
         }
-    }));
+    })));
 }
 
 fn report(message: String) {

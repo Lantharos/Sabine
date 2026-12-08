@@ -86,7 +86,7 @@ pub(super) fn render(bindings: &BridgeBindings) -> Result<String, String> {
 
     let exported = &outputs[commands.len() + events.len()..];
     let referenced = referenced(&types, &commands, &events, exported);
-    types.iter_mut(|named| {
+    types.for_each_named_mut(|named| {
         if inlined.contains(&key(named)) && !referenced.contains(&key(named)) {
             named.ty = None;
         }
@@ -131,7 +131,7 @@ fn referenced(
     exported: &[DataType],
 ) -> HashSet<TypeKey> {
     let mut roots = types
-        .into_unsorted_iter()
+        .iter_unsorted()
         .filter_map(|named| named.ty.clone())
         .collect::<Vec<_>>();
     for command in commands {

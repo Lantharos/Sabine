@@ -12,22 +12,22 @@
     "brand": "bun tools/brand/generate.ts"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.42.8",
+    "@astrojs/starlight": "^0.43.2",
     "@astrojs/starlight-tailwind": "^5.0.0",
-    "@tailwindcss/vite": "^4.3.3",
-    "astro": "^7.4.4",
-    "sharp": "^0.35.5",
-    "tailwindcss": "^4.3.3"
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.4.14",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@fontsource/hanken-grotesk": "^5.3.0",
+    "@fontsource/hanken-grotesk": "^5.3.1",
     "@resvg/resvg-js": "^2.6.2",
     "@types/fontkit": "^2.0.9",
-    "fontkit": "^2.0.4",
-    "starlight-links-validator": "^0.27.0",
+    "fontkit": "^3.0.0",
+    "starlight-links-validator": "^0.27.1",
     "starlight-llms-txt": "0.12.0",
     "typescript": "^7.0.2",
-    "wrangler": "^4.156.0"
+    "wrangler": "^4.171.1"
   }
 }

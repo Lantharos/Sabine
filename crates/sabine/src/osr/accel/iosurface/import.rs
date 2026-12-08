@@ -42,6 +42,7 @@ pub(crate) fn import_io_surface(
         format,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     };
     let hal_texture = {
         let hal_device = unsafe { device.as_hal::<Metal>() }.ok_or("wgpu device is not Metal")?;
@@ -76,6 +77,11 @@ pub(crate) fn import_io_surface(
         }
     };
     Ok(unsafe {
-        device.create_texture_from_hal::<Metal>(hal_texture, &desc, wgpu::TextureUses::empty())
+        device.create_texture_from_hal::<Metal>(
+            hal_texture,
+            &desc,
+            wgpu::TextureUses::empty(),
+            true,
+        )
     })
 }

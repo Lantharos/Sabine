@@ -148,6 +148,7 @@ impl GpuRenderer {
                 | wgpu::TextureUsages::COPY_DST
                 | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let bind_group = self.image_bind_group(&texture);
         let mut entry = CachedTexture {
