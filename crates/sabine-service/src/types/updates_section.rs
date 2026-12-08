@@ -30,7 +30,7 @@ enum Provider {
 #[serde(rename_all = "kebab-case")]
 enum PolicySetting {
     Automatic,
-    Notify,
+    Manual,
     Disabled,
 }
 
@@ -39,7 +39,7 @@ impl AppUpdatesSection {
     pub fn resolve(self) -> Result<Option<AppUpdateConfig>, String> {
         let policy = match self.policy {
             Some(PolicySetting::Disabled) => return Ok(None),
-            Some(PolicySetting::Notify) => UpdatePolicy::Notify,
+            Some(PolicySetting::Manual) => UpdatePolicy::Manual,
             Some(PolicySetting::Automatic) | None => UpdatePolicy::Automatic,
         };
         let source = match (self.provider, self.repository, self.url) {
@@ -116,7 +116,7 @@ mod tests {
 
     #[test]
     fn enabled_policies_need_a_source() {
-        assert!(resolve("[updates]\npolicy = \"notify\"").is_err());
+        assert!(resolve("[updates]\npolicy = \"manual\"").is_err());
         assert!(resolve("[updates]\nprovider = \"http\"\nrepository = \"owner/app\"").is_err());
     }
 
@@ -143,11 +143,11 @@ mod tests {
     #[test]
     fn reads_a_source() {
         let config = resolve(
-            "[updates]\nprovider = \"github\"\nrepository = \"owner/app\"\npolicy = \"notify\"",
+            "[updates]\nprovider = \"github\"\nrepository = \"owner/app\"\npolicy = \"manual\"",
         )
         .unwrap()
         .unwrap();
-        assert_eq!(config.policy, UpdatePolicy::Notify);
+        assert_eq!(config.policy, UpdatePolicy::Manual);
         assert_eq!(config.channel, "stable");
     }
 }

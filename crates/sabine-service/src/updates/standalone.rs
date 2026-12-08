@@ -1,17 +1,18 @@
-use std::{
-    path::{Path, PathBuf},
-    time::{Duration, SystemTime},
-};
+use std::path::{Path, PathBuf};
+
+use sabine_runtime::DownloadProgress;
 
 use crate::download::verify_sha256;
 use crate::types::{
     AppInstallMode, AppUpdateConfig, AppUpdateSource, PendingAppUpdate, ServiceError,
-    ServiceResult, UPDATE_SOAK, default_maintenance_interval, unix_timestamp,
-    update_artifact_target, version_is_newer,
+    ServiceResult, unix_timestamp, update_artifact_target, version_is_newer,
 };
 use crate::{release_is_soaked, verify_app_release};
 
-use super::apps::{download_verified, fetch_release, validate_artifact, validate_release};
+use super::apps::{
+    AppUpdateOffer, DownloadedUpdate, download_verified, fetch_release, read_json,
+    validate_artifact, validate_release,
+};
 use super::installers::artifact_extension;
 use super::packages::run_package_installer;
 
@@ -43,22 +44,21 @@ impl StandaloneUpdates {
         })
     }
 
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub fn config(&self) -> &AppUpdateConfig {
+        &self.update
+    }
+
     pub fn pending_path(&self) -> PathBuf {
         self.root.join("pending-update.json")
     }
 
-    /// Downloads a newer release once it has been out for a day, asking the
-    /// update source at most once per maintenance interval.
-    pub fn check(&self) -> ServiceResult<()> {
-        let _lock = sabine_runtime::FileLock::acquire(
-            &self.root.join("update.lock"),
-            Duration::from_secs(10),
-            |_| {},
-        )?;
-        let checked = self.root.join("checked");
-        if modified_within(&checked, default_maintenance_interval()) {
-            return Ok(());
-        }
+    /// The newest release once it has been out for a day, when it is newer
+    /// than the running app.
+    pub fn check(&self) -> ServiceResult<Option<AppUpdateOffer>> {
         let release = fetch_release(
             &self
                 .update
@@ -67,87 +67,78 @@ impl StandaloneUpdates {
         )?;
         verify_app_release(&release, &self.update.public_key)?;
         validate_release(&release, &self.id, &self.update.channel)?;
-        let existing = self.read_pending()?;
-        if version_is_newer(&release.version, &self.version)
-            && release_is_soaked(&release.published_at)
-            && existing
-                .as_ref()
-                .is_none_or(|pending| pending.version != release.version)
+        if !version_is_newer(&release.version, &self.version)
+            || !release_is_soaked(&release.published_at)
         {
-            let target = update_artifact_target(self.update.install_mode, self.update.package_kind);
-            let artifact = release.artifacts.get(&target).ok_or_else(|| {
-                ServiceError::Update(format!("release has no artifact for {target}"))
-            })?;
-            validate_artifact(artifact)?;
-            let path = self.root.join(format!(
-                "{}.{}",
-                release.version,
-                artifact_extension(artifact.kind)
-            ));
-            download_verified(&path, artifact)?;
-            if let Some(previous) = &existing {
-                sabine_runtime::remove_file_if_present(&previous.artifact)?;
-            }
-            sabine_runtime::write_json_atomic(
-                &self.pending_path(),
-                &PendingAppUpdate {
-                    app_id: self.id.clone(),
-                    version: release.version,
-                    artifact: path,
-                    sha256: artifact.sha256.clone(),
-                    kind: artifact.kind,
-                    requires_elevation: artifact.kind.requires_elevation(),
-                    staged_at: unix_timestamp(),
-                    prompt_after: 0,
-                    executable: None,
-                    sabine: release.requires_sabine,
-                },
-            )?;
-        } else if let Some(stale) = existing.filter(|pending| !self.is_newer(pending)) {
-            sabine_runtime::remove_file_if_present(&stale.artifact)?;
-            sabine_runtime::remove_file_if_present(&self.pending_path())?;
+            return Ok(None);
         }
-        std::fs::write(checked, [])?;
+        let target = update_artifact_target(self.update.install_mode, self.update.package_kind);
+        let artifact = release
+            .artifacts
+            .get(&target)
+            .ok_or_else(|| ServiceError::Update(format!("release has no artifact for {target}")))?;
+        validate_artifact(artifact)?;
+        Ok(Some(AppUpdateOffer::new(&release, artifact)))
+    }
+
+    /// Downloads `offer` for the app to install when it chooses.
+    pub fn download(
+        &self,
+        offer: &AppUpdateOffer,
+        progress: impl FnMut(DownloadProgress),
+    ) -> ServiceResult<()> {
+        let _lock = sabine_runtime::FileLock::acquire(
+            &self.root.join("update.lock"),
+            std::time::Duration::from_secs(10),
+            |_| {},
+        )?;
+        let artifact = &offer.artifact;
+        let path = self.root.join(format!(
+            "{}.{}",
+            offer.version,
+            artifact_extension(artifact.kind)
+        ));
+        download_verified(&path, artifact, progress)?;
+        if let Some(previous) = self.read_pending()?
+            && previous.artifact != path
+        {
+            sabine_runtime::remove_file_if_present(&previous.artifact)?;
+        }
+        sabine_runtime::write_json_atomic(
+            &self.pending_path(),
+            &PendingAppUpdate {
+                app_id: self.id.clone(),
+                version: offer.version.clone(),
+                artifact: path,
+                sha256: artifact.sha256.clone(),
+                kind: artifact.kind,
+                requires_elevation: artifact.kind.requires_elevation(),
+                staged_at: unix_timestamp(),
+                sabine: offer.requires_sabine,
+            },
+        )?;
+        sabine_runtime::write_json_atomic(&self.downloaded_path(), &offer.downloaded())?;
         Ok(())
     }
 
-    /// Checks for updates for as long as the app runs.
-    pub fn keep_checking(&self) -> ! {
-        loop {
-            if let Err(error) = self.check() {
-                sabine_runtime::report_error("updates", error);
-            }
-            std::thread::sleep(default_maintenance_interval());
-        }
+    /// The downloaded release that is newer than the running app.
+    pub fn downloaded(&self) -> ServiceResult<Option<DownloadedUpdate>> {
+        let pending = self.read_pending()?;
+        let Some(pending) =
+            pending.filter(|pending| version_is_newer(&pending.version, &self.version))
+        else {
+            return Ok(None);
+        };
+        Ok(read_json::<DownloadedUpdate>(&self.downloaded_path())?
+            .filter(|downloaded| downloaded.version == pending.version))
     }
 
-    /// The downloaded update that is newer than the running app.
-    pub fn pending(&self) -> ServiceResult<Option<PendingAppUpdate>> {
-        Ok(self
-            .read_pending()?
-            .filter(|pending| self.is_newer(pending)))
-    }
-
-    /// Asks about `pending` again a day from now.
-    pub fn defer(&self, mut pending: PendingAppUpdate) -> ServiceResult<()> {
-        pending.prompt_after = unix_timestamp().saturating_add(UPDATE_SOAK.as_secs());
-        sabine_runtime::write_json_atomic(&self.pending_path(), &pending)?;
-        Ok(())
-    }
-
-    fn is_newer(&self, pending: &PendingAppUpdate) -> bool {
-        version_is_newer(&pending.version, &self.version)
+    fn downloaded_path(&self) -> PathBuf {
+        self.root.join("downloaded-update.json")
     }
 
     fn read_pending(&self) -> ServiceResult<Option<PendingAppUpdate>> {
-        let path = self.pending_path();
-        match std::fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes)
-                .map(Some)
-                .map_err(|source| ServiceError::Decode { path, source }),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error.into()),
-        }
+        read_json(&self.pending_path())
     }
 }
 
@@ -166,14 +157,4 @@ pub fn apply_standalone_update(pending: &Path, install_target: &Path) -> Service
     sabine_runtime::remove_file_if_present(pending)?;
     sabine_runtime::remove_file_if_present(&update.artifact)?;
     Ok(())
-}
-
-fn modified_within(path: &Path, interval: Duration) -> bool {
-    std::fs::metadata(path)
-        .and_then(|metadata| metadata.modified())
-        .is_ok_and(|modified| {
-            SystemTime::now()
-                .duration_since(modified)
-                .is_ok_and(|age| age < interval)
-        })
 }

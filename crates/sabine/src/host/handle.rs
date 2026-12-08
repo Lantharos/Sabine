@@ -12,6 +12,7 @@ use super::process::{
     PRIMARY_READY_TIMEOUT, PendingWindow, ProcessCommand, WindowId, WindowRequest,
 };
 use crate::desktop::{Autostart, Launcher};
+use crate::updates::AppUpdates;
 use crate::{SabineResult, SabineWindow};
 
 /// How long a launch or the installer waits for the app to answer whether it
@@ -27,6 +28,7 @@ pub struct SabineProcessHandle {
     autostart: Autostart,
     launcher: Launcher,
     power: PowerStatus,
+    updates: AppUpdates,
 }
 
 impl SabineProcessHandle {
@@ -35,6 +37,7 @@ impl SabineProcessHandle {
         autostart: Autostart,
         launcher: Launcher,
         power: PowerStatus,
+        updates: AppUpdates,
     ) -> (Self, crossbeam_channel::Receiver<ProcessCommand>) {
         let (command_sender, commands) = crossbeam_channel::unbounded();
         (
@@ -43,9 +46,23 @@ impl SabineProcessHandle {
                 autostart,
                 launcher,
                 power,
+                updates,
             },
             commands,
         )
+    }
+
+    /// The app's updates: their state, checking, downloading and progress.
+    pub fn updates(&self) -> &AppUpdates {
+        &self.updates
+    }
+
+    /// Installs the downloaded update: the app quits, the update installs,
+    /// and the app starts again on the new version.
+    pub fn install_update(&self) -> SabineResult<()> {
+        self.updates.start_install()?;
+        self.quit();
+        Ok(())
     }
 
     /// Opens another window, waiting up to 20 seconds for the process to

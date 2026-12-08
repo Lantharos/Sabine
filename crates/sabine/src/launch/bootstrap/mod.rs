@@ -18,8 +18,6 @@ use std::{
     process::{Command, Stdio},
 };
 
-pub(crate) const CONFIRM_UPDATE_ARG: &str = "--sabine-confirm-update";
-
 pub(crate) const NOTICE_ARG: &str = "--sabine-notice";
 
 pub(crate) const BLOCKED_ARG: &str = "--sabine-blocked";
@@ -47,21 +45,11 @@ pub(crate) fn run_from_args(args: &[OsString]) -> bool {
         .iter()
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect::<Vec<_>>();
-    if let Some(index) = args.iter().position(|arg| arg == CONFIRM_UPDATE_ARG) {
-        let accepted =
-            args.get(index + 1)
-                .zip(args.get(index + 2))
-                .is_some_and(|(title, version)| {
-                    confirm_update(title, version).unwrap_or_else(|error| {
-                        sabine_runtime::report_error("notice", &error);
-                        emergency::show("Could not display the update prompt", &error);
-                        false
-                    })
-                });
-        std::process::exit(if accepted { 0 } else { 2 });
-    }
-    if args.iter().any(|arg| arg == standalone::APPLY_UPDATE_ARG) {
-        standalone::apply_update(&args);
+    if args
+        .iter()
+        .any(|arg| arg == crate::updates::APPLY_UPDATE_ARG)
+    {
+        crate::updates::apply_standalone_update(&args);
     }
     if let Some(index) = args.iter().position(|arg| arg == BLOCKED_ARG) {
         let remove = args
@@ -126,19 +114,6 @@ pub(crate) fn run_from_args(args: &[OsString]) -> bool {
     }
 }
 
-fn confirm_update(app_name: &str, version: &str) -> Result<bool, String> {
-    sabine_dialog::confirm(sabine_dialog::Prompt {
-        title: format!("Update {app_name}"),
-        body: format!(
-            "Version {version} is ready to install.\n\nThe app will close while the update is installed. You can choose Later to keep using this version."
-        ),
-        cancel: "Later".into(),
-        confirm: "Install update".into(),
-        cancel_by_default: false,
-        icon: icons::app,
-    })
-}
-
 /// Makes sure this machine has the Sabine service and a runtime, registering
 /// the app, and returns the runtime to launch with.
 pub(crate) fn prepare(config: &SabineWindowConfig) -> SabineResult<RuntimeInfo> {
@@ -157,7 +132,6 @@ pub(crate) fn prepare(config: &SabineWindowConfig) -> SabineResult<RuntimeInfo> 
         }
     };
     relaunch_managed_update(config);
-    offer_pending_update(config);
     standing::check_store_standing(config);
     Ok(runtime)
 }
@@ -171,7 +145,6 @@ fn adopt(
         Ok(report) => report,
         Err(error @ sabine_service::ServiceError::IncompatibleApp(_)) => {
             relaunch_managed_update(config);
-            offer_pending_update(config);
             let message = error.to_string();
             return Err(SabineError::CreationFailed { message });
         }
@@ -218,56 +191,6 @@ fn relaunch_managed_update(config: &SabineWindowConfig) {
     if launched {
         std::process::exit(0);
     }
-}
-
-fn offer_pending_update(config: &SabineWindowConfig) {
-    if config.dev_mode() {
-        return;
-    }
-    let Some(id) = config.app_id.as_deref() else {
-        return;
-    };
-    let service = SabineService::default();
-    let Ok(Some(update)) = service.pending_app_update(id) else {
-        return;
-    };
-    if !update.ready_for_prompt() {
-        return;
-    }
-    if !update_accepted(config, &update.version) {
-        let _ = service.defer_pending_app_update(id);
-        return;
-    }
-    let Ok(service_executable) = sabine_service::resolve_service_executable() else {
-        return;
-    };
-    let Ok(executable) = launch_executable() else {
-        return;
-    };
-    let mut command = background_command(service_executable);
-    let spawned = command
-        .arg("apply-update")
-        .arg(id)
-        .arg("--wait-pid")
-        .arg(std::process::id().to_string())
-        .arg("--relaunch")
-        .arg(executable)
-        .stdin(Stdio::null())
-        .spawn()
-        .is_ok();
-    if spawned {
-        std::process::exit(0);
-    }
-}
-
-/// Asks whether to install `version` of the app now.
-pub(crate) fn update_accepted(config: &SabineWindowConfig, version: &str) -> bool {
-    std::env::current_exe().ok().is_some_and(|executable| {
-        background_command(executable)
-            .args([CONFIRM_UPDATE_ARG, &config.title, version])
-            .status()
-            .is_ok_and(|status| status.success())
-    })
 }
 
 fn run_bootstrap_install(

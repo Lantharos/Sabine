@@ -170,6 +170,7 @@ fn main() -> ExitCode {
             executable,
             base_url,
             handover_from,
+            notes,
         } => report(
             release::write_manifest(release::ManifestRequest {
                 source: &source,
@@ -179,6 +180,7 @@ fn main() -> ExitCode {
                 executable_specs: &executable,
                 base_url: base_url.as_deref(),
                 handover_from,
+                notes: notes.as_deref(),
             })
             .map(|()| wrote(&output)),
         ),

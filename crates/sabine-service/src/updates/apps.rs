@@ -1,5 +1,8 @@
 use std::path::{Path, PathBuf};
 
+use sabine_runtime::DownloadProgress;
+use serde::{Deserialize, Serialize};
+
 use crate::app::registry::{RegistryLock, SabineService};
 use crate::download::{download_artifact, verify_sha256};
 use crate::schelf::{Trust, Withdrawal, update_download_url};
@@ -22,12 +25,48 @@ pub(super) enum SystemUpdates {
     Report,
 }
 
-/// Whether an archive update installs once it's downloaded, or waits for the
-/// person to accept it the next time the app opens, as packages always do.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum ArchiveUpdates {
-    Install,
-    AskFirst,
+/// A newer release of an app, found but not downloaded yet.
+#[derive(Clone, Debug)]
+pub struct AppUpdateOffer {
+    pub version: String,
+    pub notes: Option<String>,
+    pub published_at: String,
+    pub(crate) requires_sabine: SabineVersion,
+    pub(crate) artifact: AppArtifact,
+}
+
+impl AppUpdateOffer {
+    pub(super) fn new(release: &AppReleaseManifest, artifact: &AppArtifact) -> Self {
+        Self {
+            version: release.version.clone(),
+            notes: release.notes.clone(),
+            published_at: release.published_at.clone(),
+            requires_sabine: release.requires_sabine,
+            artifact: artifact.clone(),
+        }
+    }
+
+    pub(super) fn downloaded(&self) -> DownloadedUpdate {
+        DownloadedUpdate {
+            version: self.version.clone(),
+            notes: self.notes.clone(),
+            published_at: self.published_at.clone(),
+        }
+    }
+}
+
+/// What looking for a newer release of an app found.
+pub enum AppUpdateCheck {
+    Available(AppUpdateOffer),
+    Unavailable(AppUpdateStatus),
+}
+
+/// A release that is downloaded and waits for the app to install it.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct DownloadedUpdate {
+    pub version: String,
+    pub notes: Option<String>,
+    pub published_at: String,
 }
 
 impl SabineService {
@@ -47,7 +86,7 @@ impl SabineService {
         } else {
             SystemUpdates::Install
         };
-        self.update_app_as(id, require_soak, system, ArchiveUpdates::Install)
+        self.update_app_as(id, require_soak, system)
     }
 
     pub(super) fn update_app_as(
@@ -55,9 +94,26 @@ impl SabineService {
         id: &str,
         require_soak: bool,
         system_updates: SystemUpdates,
-        archive_updates: ArchiveUpdates,
     ) -> ServiceResult<AppUpdateStatus> {
-        let _update_lock = self.app_update_lock(id)?;
+        match self.find_app_update(id, require_soak, system_updates)? {
+            AppUpdateCheck::Available(offer) => self.download_app_update(id, &offer, |_| {}),
+            AppUpdateCheck::Unavailable(status) => Ok(status),
+        }
+    }
+
+    /// Looks for a release of `id` newer than the installed one, which its
+    /// running copy can offer once it has soaked.
+    pub fn check_app_update(&self, id: &str) -> ServiceResult<AppUpdateCheck> {
+        self.find_app_update(id, true, SystemUpdates::Report)
+    }
+
+    pub(super) fn find_app_update(
+        &self,
+        id: &str,
+        require_soak: bool,
+        system_updates: SystemUpdates,
+    ) -> ServiceResult<AppUpdateCheck> {
+        let unavailable = |status| Ok(AppUpdateCheck::Unavailable(status));
         let app = self.app(id)?;
         let update = app
             .manifest
@@ -65,13 +121,13 @@ impl SabineService {
             .as_ref()
             .ok_or_else(|| ServiceError::Update("app has no update source".to_string()))?;
         if update.install_mode == AppInstallMode::Store {
-            return Ok(AppUpdateStatus::StoreManaged);
+            return unavailable(AppUpdateStatus::StoreManaged);
         }
         let schelf = (update.source == AppUpdateSource::Schelf).then(|| Trust::new(&self.root));
         let release = match fetch_release(&update.source.manifest_url(id, &update.channel)?) {
             Err(ServiceError::Gone(_)) if schelf.is_some() => {
                 Withdrawal::of(&self.root, id).record(unix_timestamp())?;
-                return Ok(AppUpdateStatus::Withdrawn);
+                return unavailable(AppUpdateStatus::Withdrawn);
             }
             release => release?,
         };
@@ -84,14 +140,14 @@ impl SabineService {
         }
         validate_release(&release, id, &update.channel)?;
         if !version_is_newer(&release.version, &app.manifest.version) {
-            return Ok(AppUpdateStatus::Current);
+            return unavailable(AppUpdateStatus::Current);
         }
         let reached = match &schelf {
             Some(trust) => trust.in_rollout(release.rollout),
             None => release_is_soaked(&release.published_at),
         };
         if require_soak && !reached {
-            return Ok(AppUpdateStatus::Deferred {
+            return unavailable(AppUpdateStatus::Deferred {
                 version: release.version,
             });
         }
@@ -105,7 +161,7 @@ impl SabineService {
         };
         if release.requires_sabine > installed {
             if system_updates == SystemUpdates::Report {
-                return Ok(AppUpdateStatus::RequiresSystem {
+                return unavailable(AppUpdateStatus::RequiresSystem {
                     app_version: release.version,
                     sabine: release.requires_sabine,
                 });
@@ -134,37 +190,75 @@ impl SabineService {
             .get(&target)
             .ok_or_else(|| ServiceError::Update(format!("release has no artifact for {target}")))?;
         validate_artifact(artifact)?;
-        let executable = if update.install_mode == AppInstallMode::Managed
+        Ok(AppUpdateCheck::Available(AppUpdateOffer::new(
+            &release, artifact,
+        )))
+    }
+
+    /// Downloads `offer`: an archive installs beside the running version, and
+    /// a package waits for the app to install it.
+    pub fn download_app_update(
+        &self,
+        id: &str,
+        offer: &AppUpdateOffer,
+        progress: impl FnMut(DownloadProgress),
+    ) -> ServiceResult<AppUpdateStatus> {
+        let _update_lock = self.app_update_lock(id)?;
+        let app = self.app(id)?;
+        let update = app
+            .manifest
+            .update
+            .as_ref()
+            .ok_or_else(|| ServiceError::Update("app has no update source".to_string()))?;
+        let artifact = &offer.artifact;
+        let download = self.download_path(id, &offer.version, artifact.kind);
+        let status = if update.install_mode == AppInstallMode::Managed
             && artifact.kind == AppArtifactKind::Archive
         {
-            Some(artifact.executable.clone().ok_or_else(|| {
+            let executable = artifact.executable.clone().ok_or_else(|| {
                 ServiceError::Update("managed update artifact has no executable".to_string())
-            })?)
-        } else {
-            None
-        };
-        let executable = match executable {
-            Some(executable) if archive_updates == ArchiveUpdates::Install => executable,
-            executable => {
-                let pending = self.stage_update(id, &release, artifact, executable)?;
-                return Ok(AppUpdateStatus::PendingApproval(pending));
+            })?;
+            self.install_managed_release(
+                id,
+                &offer.version,
+                offer.requires_sabine,
+                &executable,
+                || {
+                    download_verified(&download, artifact, progress)?;
+                    Ok(download.clone())
+                },
+            )?;
+            sabine_runtime::remove_file_if_present(&download)?;
+            AppUpdateStatus::Installed {
+                version: offer.version.clone(),
             }
+        } else {
+            download_verified(&download, artifact, progress)?;
+            AppUpdateStatus::Staged(self.stage_update(id, offer, download)?)
         };
-        let download = self.download_path(id, &release.version, artifact.kind);
-        self.install_managed_release(
-            id,
-            &release.version,
-            release.requires_sabine,
-            &executable,
-            || {
-                download_verified(&download, artifact)?;
-                Ok(download.clone())
-            },
-        )?;
-        sabine_runtime::remove_file_if_present(&download)?;
-        Ok(AppUpdateStatus::Installed {
-            version: release.version,
-        })
+        sabine_runtime::write_json_atomic(&downloaded_path(&self.root, id), &offer.downloaded())?;
+        Ok(status)
+    }
+
+    /// The release of `id` that is downloaded and newer than `running`.
+    pub fn downloaded_app_update(
+        &self,
+        id: &str,
+        running: &str,
+    ) -> ServiceResult<Option<DownloadedUpdate>> {
+        let Some(downloaded) = read_json::<DownloadedUpdate>(&downloaded_path(&self.root, id))?
+        else {
+            return Ok(None);
+        };
+        if !version_is_newer(&downloaded.version, running) {
+            return Ok(None);
+        }
+        let installed = self.app(id)?.manifest.version;
+        let ready = !version_is_newer(&downloaded.version, &installed)
+            || self
+                .pending_app_update(id)?
+                .is_some_and(|pending| pending.version == downloaded.version);
+        Ok(ready.then_some(downloaded))
     }
 
     pub fn pending_app_update(&self, id: &str) -> ServiceResult<Option<PendingAppUpdate>> {
@@ -193,31 +287,9 @@ impl SabineService {
         let Some(pending) = self.pending_app_update(id)? else {
             return Ok(false);
         };
-        match &pending.executable {
-            Some(executable) => {
-                verify_sha256(&pending.artifact, &pending.sha256)?;
-                self.install_managed_release(
-                    id,
-                    &pending.version,
-                    pending.sabine,
-                    executable,
-                    || Ok(pending.artifact.clone()),
-                )?
-            }
-            None => run_package_installer(&pending, install_target)?,
-        }
+        run_package_installer(&pending, install_target)?;
         std::fs::remove_file(pending_path(&self.root, id))?;
         sabine_runtime::remove_file_if_present(&pending.artifact)?;
-        Ok(true)
-    }
-
-    pub fn defer_pending_app_update(&self, id: &str) -> ServiceResult<bool> {
-        let _update_lock = self.app_update_lock(id)?;
-        let Some(mut pending) = self.pending_app_update(id)? else {
-            return Ok(false);
-        };
-        pending.prompt_after = unix_timestamp().saturating_add(crate::UPDATE_SOAK.as_secs());
-        sabine_runtime::write_json_atomic(&pending_path(&self.root, id), &pending)?;
         Ok(true)
     }
 
@@ -240,33 +312,22 @@ impl SabineService {
     fn stage_update(
         &self,
         id: &str,
-        release: &AppReleaseManifest,
-        artifact: &AppArtifact,
-        executable: Option<PathBuf>,
+        offer: &AppUpdateOffer,
+        artifact: PathBuf,
     ) -> ServiceResult<PendingAppUpdate> {
-        let path = self.download_path(id, &release.version, artifact.kind);
-        download_verified(&path, artifact)?;
-        let existing = self
+        let staged_at = self
             .pending_app_update(id)?
-            .filter(|pending| pending.version == release.version);
+            .filter(|pending| pending.version == offer.version && pending.staged_at > 0)
+            .map_or_else(unix_timestamp, |pending| pending.staged_at);
         let pending = PendingAppUpdate {
             app_id: id.to_string(),
-            version: release.version.clone(),
-            artifact: path,
-            sha256: artifact.sha256.clone(),
-            kind: artifact.kind,
-            requires_elevation: artifact.kind.requires_elevation(),
-            staged_at: existing
-                .as_ref()
-                .map(|pending| pending.staged_at)
-                .filter(|timestamp| *timestamp > 0)
-                .unwrap_or_else(unix_timestamp),
-            prompt_after: existing
-                .as_ref()
-                .map(|pending| pending.prompt_after)
-                .unwrap_or_default(),
-            executable,
-            sabine: release.requires_sabine,
+            version: offer.version.clone(),
+            artifact,
+            sha256: offer.artifact.sha256.clone(),
+            kind: offer.artifact.kind,
+            requires_elevation: offer.artifact.kind.requires_elevation(),
+            staged_at,
+            sabine: offer.requires_sabine,
         };
         sabine_runtime::write_json_atomic(&pending_path(&self.root, id), &pending)?;
         Ok(pending)
@@ -336,15 +397,38 @@ fn validate_app_id(id: &str) -> ServiceResult<()> {
 
 /// Downloads `artifact` to `path`, keeping a copy already there that matches
 /// its checksum.
-pub(super) fn download_verified(path: &Path, artifact: &AppArtifact) -> ServiceResult<()> {
+pub(super) fn download_verified(
+    path: &Path,
+    artifact: &AppArtifact,
+    progress: impl FnMut(DownloadProgress),
+) -> ServiceResult<()> {
     std::fs::create_dir_all(path.parent().expect("downloads have a folder"))?;
     if path.is_file() && verify_sha256(path, &artifact.sha256).is_err() {
         std::fs::remove_file(path)?;
     }
     if !path.is_file() {
-        download_artifact(&update_download_url(&artifact.url), path, None, |_| {})?;
+        download_artifact(&update_download_url(&artifact.url), path, None, progress)?;
     }
     verify_sha256(path, &artifact.sha256)
+}
+
+pub(super) fn downloaded_path(root: &Path, id: &str) -> PathBuf {
+    root.join("apps").join(id).join("downloaded-update.json")
+}
+
+pub(super) fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> ServiceResult<Option<T>> {
+    match std::fs::read(path) {
+        Ok(bytes) => {
+            serde_json::from_slice(&bytes)
+                .map(Some)
+                .map_err(|source| ServiceError::Decode {
+                    path: path.to_path_buf(),
+                    source,
+                })
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
 }
 
 pub(super) fn fetch_release(url: &str) -> ServiceResult<AppReleaseManifest> {

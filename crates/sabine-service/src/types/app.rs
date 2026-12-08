@@ -3,16 +3,19 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 use super::{
-    SabineVersion, ServiceError, ServiceResult, SystemRequirement, is_https_url, unix_timestamp,
-    valid_app_id, valid_version,
+    SabineVersion, ServiceError, ServiceResult, SystemRequirement, is_https_url, valid_app_id,
+    valid_version,
 };
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum UpdatePolicy {
-    Notify,
+    /// Sabine checks for releases and downloads them in the background; the
+    /// app decides when to install.
     #[default]
     Automatic,
+    /// The app checks and downloads when it asks to.
+    Manual,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -176,6 +179,9 @@ pub struct AppReleaseManifest {
     #[serde(default)]
     pub requires_sabine: SabineVersion,
     pub artifacts: std::collections::BTreeMap<String, AppArtifact>,
+    /// What changed in this release, for the app to show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
     /// The share of installations offered this release, in percent; all of
     /// them when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -248,18 +254,7 @@ pub struct PendingAppUpdate {
     #[serde(default)]
     pub staged_at: u64,
     #[serde(default)]
-    pub prompt_after: u64,
-    /// The program inside an archive, which installs beside the running
-    /// version instead of through a package installer.
-    pub executable: Option<PathBuf>,
-    #[serde(default)]
     pub sabine: SabineVersion,
-}
-
-impl PendingAppUpdate {
-    pub fn ready_for_prompt(&self) -> bool {
-        self.prompt_after <= unix_timestamp()
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -275,7 +270,8 @@ pub enum AppUpdateStatus {
     Installed {
         version: String,
     },
-    PendingApproval(PendingAppUpdate),
+    /// Downloaded, for the app to install when it chooses.
+    Staged(PendingAppUpdate),
     StoreManaged,
     /// Its publisher deleted it from schelf.store, which no longer offers it
     /// updates. It keeps running.

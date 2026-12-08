@@ -57,7 +57,7 @@ The same executable also runs a few internal modes that come and go:
 
 - The setup window, which shows progress while the Sabine service and Chromium runtime are downloaded on first launch.
 - Notices that explain why the app could not start, with an **Open logs** button.
-- The update prompt, which runs in a process of its own so it cannot take over the app's event loop before launch.
+- The helper that installs a standalone app's update once the app has quit, and starts it again.
 - The prompt that explains why a release Schelf pulled won't open, and offers to remove the app.
 - Setup and uninstall steps that the Windows installers run.
 

@@ -14,4 +14,5 @@ export { store } from "./src/storage/store.js";
 export { spellcheck } from "./src/page/spellcheck.js";
 export { system } from "./src/desktop/system.js";
 export { tray } from "./src/desktop/tray.js";
+export { updates } from "./src/app/updates.js";
 export { appWindow, popup } from "./src/window/app-window.js";

@@ -24,11 +24,9 @@ pub(crate) fn download_artifact(
     url: &str,
     destination: &Path,
     size: Option<u64>,
-    mut on_progress: impl FnMut(u64),
+    mut progress: impl FnMut(sabine_runtime::DownloadProgress),
 ) -> ServiceResult<()> {
-    sabine_runtime::download_to(url, destination, size, ARTIFACT_LIMIT, &mut |update| {
-        on_progress(update.downloaded)
-    })?;
+    sabine_runtime::download_to(url, destination, size, ARTIFACT_LIMIT, &mut progress)?;
     Ok(())
 }
 

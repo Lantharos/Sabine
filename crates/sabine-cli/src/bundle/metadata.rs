@@ -118,7 +118,7 @@ pub(super) fn runtime_manifest(
             "channel = \"{}\"\npolicy = \"{}\"\ninstall_mode = \"{}\"\n",
             quote(&updates.channel),
             match updates.policy {
-                sabine_service::UpdatePolicy::Notify => "notify",
+                sabine_service::UpdatePolicy::Manual => "manual",
                 sabine_service::UpdatePolicy::Automatic => "automatic",
             },
             match install_mode {

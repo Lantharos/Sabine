@@ -494,10 +494,20 @@ impl SabineProcessHandle {
     pub fn add_recent_document(&self, path: impl AsRef<Path>) -> Result<(), String>;
     pub fn clear_recent_documents(&self) -> Result<(), String>;
     pub fn power_state(&self) -> PowerState;
+
+    pub fn updates(&self) -> &AppUpdates;
+    pub fn install_update(&self) -> SabineResult<()>;
+}
+
+impl AppUpdates {
+    pub fn state(&self) -> UpdateState;
+    pub fn check(&self) -> SabineResult<Option<AppUpdate>>;
+    pub fn download(&self) -> SabineResult<AppUpdate>;
+    pub fn on_change(&self, listener: impl Fn(&UpdateState) + Send + Sync + 'static);
 }
 ```
 
-A handle can be sent to other threads and kept in app state while `wait` runs. `present` shows and focuses the app's window, opening it first while a background app runs without one. Pass the activation token from a notification click or single-instance activation on Wayland, so the window may take focus. `open_window` from a handle waits in line until the first window is ready, without blocking the wait loop. `quit` closes every window and ends the app, also a background app or one whose window hides on close, and `wait` then returns a success status. `set_autostart` turns the app's autostart entry on or off; see [Starting at login](/docs/desktop/autostart/). `set_badge`, `set_progress` and the recent files change what the app's Dock or taskbar icon shows; see [Dock and taskbar](/docs/desktop/dock-and-taskbar/). `power_state` returns the power source and screen lock as the desktop last reported them; see [Power and idle](/docs/desktop/power-and-idle/).
+A handle can be sent to other threads and kept in app state while `wait` runs. `present` shows and focuses the app's window, opening it first while a background app runs without one. Pass the activation token from a notification click or single-instance activation on Wayland, so the window may take focus. `open_window` from a handle waits in line until the first window is ready, without blocking the wait loop. `quit` closes every window and ends the app, also a background app or one whose window hides on close, and `wait` then returns a success status. `set_autostart` turns the app's autostart entry on or off; see [Starting at login](/docs/desktop/autostart/). `set_badge`, `set_progress` and the recent files change what the app's Dock or taskbar icon shows; see [Dock and taskbar](/docs/desktop/dock-and-taskbar/). `power_state` returns the power source and screen lock as the desktop last reported them; see [Power and idle](/docs/desktop/power-and-idle/). `updates` finds and downloads newer releases, and `install_update` quits the app to install the downloaded one; see [Updating from the app](/docs/distribution/releases-and-updates/#updating-from-the-app).
 
 ### BridgeEventEmitter
 

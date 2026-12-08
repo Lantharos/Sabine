@@ -9,6 +9,11 @@
   what has already downloaded.
 - Overlays on Windows show only what their page draws, with no frame, border or shadow around them, and
   take the shape of their input region.
+- Apps drive their own updates through `handle.updates()` and `updates` in pages: they hear when a
+  release is available, follow its download and install it when they choose, and Sabine no longer
+  shows its own update window. `policy = "manual"` leaves checking to the app, and
+  `sabine release-manifest --notes` adds release notes the app can show.
+- On Windows, uninstalling an app that is still running closes it first instead of aborting.
 
 # Sabine 0.118
 

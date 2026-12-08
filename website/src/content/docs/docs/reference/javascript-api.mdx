@@ -227,6 +227,23 @@ clearRecentDocuments(): Promise<void>;
 Add a file to the desktop's list of recent files, or take off every file the app added. Adding
 rejects when the path is not a file.
 
+### `updates`
+
+```ts
+import { updates } from "@lantharos/sabine";
+
+updates.state(): Promise<UpdateState>;
+updates.check(): Promise<AppUpdate | null>;
+updates.download(): Promise<AppUpdate>;
+updates.install(): Promise<void>;
+updates.onChange(callback: (state: UpdateState) => void): () => void;
+```
+
+`UpdateState` has a `status` (`"disabled"`, `"idle"`, `"checking"`, `"available"`, `"downloading"`,
+`"downloaded"` or `"error"`), the `update` with its `version`, `notes` and `publishedAt`, the download
+`progress` as `{ downloaded, total }`, and the last `error`. See
+[Updating from the app](/docs/distribution/releases-and-updates/#updating-from-the-app).
+
 ## `events`
 
 Typed listeners for the events Sabine sends. Each takes a callback and returns a function that

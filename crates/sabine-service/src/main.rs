@@ -164,8 +164,8 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             AppUpdateStatus::Installed { version } => {
                 println!("updated {id} to {version}")
             }
-            AppUpdateStatus::PendingApproval(update) => println!(
-                "update {} for {id} is ready and requires approval",
+            AppUpdateStatus::Staged(update) => println!(
+                "update {} for {id} is downloaded; the app installs it",
                 update.version
             ),
             AppUpdateStatus::StoreManaged => {
@@ -185,12 +185,9 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             }
             if service.apply_pending_app_update(&id, relaunch.as_deref())? {
                 println!("applied pending update for {id}");
-                if let Some(executable) = relaunch {
-                    let mut command = sabine_runtime::background_command(executable);
-                    command.spawn()?;
-                }
-            } else {
-                println!("{id} has no pending update");
+            }
+            if let Some(executable) = relaunch {
+                sabine_runtime::background_command(executable).spawn()?;
             }
         }
         #[cfg(target_os = "linux")]

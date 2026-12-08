@@ -60,11 +60,11 @@ pub(super) fn download_system_artifact(
     size: u64,
     on_progress: &mut impl FnMut(PrepareProgress),
 ) -> ServiceResult<()> {
-    crate::download::download_artifact(url, destination, Some(size), |downloaded| {
+    crate::download::download_artifact(url, destination, Some(size), |update| {
         on_progress(PrepareProgress {
             stage: PrepareStage::Service,
             message: "Downloading Sabine service".to_string(),
-            fraction: Some(0.02 + downloaded as f32 / size as f32 * 0.06),
+            fraction: Some(0.02 + update.downloaded as f32 / size as f32 * 0.06),
         })
     })
 }

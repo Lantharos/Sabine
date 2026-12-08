@@ -10,6 +10,7 @@ use crate::types::{
     unix_timestamp,
 };
 
+mod app_updater;
 mod apps;
 #[cfg(target_os = "macos")]
 mod dmg;
@@ -17,7 +18,9 @@ pub(crate) mod installers;
 mod packages;
 mod standalone;
 
-use apps::{ArchiveUpdates, SystemUpdates};
+pub use app_updater::AppUpdater;
+use apps::SystemUpdates;
+pub use apps::{AppUpdateCheck, AppUpdateOffer, DownloadedUpdate};
 pub use standalone::{StandaloneUpdates, apply_standalone_update};
 
 impl SabineService {
@@ -51,22 +54,14 @@ impl SabineService {
             {
                 continue;
             }
-            let archive_updates = match update.policy {
-                UpdatePolicy::Automatic => ArchiveUpdates::Install,
-                UpdatePolicy::Notify => ArchiveUpdates::AskFirst,
-            };
-            let require_soak = !incompatible_apps.contains(&app.manifest.id);
-            let result = self.update_app_as(
-                &app.manifest.id,
-                require_soak,
-                SystemUpdates::Report,
-                archive_updates,
-            );
+            let incompatible = incompatible_apps.contains(&app.manifest.id);
+            if update.policy == UpdatePolicy::Manual && !incompatible {
+                continue;
+            }
+            let result = self.update_app_as(&app.manifest.id, !incompatible, SystemUpdates::Report);
             match result {
                 Ok(AppUpdateStatus::Installed { .. }) => updated_apps.push(app.manifest.id.clone()),
-                Ok(AppUpdateStatus::PendingApproval(_)) => {
-                    pending_apps.push(app.manifest.id.clone())
-                }
+                Ok(AppUpdateStatus::Staged(_)) => pending_apps.push(app.manifest.id.clone()),
                 Ok(AppUpdateStatus::RequiresSystem { sabine, .. }) => {
                     let required =
                         required_system_update.get_or_insert_with(|| crate::SystemRequirement {

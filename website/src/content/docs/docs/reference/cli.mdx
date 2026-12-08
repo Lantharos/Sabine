@@ -339,6 +339,7 @@ from it, apart from the one `--handover-from` writes when an app moves there. An
 | `--base-url <url>` | The release's downloads on GitHub | The HTTPS folder you upload the packages to; required with an `http` source |
 | `--handover-from <owner/repository>` | | For an app that moved to Schelf: writes the manifest for that repository's GitHub releases, so copies that still update from it can reach Schelf. See [Moving from GitHub releases](/docs/distribution/releases-and-updates/#moving-from-github-releases) |
 | `--channel <channel>` | `stable` | The release channel; must match `[updates]` |
+| `--notes <path>` | | A text or Markdown file with the release notes the app can show |
 | `--output <path>` | `dist/sabine-update.json` | Where the manifest goes |
 
 ## sabine release-keygen

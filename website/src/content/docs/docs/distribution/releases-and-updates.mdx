@@ -195,7 +195,7 @@ public_key = "4Zc2Y0v2pZ8m0nq3w6m2b1V8x0o0Yk1o8f6lV0Gq1yE="
 | `repository` | | `owner/name` of the GitHub repository; required with `provider = "github"` |
 | `url` | | The HTTPS URL of the release manifest; required with `provider = "http"` |
 | `channel` | `"stable"` | The channel releases must name. GitHub sources have only `stable` |
-| `policy` | `"automatic"` | `"automatic"`, `"notify"` or `"disabled"`; see below |
+| `policy` | `"automatic"` | `"automatic"`, `"manual"` or `"disabled"`; see below |
 | `public_key` | | The base64 Ed25519 public key releases are signed with. Filled in at bundle time from the signing key when empty. Schelf sources take none |
 
 A GitHub source reads `https://github.com/<repository>/releases/latest/download/sabine-update.json`,
@@ -207,12 +207,12 @@ so each channel needs a `url` of its own.
 
 | Policy | What installed copies do |
 | --- | --- |
-| `automatic` | Sabine's service checks for releases in the background and installs them. Archive installations update without asking; packages download and are offered the next time the app opens |
-| `notify` | The service checks and downloads in the background like `automatic`, but every installation asks first: the next time the app opens, it offers the downloaded release |
+| `automatic` | Sabine checks for releases in the background, also while the app runs, and downloads them. The app [decides when to install](#updating-from-the-app) |
+| `manual` | Nothing happens until the app checks and downloads through its [update API](#updating-from-the-app) |
 | `disabled` | The app never updates itself, even when `[updates]` names a source |
 
-`sabine update <app id>` checks the app's source right away and installs a release that has
-[soaked](#soak-and-rollout), under both `automatic` and `notify`.
+`sabine update <app id>` checks the app's source right away and downloads a release that has
+[soaked](#soak-and-rollout), under both `automatic` and `manual`.
 
 ### Updating from Schelf
 
@@ -451,20 +451,20 @@ What happens next depends on how the app was installed:
 
 | Installed from | How the update is applied |
 | --- | --- |
-| Archive (`sabine install --bundle`, a portable or `linux`/`windows`/`macos` bundle) | Extracted in the background next to the installed version and checked before use. The next launch of the original program forwards to the new one; nothing is shown. With `policy = "notify"`, downloaded, then offered at the next launch, and extracted once accepted |
-| deb | Downloaded, then offered at the next launch. Installs with `apt-get` through `pkexec` |
-| rpm | Downloaded, then offered at the next launch. Installs with `dnf`, `zypper` or `rpm`, whichever the system has, through `pkexec` |
-| AppImage | Downloaded, then offered at the next launch. Replaces the AppImage file in place |
-| MSI | Downloaded, then offered at the next launch. Runs `msiexec` with its progress window |
-| Setup `.exe` | Downloaded, then offered at the next launch. Runs the setup program silently |
-| DMG | Downloaded, then offered at the next launch. Replaces the `.app`, asking for an administrator password only when you can't replace it yourself |
+| Archive (`sabine install --bundle`, a portable or `linux`/`windows`/`macos` bundle) | Extracted next to the installed version and checked before use. The next launch of the original program forwards to the new one, so it applies even when the app never installs it |
+| deb | Downloaded; installs when the app asks. Installs with `apt-get` through `pkexec` |
+| rpm | Downloaded; installs when the app asks. Installs with `dnf`, `zypper` or `rpm`, whichever the system has, through `pkexec` |
+| AppImage | Downloaded; installs when the app asks. Replaces the AppImage file in place |
+| MSI | Downloaded; installs when the app asks. Runs `msiexec` with its progress window |
+| Setup `.exe` | Downloaded; installs when the app asks. Runs the setup program silently |
+| DMG | Downloaded; installs when the app asks. Replaces the `.app`, asking for an administrator password only when you can't replace it yourself |
 
 For deb and rpm updates, the elevated step copies the package somewhere only the administrator can
 write and checks its SHA-256 there, so the package manager installs exactly the file that matched
 the release. A DMG is copied and checked the same way before its app is installed from the copy.
 MSI and setup updates are held open so nothing can change them, and checked, until the installer
 has run. A downloaded package is checked against the installed version again before it's
-offered, and deleted once it's installed. Apps installed through an app store are left to the
+installed, and deleted once it is. Apps installed through an app store are left to the
 store; see [App stores](/docs/distribution/installing/#app-stores).
 
 [Standalone apps](/docs/distribution/bundling/#standalone-apps) don't involve Sabine's service: the
@@ -488,19 +488,55 @@ Before the app ends, Sabine calls its `.on_quit(...)` listener and waits for it 
 can finish what it is doing: a mail app finishes the message it is sending rather than sending it
 again from the new version. Moving over needs a [single instance](/docs/desktop/single-instance/).
 
-### What people see
+### Updating from the app
 
-When a downloaded package, or an archive release of an app with `policy = "notify"`, is waiting,
-the app shows a prompt before it opens:
+Sabine never shows its own update window. It finds, downloads and checks releases, and the app
+decides what to show and when to install, through `handle.updates()` in Rust and `updates` from
+`@lantharos/sabine` in pages. Development runs, apps without an update source and apps a store
+installed report `"disabled"`.
 
-> **Update Tern**
->
-> Version 1.1.0 is ready to install. The app will close while the update is installed. You can choose Later to keep using this version.
+```ts
+import { updates } from "@lantharos/sabine";
 
-**Install update** closes the app, runs the installer or unpacks the archive, and opens the app
-again once it succeeds.
-**Later** opens the app as it is and doesn't ask again for a day. Development runs never show the
-prompt.
+updates.onChange(({ status, update, progress }) => {
+  if (status === "available") showBanner(`Version ${update.version} is out`, update.notes);
+  if (status === "downloading" && progress?.total) setProgress(progress.downloaded / progress.total);
+  if (status === "downloaded") showRestartButton(() => updates.install());
+});
+
+const found = await updates.check();
+if (found) await updates.download();
+```
+
+| Call | What it does |
+| --- | --- |
+| `state()` | The current state: its `status`, the `update` with its `version`, `notes` and `publishedAt`, download `progress` and the last `error` |
+| `check()` | Looks for a newer release that has soaked, and answers it or `null`. A release that is already downloaded counts |
+| `download()` | Downloads and checks the release the last check found |
+| `install()` | Quits the app, installs the downloaded release and starts the app again |
+| `onChange(callback)` | Calls `callback` with every change: `checking`, `available`, `downloading` with its progress, `downloaded`, `idle` when there is nothing newer, and `error` |
+
+With `policy = "automatic"`, Sabine checks when the app starts and every six hours while it runs, and
+downloads what it finds, so the app usually only hears `downloaded`. A package update waits until the
+app calls `install()`. An archive update applies on the next launch either way.
+
+In Rust, the same calls are on [`SabineProcessHandle`](/docs/reference/rust-api/):
+
+```rust
+SabineWindow::main_with_process(
+    |window| Ok(window.app()),
+    |process| {
+        process.handle().updates().on_change(|state| {
+            if let (UpdateStatus::Downloaded, Some(update)) = (state.status, &state.update) {
+                log::info!("version {} is ready to install", update.version);
+            }
+        });
+    },
+);
+```
+
+`handle.install_update()` installs it. `updates().check()` and `updates().download()` wait for the
+network, so call them off the main thread.
 
 ### Soak and rollout
 

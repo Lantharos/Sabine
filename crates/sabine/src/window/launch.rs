@@ -13,6 +13,7 @@ use crate::launch::metrics::LaunchMetrics;
 use crate::launch::{bootstrap, dev_server, local_entry, metrics_label};
 use crate::osr;
 use crate::storage::{Secrets, Store};
+use crate::updates::AppUpdates;
 
 impl SabineWindow {
     pub fn launch(mut self) -> SabineResult<SabineProcess> {
@@ -83,14 +84,17 @@ impl SabineWindow {
         let launcher = Launcher::new(emitter.clone());
         #[cfg(target_os = "macos")]
         let launcher = Launcher::new();
+        let updates = AppUpdates::start(&self.config, emitter.clone());
         let (handle, commands) = SabineProcessHandle::new(
             desktop_services.autostart(),
             launcher,
             desktop_services.power_status(),
+            updates.clone(),
         );
         self.config.listeners.desktop_events = Some(desktop_services.events());
         desktop_services.attach(&handle);
-        self = launcher_commands(self.app_commands(&handle), &handle);
+        self = launcher_commands(self.app_commands(&handle), &handle)
+            .update_commands(&updates, &handle);
         let app_id = osr::launch::require_app_id(&self.config)?.to_string();
         let store = Store::open(&app_id);
         self = self.storage_commands(&store, &Secrets::new(&app_id));

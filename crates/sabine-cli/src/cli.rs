@@ -234,6 +234,9 @@ pub(crate) enum Command {
         /// The GitHub repository copies still update from, when an app moves from it to Schelf.
         #[arg(long, value_name = "OWNER/REPOSITORY", conflicts_with = "base_url")]
         handover_from: Option<String>,
+        /// A text or Markdown file with what changed, which the app can show.
+        #[arg(long, value_name = "FILE")]
+        notes: Option<PathBuf>,
     },
     /// Lay out the service, daemon, CEF host and CLI of a Sabine system release.
     #[command(hide = true)]

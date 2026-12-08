@@ -69,7 +69,10 @@ pub use types::{
 pub(crate) use types::{
     RegisteredApp, ServiceResult, UPDATE_ROLLOUT_WINDOW, UPDATE_SOAK, default_maintenance_interval,
 };
-pub use updates::{StandaloneUpdates, apply_standalone_update, retry_quarantined_runtimes};
+pub use updates::{
+    AppUpdateCheck, AppUpdateOffer, AppUpdater, DownloadedUpdate, StandaloneUpdates,
+    apply_standalone_update, retry_quarantined_runtimes,
+};
 
 #[cfg(test)]
 mod tests {

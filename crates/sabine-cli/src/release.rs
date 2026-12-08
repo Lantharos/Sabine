@@ -28,6 +28,7 @@ pub(crate) struct ManifestRequest<'a> {
     pub executable_specs: &'a [String],
     pub base_url: Option<&'a str>,
     pub handover_from: Option<String>,
+    pub notes: Option<&'a Path>,
 }
 
 pub(crate) fn write_manifest(request: ManifestRequest) -> Result<(), String> {
@@ -39,6 +40,7 @@ pub(crate) fn write_manifest(request: ManifestRequest) -> Result<(), String> {
         executable_specs,
         base_url,
         handover_from,
+        notes,
     } = request;
     let app = resolve_app(source, ConfigOverrides::default())?;
     let updates = app.updates.ok_or_else(|| {
@@ -110,6 +112,13 @@ pub(crate) fn write_manifest(request: ManifestRequest) -> Result<(), String> {
     if artifacts.is_empty() {
         return Err("at least one --artifact target=path is required".to_string());
     }
+    let notes = notes
+        .map(|path| {
+            std::fs::read_to_string(path)
+                .map(|notes| notes.trim().to_string())
+                .map_err(|error| format!("could not read {}: {error}", path.display()))
+        })
+        .transpose()?;
     let mut manifest = AppReleaseManifest {
         schema: 1,
         app_id: app.id,
@@ -118,6 +127,7 @@ pub(crate) fn write_manifest(request: ManifestRequest) -> Result<(), String> {
         published_at: unix_now(),
         requires_sabine: sabine_service::SabineVersion::app_interface(),
         artifacts,
+        notes,
         rollout: None,
         key: None,
         signature: String::new(),

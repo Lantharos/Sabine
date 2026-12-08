@@ -26,6 +26,8 @@ pub enum SabineError {
     SetupFailed,
     #[error("another instance is already running")]
     InstanceAlreadyRunning,
+    #[error("{0}")]
+    Update(String),
 }
 
 pub type SabineResult<T> = std::result::Result<T, SabineError>;

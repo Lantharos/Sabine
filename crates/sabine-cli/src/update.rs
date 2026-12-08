@@ -127,9 +127,9 @@ fn update_app(target: &str, force: bool) -> Result<(), String> {
                 sabine.label()
             ));
         }
-        AppUpdateStatus::PendingApproval(pending) => {
+        AppUpdateStatus::Staged(pending) => {
             step.done_with(&format!("{} is downloaded", pending.version));
-            ui::hint("Open the app to approve its installer");
+            ui::hint("The app installs it when it chooses");
         }
     }
     Ok(())

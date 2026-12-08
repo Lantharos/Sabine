@@ -16,6 +16,7 @@ export * from "./types/desktop/system.js";
 export * from "./types/storage/secrets.js";
 export * from "./types/storage/store.js";
 export * from "./types/desktop/tray.js";
+export * from "./types/app/updates.js";
 export * from "./types/window/app-window.js";
 
 declare global {

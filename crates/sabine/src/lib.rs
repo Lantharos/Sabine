@@ -10,6 +10,7 @@ mod menu;
 mod osr;
 mod render;
 mod storage;
+mod updates;
 mod window;
 
 pub use bridge::{BridgeEventEmitter, DialogAnswer, DialogInput, DialogReply, MessageDialog};
@@ -40,6 +41,7 @@ pub use sabine_platform::{
 pub use sabine_runtime::{RuntimeConfig, RuntimeMode};
 pub use sabine_service::{AppEnvironment, Permission};
 pub use storage::{Secrets, Store, StoreChange};
+pub use updates::{AppUpdate, AppUpdates, UpdateProgress, UpdateState, UpdateStatus};
 pub use window::{
     AppChrome, Download, DownloadControl, DownloadDecision, DownloadState, PermissionDecision,
     PermissionRequest, SabineColor, SabineLifecyclePolicy, SabineOverlay, SabineOverlayAnchor,

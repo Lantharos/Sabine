@@ -148,6 +148,7 @@ mod tests {
             published_at: "12345".to_string(),
             requires_sabine: crate::SabineVersion::app_interface(),
             artifacts: BTreeMap::new(),
+            notes: None,
             rollout: None,
             key: None,
             signature: String::new(),
