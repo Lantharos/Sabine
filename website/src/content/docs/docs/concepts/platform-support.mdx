@@ -134,7 +134,7 @@ Sabine talks to the desktop through standard protocols and portals. Features who
 - **Keychain.** Chromium runs from a bundle Sabine signs on each Mac, whose identity changes with every runtime or Sabine update, so it keeps its cookie key out of the login keychain, which would ask for the password after each one. Keep secrets in the [secrets store](/docs/web/store-and-secrets/#secrets) instead.
 - **Camera, microphone, screen and location** also need macOS's own permission, which it asks for the first time a page uses them. Bundles carry the reasons from `[permissions]` and the entitlements the hardened runtime needs.
 - **URL schemes and document types** must be declared in the bundle before it is signed, so test them with the bundled app rather than a development run.
-- **The tray** shows only the image in the menu bar, not the title. Black-and-white icons, and icons marked as templates, follow the menu bar's appearance.
+- **Tray icons** that are black-and-white, or marked as templates, follow the menu bar's appearance.
 - **Tray icons and shortcuts** need the main thread's event loop. `SabineWindow::main` and `SabineProcess::wait()` run it; call `wait()` on the main thread when you manage the process yourself.
 - **Inhibiting system shortcuts** needs the Accessibility permission. Without it the request is rejected and macOS offers to open its settings.
 - **Glass regions** follow the blur region, minus the opaque region. Outside the input region the window ignores the mouse, switching as the pointer crosses the region's edge.
