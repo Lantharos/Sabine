@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 
 use super::BridgeEventEmitter;
+use super::alerts::{Alert, AlertAnswer, AlertReply};
 use super::lock;
 use crate::WindowId;
 
@@ -16,7 +17,7 @@ use crate::WindowId;
 pub(crate) const DIALOG_ANSWER_LINE: &str = "SABINE_DIALOG_ANSWER";
 
 /// A message the window shows over its page until someone picks one of its
-/// buttons, drawn like the menus the window shows.
+/// buttons, as an [`Alert`] whose buttons' roles come from their indices.
 ///
 /// Buttons sit in a row in the order given. Enter picks the default button
 /// and Escape the cancel button. A dialog with an [`DialogInput`] asks for a
@@ -97,26 +98,40 @@ impl MessageDialog {
     }
 }
 
-/// The dialogs the app showed that wait for an answer, by the window they
+/// The alerts the app showed that wait for an answer, by the window they
 /// are in.
 #[derive(Default)]
 pub(super) struct PendingDialogs {
     next: u64,
-    waiting: HashMap<u64, (WindowId, oneshot::Sender<DialogAnswer>)>,
+    waiting: HashMap<u64, (WindowId, oneshot::Sender<Option<AlertAnswer>>)>,
 }
 
 impl PendingDialogs {
-    /// Forgets the dialogs of a window that closed, which answers them with
-    /// their cancel button.
+    pub(super) fn wait(
+        &mut self,
+        window: WindowId,
+        sender: oneshot::Sender<Option<AlertAnswer>>,
+    ) -> u64 {
+        self.next += 1;
+        self.waiting.insert(self.next, (window, sender));
+        self.next
+    }
+
+    pub(super) fn forget(&mut self, id: u64) {
+        self.waiting.remove(&id);
+    }
+
+    /// Forgets the alerts of a window that closed, which leaves them
+    /// unanswered.
     pub(super) fn window_closed(&mut self, window: WindowId) {
         self.waiting.retain(|_, (owner, _)| *owner != window);
     }
 }
 
-/// Resolves to the answer of a dialog, or to its cancel button when its
-/// window closes first.
+/// Resolves to the answer of a dialog, or to its cancel button when it goes
+/// away unanswered.
 pub struct DialogReply {
-    answer: oneshot::Receiver<DialogAnswer>,
+    answer: AlertReply,
     cancel: usize,
 }
 
@@ -125,33 +140,31 @@ impl Future for DialogReply {
 
     fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
         let cancel = self.cancel;
-        Pin::new(&mut self.answer).poll(context).map(|answer| {
-            answer.unwrap_or(DialogAnswer {
-                button: cancel,
-                value: None,
-            })
-        })
+        Pin::new(&mut self.answer)
+            .poll(context)
+            .map(|answer| dialog_answer(answer, cancel))
+    }
+}
+
+/// An alert's answer as a dialog's: its cancel button when it went away
+/// unanswered, and no text when it was cancelled.
+pub(crate) fn dialog_answer(answer: Option<AlertAnswer>, cancel: usize) -> DialogAnswer {
+    let button = answer.as_ref().map_or(cancel, |answer| answer.index);
+    DialogAnswer {
+        button,
+        value: answer
+            .and_then(|answer| answer.field)
+            .filter(|_| button != cancel),
     }
 }
 
 impl BridgeEventEmitter {
     /// Shows `dialog` over one window's page.
     pub fn show_message(&self, window: WindowId, dialog: &MessageDialog) -> DialogReply {
-        let (sender, answer) = oneshot::channel();
-        let id = {
-            let mut pending = lock(&self.dialogs);
-            pending.next += 1;
-            let id = pending.next;
-            pending.waiting.insert(id, (window, sender));
-            id
-        };
-        let mut request = serde_json::json!(dialog);
-        request["id"] = id.into();
-        if !self.host_control(Some(window), "dialog", &request.to_string()) {
-            lock(&self.dialogs).waiting.remove(&id);
-        }
         DialogReply {
-            answer,
+            answer: AlertReply {
+                answer: self.send_alert(window, &Alert::from(dialog), false),
+            },
             cancel: dialog.cancel_button,
         }
     }

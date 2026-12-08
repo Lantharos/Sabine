@@ -264,7 +264,7 @@ pub(super) enum HostControl {
     Permission(u32, crate::PermissionDecision),
     /// A dialog the app shows over the page, by the number its answer
     /// carries back.
-    Dialog(u64, crate::MessageDialog),
+    Dialog(crate::bridge::AlertRequest),
     AppMenu(Vec<crate::MenuItem>),
 }
 

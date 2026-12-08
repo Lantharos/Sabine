@@ -3,17 +3,18 @@ use std::ops::Range;
 use sabine_dialog::card::{CardLayout, Content, Part, Placement};
 use sabine_dialog::look::Style;
 
+use super::OpenSheet;
 use super::canvas::text_font;
 use super::field::TextField;
-use crate::MessageDialog;
 use crate::osr::host::native::OsrNativeHost;
 use crate::render::GpuRenderer;
 
 /// Where a sheet's parts sit for one size of the window, and the part of
 /// its field's text that fits the field.
 pub(super) struct SheetLayout {
-    /// The window's width, height and titlebar the sheet was laid out in.
-    bounds: (f32, f32, f32),
+    /// The window's width, height and titlebar the sheet was laid out in,
+    /// and whether its details showed.
+    bounds: (f32, f32, f32, bool),
     pub(super) card: CardLayout,
     /// Where each character of the field's text, as shown, starts.
     pub(super) offsets: Vec<(usize, f32)>,
@@ -22,29 +23,36 @@ pub(super) struct SheetLayout {
     inset: f32,
 }
 
-pub(super) fn content(dialog: &MessageDialog) -> Content<'_> {
+/// How tall a sheet's details are while they show.
+const DETAILS_HEIGHT: f32 = 160.0;
+const DETAILS_LABEL: &str = "Details";
+
+pub(super) fn content(open: &OpenSheet) -> Content<'_> {
+    let alert = &open.alert;
     Content {
-        title: &dialog.title,
-        message: &dialog.message,
-        buttons: &dialog.buttons,
-        default_button: dialog.default_button,
-        destructive_button: dialog.destructive_button,
-        field: dialog.input.is_some(),
-        details: None,
+        title: &alert.title,
+        message: &alert.message,
+        buttons: &open.labels,
+        roles: &open.roles,
+        field: alert.field.is_some(),
+        details: alert
+            .details
+            .as_ref()
+            .map(|_| (DETAILS_LABEL, open.details_open.then_some(DETAILS_HEIGHT))),
     }
 }
 
 impl SheetLayout {
     fn new(
-        dialog: &MessageDialog,
-        field: Option<&TextField>,
+        open: &OpenSheet,
         style: &Style,
         renderer: &mut GpuRenderer,
-        bounds: (f32, f32, f32),
+        bounds: (f32, f32, f32, bool),
     ) -> Self {
-        let (width, height, top) = bounds;
+        let (width, height, top, _) = bounds;
+        let field = open.field.as_ref();
         let card = CardLayout::new(
-            &content(dialog),
+            &content(open),
             style,
             renderer,
             Placement::Over { width, height, top },
@@ -153,7 +161,7 @@ impl OsrNativeHost {
     /// Lays the open sheet out for the window's size, unless it already is.
     pub(in crate::osr::host) fn lay_out_sheet(&mut self) {
         let style = self.dialog_style();
-        let bounds = (
+        let window = (
             self.logical_width(),
             self.logical_height(),
             self.titlebar_height(),
@@ -162,6 +170,7 @@ impl OsrNativeHost {
         else {
             return;
         };
+        let bounds = (window.0, window.1, window.2, open.details_open);
         if open
             .layout
             .as_ref()
@@ -170,8 +179,7 @@ impl OsrNativeHost {
             return;
         }
         let view = open.layout.take().map(|layout| layout.view);
-        let mut layout =
-            SheetLayout::new(&open.dialog, open.field.as_ref(), &style, renderer, bounds);
+        let mut layout = SheetLayout::new(open, &style, renderer, bounds);
         if let (Some(view), Some(field)) = (view, open.field.as_ref()) {
             layout.view = view;
             layout.fit_field(field, &style, renderer);

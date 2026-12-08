@@ -1,3 +1,4 @@
+mod alerts;
 mod dialogs;
 mod menus;
 mod page;
@@ -7,7 +8,9 @@ mod taskbar;
 mod tests;
 mod windows;
 
-pub(crate) use dialogs::DIALOG_ANSWER_LINE;
+pub(crate) use alerts::AlertRequest;
+pub use alerts::{ALERT_BUTTON_LIMIT, Alert, AlertAnswer, AlertButton, AlertReply, AlertRole};
+pub(crate) use dialogs::{DIALOG_ANSWER_LINE, dialog_answer};
 pub use dialogs::{DialogAnswer, DialogInput, DialogReply, MessageDialog};
 pub(crate) use menus::APP_MENU_LINE;
 

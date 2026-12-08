@@ -13,12 +13,16 @@ pub const ACTIVATE_COMMAND: &str = "sabine.menu.activate";
 pub const RUN_COMMAND: &str = "sabine.menu.run";
 /// Shows a message over the page, answering with the button picked.
 pub const DIALOG_COMMAND: &str = "sabine.dialog.show";
+/// Shows an alert on the page's window or on its own, answering with the
+/// button picked, or null when it went away unanswered.
+pub const ALERT_COMMAND: &str = "sabine.dialog.alert";
 
-pub(super) const COMMANDS: [&str; 6] = [
+pub(super) const COMMANDS: [&str; 7] = [
     POPUP_COMMAND,
     SET_APP_MENU_COMMAND,
     APP_MENU_COMMAND,
     ACTIVATE_COMMAND,
     RUN_COMMAND,
     DIALOG_COMMAND,
+    ALERT_COMMAND,
 ];

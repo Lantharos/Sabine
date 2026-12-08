@@ -1100,6 +1100,14 @@ See [Menus](/docs/windows/menus/).
 
 ```ts
 const dialog: {
+  alert(options: {
+    title?: string;
+    message?: string;
+    buttons?: { label: string; role?: "normal" | "default" | "cancel" | "destructive" }[]; // 1 to 6, default one OK
+    field?: { value?: string; placeholder?: string };
+    details?: string;
+    standalone?: boolean;
+  }): Promise<{ index: number; field: string | null } | null>;
   message(options: {
     title?: string;
     message?: string;
@@ -1119,8 +1127,9 @@ const dialog: {
 };
 ```
 
-Shows a dialog over the page and resolves with the button picked, whether OK was picked, or the
-text entered, `null` when cancelled. Available to the app's own pages; elsewhere the methods
+Shows an alert or dialog and resolves with the button picked, whether OK was picked, or the text
+entered, `null` when cancelled. `alert` rejects an alert without buttons, with more than six, or
+with two `default` or `cancel` buttons. Available to the app's own pages; elsewhere the methods
 throw. See [Dialogs](/docs/windows/dialogs/).
 
 ## `downloads`

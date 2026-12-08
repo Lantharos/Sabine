@@ -6,7 +6,7 @@ use crate::MenuRole;
 use crate::clipboard::{ClipboardContent, Selection};
 use crate::osr::host::native::OsrNativeHost;
 use crate::osr::host::types::OsrHostEvent;
-use sabine_dialog::card::Part;
+use sabine_dialog::card::{Part, Role};
 
 const PLAIN_TEXT: &str = "text/plain";
 
@@ -21,15 +21,19 @@ impl OsrNativeHost {
             Part::Button(index) => Some(index),
             Part::Field | Part::Details => None,
         };
+        let on_details = open.focus == Part::Details;
+        let on_field = open.focus == Part::Field;
         let space = matches!(&event.logical_key, Key::Character(text) if text == " ");
+        let enter = event.logical_key == Key::Named(NamedKey::Enter);
+        let with_role = |role| open.roles.iter().position(|candidate| *candidate == role);
+        let (cancel, default) = (with_role(Role::Cancel), with_role(Role::Default));
         match &event.logical_key {
-            Key::Named(NamedKey::Escape) => {
-                let cancel = open.dialog.cancel_button;
-                self.answer_sheet(cancel);
-            }
+            Key::Named(NamedKey::Escape) => self.answer_sheet(cancel),
+            _ if on_details && (space || enter) => self.toggle_sheet_details(),
             Key::Named(NamedKey::Enter) => {
-                let button = focused_button.unwrap_or(open.dialog.default_button);
-                self.answer_sheet(button);
+                if let Some(button) = focused_button.or(default) {
+                    self.answer_sheet(Some(button));
+                }
             }
             Key::Named(NamedKey::Tab) => self.move_sheet_focus(!shift),
             Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowRight) if focused_button.is_some() => {
@@ -40,10 +44,8 @@ impl OsrNativeHost {
                 open.focus_visible = true;
                 self.request_sheet_redraw();
             }
-            _ if space && focused_button.is_some() => {
-                self.answer_sheet(focused_button.unwrap_or_default());
-            }
-            _ if focused_button.is_none() => self.edit_sheet_field(event),
+            _ if space && focused_button.is_some() => self.answer_sheet(focused_button),
+            _ if on_field => self.edit_sheet_field(event),
             _ => {}
         }
     }
@@ -57,7 +59,8 @@ impl OsrNativeHost {
             .as_ref()
             .map(|_| Part::Field)
             .into_iter()
-            .chain((0..open.dialog.buttons.len()).map(Part::Button))
+            .chain(open.alert.details.as_ref().map(|_| Part::Details))
+            .chain((0..open.labels.len()).map(Part::Button))
             .collect::<Vec<_>>();
         let current = targets
             .iter()
@@ -301,11 +304,23 @@ impl OsrNativeHost {
         open.selecting = false;
         match open.pressed.take() {
             Some(Part::Button(index)) if target == Some(Part::Button(index)) => {
-                self.answer_sheet(index);
+                self.answer_sheet(Some(index));
+            }
+            Some(Part::Details) if target == Some(Part::Details) => {
+                open.focus = Part::Details;
+                self.toggle_sheet_details();
             }
             _ => self.request_sheet_redraw(),
         }
         true
+    }
+
+    fn toggle_sheet_details(&mut self) {
+        if let Some(open) = self.sheets.open.as_mut() {
+            open.details_open = !open.details_open;
+        }
+        self.lay_out_sheet();
+        self.request_sheet_redraw();
     }
 }
 

@@ -4,6 +4,7 @@
 mod app;
 mod raster;
 
+use crate::card::Role;
 use crate::{Failure, IconHook, Prompt, diagnostics};
 use app::NoticeWindow;
 
@@ -12,13 +13,21 @@ pub(super) struct Notice {
     pub(super) title: String,
     pub(super) message: String,
     pub(super) buttons: Vec<String>,
-    pub(super) default_button: usize,
-    pub(super) destructive_button: Option<usize>,
+    pub(super) roles: Vec<Role>,
     /// Text people can show under the message, such as what was logged.
     pub(super) details: Option<String>,
     /// The button that opens the logs and leaves the window open.
     pub(super) logs_button: Option<usize>,
     pub(super) icon: IconHook,
+}
+
+impl Notice {
+    pub(super) fn default_button(&self) -> usize {
+        self.roles
+            .iter()
+            .position(|role| *role == Role::Default)
+            .unwrap_or_default()
+    }
 }
 
 /// Asks `prompt`, and returns whether its confirm button was chosen.
@@ -27,8 +36,11 @@ pub fn confirm(prompt: Prompt) -> Result<bool, String> {
         title: prompt.title,
         message: prompt.body,
         buttons: vec![prompt.cancel, prompt.confirm],
-        default_button: usize::from(!prompt.cancel_by_default),
-        destructive_button: prompt.cancel_by_default.then_some(1),
+        roles: if prompt.cancel_by_default {
+            vec![Role::Default, Role::Destructive]
+        } else {
+            vec![Role::Cancel, Role::Default]
+        },
         details: None,
         logs_button: None,
         icon: prompt.icon,
@@ -42,8 +54,7 @@ pub fn show_notice(title: &str, message: &str, icon: IconHook) -> Result<(), Str
         title: title.to_owned(),
         message: message.to_owned(),
         buttons: vec!["OK".to_owned()],
-        default_button: 0,
-        destructive_button: None,
+        roles: vec![Role::Default],
         details: None,
         logs_button: None,
         icon,
@@ -67,8 +78,7 @@ pub fn show_failure(failure: Failure) -> Result<bool, String> {
         title: failure.title.to_owned(),
         message: message.to_owned(),
         buttons: vec!["Show logs".to_owned(), last.to_owned()],
-        default_button: 1,
-        destructive_button: None,
+        roles: vec![Role::Normal, Role::Default],
         details: Some(diagnostics::details(failure.error)),
         logs_button: Some(0),
         icon: failure.icon,

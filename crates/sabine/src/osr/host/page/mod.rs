@@ -177,6 +177,7 @@ impl OsrNativeHost {
                 self.answer_menu(&request)
             }
             sabine_bridge::menu::DIALOG_COMMAND => self.show_page_dialog(&request),
+            sabine_bridge::menu::ALERT_COMMAND => self.show_page_alert(&request),
             _ => return false,
         }
         true

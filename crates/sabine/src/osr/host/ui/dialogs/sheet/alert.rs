@@ -5,8 +5,9 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, sel};
 use objc2_app_kit::{
-    NSAlert, NSAlertFirstButtonReturn, NSApplication, NSModalResponse, NSResponder, NSTextField,
-    NSView, NSWindow,
+    NSAlert, NSAlertFirstButtonReturn, NSApplication, NSFont, NSFontWeightRegular, NSModalResponse,
+    NSResponder, NSScrollView, NSStackView, NSTextField, NSTextView,
+    NSUserInterfaceLayoutOrientation, NSView, NSWindow,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -15,49 +16,73 @@ use winit::window::Window;
 
 use super::{SheetOrigin, SheetRequest};
 use crate::osr::host::native::OsrNativeHost;
-use crate::{MenuRole, MessageDialog};
+use crate::{Alert, AlertAnswer, AlertRole, MenuRole};
 
 const FIELD_SIZE: NSSize = NSSize::new(260.0, 24.0);
+const DETAILS_SIZE: NSSize = NSSize::new(320.0, 140.0);
 
 /// A dialog shown as the window's own alert sheet.
 pub(super) struct OpenSheet {
     pub(super) origin: SheetOrigin,
-    pub(super) dialog: MessageDialog,
-    alert: NativeAlert,
+    alert: Alert,
+    standalone: bool,
+    native: NativeAlert,
 }
 
 /// The alert over the window, taken down when it is dropped unanswered.
 struct NativeAlert {
     alert: Retained<NSAlert>,
     field: Option<Retained<NSTextField>>,
-    /// The dialog's button indices in the order the alert added them.
+    /// The alert's button indices in the order NSAlert added them.
     order: Vec<usize>,
     response: Rc<Cell<Option<NSModalResponse>>>,
 }
 
 impl NativeAlert {
-    fn new(dialog: &MessageDialog, main_thread: MainThreadMarker) -> Self {
+    fn new(source: &Alert, main_thread: MainThreadMarker) -> Self {
         let alert = NSAlert::new(main_thread);
-        alert.setMessageText(&NSString::from_str(&dialog.title));
-        alert.setInformativeText(&NSString::from_str(&dialog.message));
-        let order = macos_order(dialog);
+        alert.setMessageText(&NSString::from_str(&source.title));
+        alert.setInformativeText(&NSString::from_str(&source.message));
+        let order = macos_order(source);
         for &index in &order {
-            let button = alert.addButtonWithTitle(&NSString::from_str(&dialog.buttons[index]));
-            if index == dialog.cancel_button && index != dialog.default_button {
-                button.setKeyEquivalent(&NSString::from_str("\u{1b}"));
-            }
-            if dialog.destructive_button == Some(index) {
-                button.setHasDestructiveAction(true);
+            let button = &source.buttons[index];
+            let shown = alert.addButtonWithTitle(&NSString::from_str(&button.label));
+            match button.role {
+                AlertRole::Cancel => shown.setKeyEquivalent(&NSString::from_str("\u{1b}")),
+                AlertRole::Destructive => shown.setHasDestructiveAction(true),
+                AlertRole::Normal | AlertRole::Default => {}
             }
         }
-        let field = dialog.input.as_ref().map(|input| {
+        let field = source.field.as_ref().map(|input| {
             let field =
                 NSTextField::textFieldWithString(&NSString::from_str(&input.value), main_thread);
             field.setPlaceholderString(Some(&NSString::from_str(&input.placeholder)));
             field.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), FIELD_SIZE));
-            alert.setAccessoryView(Some(&field));
             field
         });
+        let details = source
+            .details
+            .as_deref()
+            .map(|text| details_view(main_thread, text));
+        match (&field, details) {
+            (Some(field), Some(details)) => {
+                let stack = NSStackView::new(main_thread);
+                stack.setOrientation(NSUserInterfaceLayoutOrientation::Vertical);
+                stack.addArrangedSubview(field);
+                stack.addArrangedSubview(&details);
+                stack.setFrame(NSRect::new(
+                    NSPoint::new(0.0, 0.0),
+                    NSSize::new(
+                        DETAILS_SIZE.width,
+                        DETAILS_SIZE.height + FIELD_SIZE.height + 8.0,
+                    ),
+                ));
+                alert.setAccessoryView(Some(&stack));
+            }
+            (Some(field), None) => alert.setAccessoryView(Some(field)),
+            (None, Some(details)) => alert.setAccessoryView(Some(&details)),
+            (None, None) => {}
+        }
         Self {
             alert,
             field,
@@ -82,19 +107,19 @@ impl NativeAlert {
         }
     }
 
-    /// The dialog's button the alert answered with, and the field's text.
-    fn answer(&self, cancel: usize) -> (usize, Option<String>) {
-        let button = self
+    /// The button the alert answered with and the field's text, or `None`
+    /// when it went away without one.
+    fn answer(&self) -> Option<AlertAnswer> {
+        let index = self
             .response
             .get()
             .and_then(|code| usize::try_from(code - NSAlertFirstButtonReturn).ok())
-            .and_then(|position| self.order.get(position).copied())
-            .unwrap_or(cancel);
-        let value = self
+            .and_then(|position| self.order.get(position).copied())?;
+        let field = self
             .field
             .as_ref()
             .map(|field| field.stringValue().to_string());
-        (button, value)
+        Some(AlertAnswer { index, field })
     }
 }
 
@@ -109,14 +134,36 @@ impl Drop for NativeAlert {
 
 /// The default button first, so it sits rightmost and takes Return, then the
 /// others from right to left.
-fn macos_order(dialog: &MessageDialog) -> Vec<usize> {
-    std::iter::once(dialog.default_button)
+fn macos_order(alert: &Alert) -> Vec<usize> {
+    let default = alert.role_button(AlertRole::Default);
+    default
+        .into_iter()
         .chain(
-            (0..dialog.buttons.len())
+            (0..alert.buttons.len())
                 .rev()
-                .filter(|index| *index != dialog.default_button),
+                .filter(|index| Some(*index) != default),
         )
         .collect()
+}
+
+/// A read-only block of text of fixed size, so long details scroll instead
+/// of growing the alert.
+fn details_view(main_thread: MainThreadMarker, text: &str) -> Retained<NSScrollView> {
+    let scroll = NSTextView::scrollableTextView(main_thread);
+    scroll.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), DETAILS_SIZE));
+    if let Some(view) = scroll
+        .documentView()
+        .and_then(|view| view.downcast::<NSTextView>().ok())
+    {
+        view.setEditable(false);
+        view.setSelectable(true);
+        view.setFont(Some(&NSFont::monospacedSystemFontOfSize_weight(
+            NSFont::smallSystemFontSize(),
+            unsafe { NSFontWeightRegular },
+        )));
+        view.setString(&NSString::from_str(text));
+    }
+    scroll
 }
 
 fn ns_window(window: &dyn Window) -> Option<Retained<NSWindow>> {
@@ -128,21 +175,21 @@ fn ns_window(window: &dyn Window) -> Option<Retained<NSWindow>> {
 }
 
 impl OsrNativeHost {
-    /// Shows the dialog as an alert sheet on the window, or keeps it waiting
-    /// until the window is there.
-    pub(super) fn present_sheet(&mut self, origin: SheetOrigin, dialog: MessageDialog) {
+    /// Shows the alert as a sheet on the window, or keeps it waiting until
+    /// the window is there. An alert without a window shows on it too, since
+    /// the host has no other place for it.
+    pub(super) fn present_sheet(&mut self, request: SheetRequest) {
         let Some(window) = self.window.as_deref().and_then(ns_window) else {
-            self.sheets
-                .queue
-                .push_front(SheetRequest { origin, dialog });
+            self.sheets.queue.push_front(request);
             return;
         };
-        let alert = NativeAlert::new(&dialog, MainThreadMarker::from(&*window));
-        alert.begin(&window, self.proxy.clone());
+        let native = NativeAlert::new(&request.alert, MainThreadMarker::from(&*window));
+        native.begin(&window, self.proxy.clone());
         self.sheets.open = Some(OpenSheet {
-            origin,
-            dialog,
-            alert,
+            origin: request.origin,
+            alert: request.alert,
+            standalone: request.standalone,
+            native,
         });
     }
 
@@ -155,12 +202,12 @@ impl OsrNativeHost {
         let Some(open) = self
             .sheets
             .open
-            .take_if(|open| open.alert.response.get().is_some())
+            .take_if(|open| open.native.response.get().is_some())
         else {
             return;
         };
-        let (button, value) = open.alert.answer(open.dialog.cancel_button);
-        self.answer(open.origin, &open.dialog, button, value);
+        self.answer(open.origin, &open.alert, open.native.answer());
+        self.open_next_sheet();
     }
 
     /// Takes the alert down with the window it hangs from, keeping its
@@ -169,7 +216,8 @@ impl OsrNativeHost {
         if let Some(open) = self.sheets.open.take() {
             self.sheets.queue.push_front(SheetRequest {
                 origin: open.origin,
-                dialog: open.dialog,
+                alert: open.alert,
+                standalone: open.standalone,
             });
         }
     }
@@ -223,13 +271,14 @@ impl OsrNativeHost {
 #[cfg(test)]
 mod tests {
     use super::macos_order;
-    use crate::MessageDialog;
+    use crate::{Alert, AlertRole};
 
     #[test]
     fn the_default_button_comes_first_and_the_rest_right_to_left() {
-        let dialog = MessageDialog::new("Discard draft?")
-            .buttons(["Keep", "Save", "Discard"])
-            .default_button(1);
-        assert_eq!(macos_order(&dialog), [1, 2, 0]);
+        let alert = Alert::new("Discard draft?")
+            .button("Keep", AlertRole::Cancel)
+            .button("Save", AlertRole::Default)
+            .button("Discard", AlertRole::Destructive);
+        assert_eq!(macos_order(&alert), [1, 2, 0]);
     }
 }

@@ -1,5 +1,5 @@
 use super::layout::details_arrow_room;
-use super::{Canvas, CardLayout, Content, Interaction, Part, Rect};
+use super::{Canvas, CardLayout, Content, Interaction, Part, Rect, Role};
 use crate::look::{Paint, Rgba, Style, mix, rgb};
 
 /// How far the shadow under a card shown over a page reaches, in steps that
@@ -116,12 +116,10 @@ pub fn paint(
         canvas.rect(rect, style.radius.min(12.0), style.well);
     }
     for (index, rect) in layout.buttons.iter().copied().enumerate() {
-        let paint = if content.destructive_button == Some(index) {
-            &style.buttons.destructive
-        } else if index == content.default_button {
-            &style.buttons.suggested
-        } else {
-            &style.buttons.normal
+        let paint = match content.roles[index] {
+            Role::Destructive => &style.buttons.destructive,
+            Role::Default => &style.buttons.suggested,
+            Role::Normal | Role::Cancel => &style.buttons.normal,
         };
         let part = Some(Part::Button(index));
         let state = ButtonState {

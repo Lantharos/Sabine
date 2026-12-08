@@ -58,7 +58,7 @@ impl NoticeWindow {
             width
         };
         let interaction = Interaction {
-            focus: Some(Part::Button(notice.default_button)),
+            focus: Some(Part::Button(notice.default_button())),
             ..Interaction::default()
         };
         let window = Self {
@@ -260,7 +260,7 @@ impl NoticeWindow {
                 let part = self
                     .interaction
                     .focus
-                    .unwrap_or(Part::Button(self.notice.default_button));
+                    .unwrap_or(Part::Button(self.notice.default_button()));
                 self.activate(part, event_loop);
             }
             Key::Character(text) if text == " " && !repeat => {
@@ -401,8 +401,7 @@ fn content(notice: &Notice, details_open: bool) -> Content<'_> {
         title: &notice.title,
         message: &notice.message,
         buttons: &notice.buttons,
-        default_button: notice.default_button,
-        destructive_button: notice.destructive_button,
+        roles: &notice.roles,
         field: false,
         details: notice
             .details

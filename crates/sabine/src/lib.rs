@@ -13,7 +13,10 @@ mod storage;
 mod updates;
 mod window;
 
-pub use bridge::{BridgeEventEmitter, DialogAnswer, DialogInput, DialogReply, MessageDialog};
+pub use bridge::{
+    ALERT_BUTTON_LIMIT, Alert, AlertAnswer, AlertButton, AlertReply, AlertRole, BridgeEventEmitter,
+    DialogAnswer, DialogInput, DialogReply, MessageDialog,
+};
 pub use desktop::TrayHandle;
 pub use diagnostics::{CrashReport, CrashReports, Logging};
 pub use error::{SabineError, SabineResult};

@@ -35,6 +35,9 @@ pub use window::{
 #[cfg(target_os = "windows")]
 pub use window::{CloakWatch, Taskbar};
 #[cfg(target_os = "linux")]
-pub use window::{CompositorSupport, WindowPlacement, compositor_support};
+pub use window::{
+    CompositorSupport, KestrelAlert, KestrelAlertRole, KestrelAlerts, KestrelAnswer, ShownAlert,
+    WindowPlacement, compositor_support,
+};
 #[cfg(target_os = "macos")]
 pub use window::{ControlsOverlay, controls_overlay};

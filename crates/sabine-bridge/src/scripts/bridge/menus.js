@@ -65,4 +65,22 @@ if (commands.has("sabine.dialog.show")) {
       return answer.button === 1 ? answer.value : null;
     },
   };
+  if (commands.has("sabine.dialog.alert")) {
+    window.sabine.dialog.alert = ({ title, message, buttons, field, details, standalone = false } = {}) =>
+      window.sabine.bridge.invoke(
+        "sabine.dialog.alert",
+        {
+          title: text(title),
+          message: text(message),
+          buttons: Array.from(buttons ?? [{ label: "OK", role: "default" }], ({ label, role = "normal" }) => ({
+            label: text(label),
+            role: String(role),
+          })),
+          field: field == null ? null : { value: text(field.value), placeholder: text(field.placeholder) },
+          details: details == null ? null : String(details),
+          standalone: Boolean(standalone),
+        },
+        untilAnswered,
+      );
+  }
 }

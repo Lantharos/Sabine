@@ -69,7 +69,10 @@ impl ApplicationHandler for OsrNativeHost {
             self.sync_cloaking();
         }
         #[cfg(target_os = "linux")]
-        self.deliver_clipboard_drops();
+        {
+            self.deliver_clipboard_drops();
+            self.deliver_kestrel_answers();
+        }
         #[cfg(target_os = "macos")]
         {
             self.deliver_pen_left();

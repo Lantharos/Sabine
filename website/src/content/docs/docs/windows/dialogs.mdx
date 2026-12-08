@@ -1,21 +1,75 @@
 ---
 title: Dialogs
-description: Show messages and questions over the page, and how alert, confirm, prompt and leave-page prompts look.
+description: Show alerts, messages and questions, and how alert, confirm, prompt and leave-page prompts look.
 sidebar:
   order: 8
 ---
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Sabine draws dialogs over the page in the desktop's own style: a content dialog on Windows 11, an
-alert on GNOME, a message box on KDE Plasma and Luft's own dialog on Luft, in the desktop's colors.
-The page behind them dims and takes no input until someone answers. On macOS they are the
-system's own alerts, sliding down from the window's titlebar as sheets.
+alert on GNOME and a message box on KDE Plasma, in the desktop's colors. The page behind them dims
+and takes no input until someone answers. On macOS and Luft the desktop draws them itself, as
+alerts sliding down from the window's titlebar as sheets.
 
 ## JavaScript dialogs
 
 `alert`, `confirm` and `prompt` work as in a browser, and so does the prompt `beforeunload` shows
 when someone reloads or leaves a page with unsaved changes. The app's own page titles them with
 the window's title; a guest's with its site.
+
+## Alerts
+
+An alert asks a question with up to six buttons, each with a role. `default` is drawn in the
+accent color and picked with Enter, `cancel` is picked with Escape, and `destructive` is drawn as a
+warning; an alert has at most one `default` and one `cancel` button. It can ask for a line of text
+and keep longer text, such as an error, under **Details**.
+
+<Tabs>
+  <TabItem label="Rust">
+    ```rust
+    use sabine::{Alert, AlertRole};
+
+    let reply = emitter.alert(
+        Some(window),
+        &Alert::new("Save changes to “Garden plan”?")
+            .message("Your changes will be lost if you don't save them.")
+            .button("Don't Save", AlertRole::Destructive)
+            .button("Cancel", AlertRole::Cancel)
+            .button("Save", AlertRole::Default),
+    )?;
+    sabine::async_runtime().spawn(async move {
+        match reply.await {
+            Some(answer) if answer.index == 2 => save(),
+            Some(answer) if answer.index == 0 => discard(),
+            _ => {}
+        }
+    });
+    ```
+  </TabItem>
+  <TabItem label="TypeScript">
+    ```ts
+    import { dialog } from "@lantharos/sabine";
+
+    const answer = await dialog.alert({
+      title: "Save changes to “Garden plan”?",
+      message: "Your changes will be lost if you don't save them.",
+      buttons: [
+        { label: "Don't Save", role: "destructive" },
+        { label: "Cancel", role: "cancel" },
+        { label: "Save", role: "default" },
+      ],
+    });
+    if (answer?.index === 2) save();
+    ```
+  </TabItem>
+</Tabs>
+
+The answer holds the index of the button picked and, when the alert asks for text, what was
+entered. It is `null` (`None`) when the alert goes away unanswered: Escape without a cancel button,
+or its window closing. An alert that breaks the rules above is refused with an error instead.
+
+An alert opens on its window as a sheet. Without a window (`standalone: true` in pages) it stands
+on its own on Luft and macOS, and opens on the window in front elsewhere.
 
 ## Message dialogs
 

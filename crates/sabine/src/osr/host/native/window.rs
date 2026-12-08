@@ -161,6 +161,7 @@ impl OsrNativeHost {
             self.attach_foreign_parent(window.as_ref());
             self.place_window(window.as_ref());
             self.compositor = sabine_platform::compositor_support(window.as_ref());
+            self.attach_kestrel_alerts(window.as_ref());
         }
         self.restore_ime_state();
         if let Err(error) = self.restore_shortcut_inhibitor() {
@@ -284,6 +285,7 @@ impl OsrNativeHost {
         #[cfg(target_os = "linux")]
         {
             self.placement = None;
+            self.put_kestrel_alerts_away();
         }
         self.release_shortcut_inhibitor();
         self.park_renderer();

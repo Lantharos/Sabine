@@ -10,6 +10,7 @@ use crate::osr::host::native::OsrNativeHost;
 use crate::render::{DisplayList, RectCommand, TextAlign, TextCommand};
 
 const CARET_INSET: f32 = 7.0;
+const DETAILS_INSET: f32 = 12.0;
 
 impl OsrNativeHost {
     pub(in crate::osr::host) fn draw_sheet(&self, list: &mut DisplayList) {
@@ -26,15 +27,31 @@ impl OsrNativeHost {
             focus: Some(open.focus),
             focus_visible: open.focus_visible,
         };
-        card::paint(
-            list,
-            &style,
-            &content(&open.dialog),
-            &layout.card,
-            &interaction,
-        );
+        card::paint(list, &style, &content(open), &layout.card, &interaction);
+        draw_details(list, open, layout, &style);
         draw_field(list, open, layout, &style);
     }
+}
+
+/// The details' text in their well, as much of it as fits.
+fn draw_details(list: &mut DisplayList, open: &OpenSheet, layout: &SheetLayout, style: &Style) {
+    let (Some(rect), Some(details)) = (layout.card.details, &open.alert.details) else {
+        return;
+    };
+    let font = text_font(&style.mono);
+    list.push(TextCommand {
+        text: Arc::from(details.as_str()),
+        x: rect.x + DETAILS_INSET,
+        y: rect.y + DETAILS_INSET * 0.75,
+        width: rect.width - DETAILS_INSET * 2.0,
+        height: rect.height - DETAILS_INSET * 1.5,
+        size: font.size,
+        line_height: style.mono.line,
+        color: color(style.text),
+        align: TextAlign::Left,
+        weight: font.weight,
+        family: font.family,
+    });
 }
 
 fn draw_field(list: &mut DisplayList, open: &OpenSheet, layout: &SheetLayout, style: &Style) {
@@ -53,10 +70,10 @@ fn draw_field(list: &mut DisplayList, open: &OpenSheet, layout: &SheetLayout, st
     let shown = field.shown();
     if shown.is_empty() {
         let placeholder = open
-            .dialog
-            .input
+            .alert
+            .field
             .as_ref()
-            .map_or("", |input| input.placeholder.as_str());
+            .map_or("", |field| field.placeholder.as_str());
         list.push(text(placeholder, line, style, colors.placeholder));
     }
     let selection = field.selection();

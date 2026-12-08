@@ -1,3 +1,5 @@
+#[cfg(target_os = "linux")]
+mod alerts;
 mod backdrop;
 #[cfg(target_os = "windows")]
 mod cloak;
@@ -11,6 +13,8 @@ mod regions;
 #[cfg(target_os = "windows")]
 mod taskbar;
 
+#[cfg(target_os = "linux")]
+pub use alerts::{KestrelAlert, KestrelAlertRole, KestrelAlerts, KestrelAnswer, ShownAlert};
 pub use backdrop::{BackdropMaterial, BackdropPreference, BackdropRole, WindowBackdrop};
 #[cfg(target_os = "windows")]
 pub use cloak::CloakWatch;

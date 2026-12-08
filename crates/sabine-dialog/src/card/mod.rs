@@ -45,12 +45,24 @@ pub struct Content<'a> {
     /// The buttons' labels, the one that cancels first and the one that
     /// confirms last.
     pub buttons: &'a [String],
-    pub default_button: usize,
-    pub destructive_button: Option<usize>,
+    /// Each button's role, by its index.
+    pub roles: &'a [Role],
     pub field: bool,
     /// The label of the switch that shows more details, and how tall the
     /// details are while they show.
     pub details: Option<(&'a str, Option<f32>)>,
+}
+
+/// What a button does, which decides how it looks and which key picks it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Normal,
+    /// The main answer, drawn in the accent color and picked with Enter.
+    Default,
+    /// The answer that changes nothing, picked with Escape.
+    Cancel,
+    /// An answer that loses something, drawn as a warning.
+    Destructive,
 }
 
 /// A part of a card that takes clicks or keys.

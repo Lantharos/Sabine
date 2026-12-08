@@ -8,8 +8,11 @@ mod writer;
 
 pub(crate) use bindings::export_requested_bindings;
 pub use emitter::BridgeEventEmitter;
-pub(crate) use emitter::{APP_MENU_LINE, DIALOG_ANSWER_LINE};
-pub use emitter::{DialogAnswer, DialogInput, DialogReply, MessageDialog};
+pub use emitter::{
+    ALERT_BUTTON_LIMIT, Alert, AlertAnswer, AlertButton, AlertReply, AlertRole, DialogAnswer,
+    DialogInput, DialogReply, MessageDialog,
+};
+pub(crate) use emitter::{APP_MENU_LINE, AlertRequest, DIALOG_ANSWER_LINE, dialog_answer};
 #[cfg(target_os = "linux")]
 pub(crate) use events::CLOSING_LINE;
 pub(crate) use events::{
