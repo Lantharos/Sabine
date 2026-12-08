@@ -245,6 +245,7 @@ impl GpuRenderer {
     }
 
     /// The height `text` takes wrapped to `width` logical pixels.
+    #[cfg(not(target_os = "macos"))]
     pub(crate) fn measure_text_height(
         &mut self,
         text: &str,
@@ -258,6 +259,7 @@ impl GpuRenderer {
 
     /// Where each character of `text` starts on one line, by byte offset,
     /// ending with the text's length and width.
+    #[cfg(not(target_os = "macos"))]
     pub(crate) fn measure_text_offsets(&mut self, text: &str, font: TextFont) -> Vec<(usize, f32)> {
         self.text_state().measure_offsets(text, font)
     }

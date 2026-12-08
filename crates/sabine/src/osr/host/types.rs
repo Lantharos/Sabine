@@ -91,6 +91,7 @@ pub(super) enum OsrHostEvent {
     IncompatibleHost(u64),
     FileDialogClosed(u64, u32, Option<Vec<std::path::PathBuf>>),
     /// The clipboard's text, for the field of the dialog over the page.
+    #[cfg(not(target_os = "macos"))]
     SheetPaste(String),
     /// The window's own Chromium of a connection exited.
     BrowserExited(u64, std::process::ExitStatus),
@@ -125,12 +126,13 @@ impl OsrHostEvent {
                 Some(*generation)
             }
             Self::HostControl(_)
-            | Self::SheetPaste(_)
             | Self::FrozenPageMessaged
             | Self::BrowserExited(..)
             | Self::RendererStarted(..) => None,
             #[cfg(target_os = "linux")]
             Self::DirectPresentation(..) | Self::DroppedFilesReached(..) => None,
+            #[cfg(not(target_os = "macos"))]
+            Self::SheetPaste(_) => None,
         }
     }
 }

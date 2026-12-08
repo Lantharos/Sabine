@@ -75,6 +75,7 @@ pub enum TextWeight {
     #[default]
     Regular,
     Semibold,
+    #[cfg(not(target_os = "macos"))]
     Bold,
 }
 

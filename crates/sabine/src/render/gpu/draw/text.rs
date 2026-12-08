@@ -147,6 +147,7 @@ impl TextRendererState {
     }
 
     /// The height `text` takes wrapped to `width`.
+    #[cfg(not(target_os = "macos"))]
     pub(in crate::render::gpu) fn measure_height(
         &mut self,
         text: &str,
@@ -162,6 +163,7 @@ impl TextRendererState {
 
     /// Where each character of `text` starts on one line, by its byte
     /// offset, ending with the offset and width of the whole text.
+    #[cfg(not(target_os = "macos"))]
     pub(in crate::render::gpu) fn measure_offsets(
         &mut self,
         text: &str,
@@ -212,6 +214,7 @@ fn attrs(family: Option<&'static str>, weight: TextWeight) -> Attrs<'static> {
         .weight(match weight {
             TextWeight::Regular => Weight::NORMAL,
             TextWeight::Semibold => Weight::SEMIBOLD,
+            #[cfg(not(target_os = "macos"))]
             TextWeight::Bold => Weight::BOLD,
         })
 }

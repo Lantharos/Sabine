@@ -71,7 +71,10 @@ impl ApplicationHandler for OsrNativeHost {
         #[cfg(target_os = "linux")]
         self.deliver_clipboard_drops();
         #[cfg(target_os = "macos")]
-        self.deliver_pen_left();
+        {
+            self.deliver_pen_left();
+            self.deliver_sheet_answer();
+        }
         self.refresh_appearance();
         self.handle_accessibility_requests();
         self.run_menu_requests(event_loop);
@@ -117,6 +120,7 @@ impl ApplicationHandler for OsrNativeHost {
                 let pressed = event.state.is_pressed();
                 let escape = event.logical_key == Key::Named(NamedKey::Escape);
                 if self.sheets.is_open() {
+                    #[cfg(not(target_os = "macos"))]
                     if pressed {
                         self.sheet_key_pressed(&event);
                     }

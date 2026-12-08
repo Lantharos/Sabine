@@ -13,7 +13,7 @@ use winit::{
 };
 
 use crate::{
-    IconHook, diagnostics,
+    IconHook, Prompt, diagnostics,
     paint::{Document, paint},
     palette::Theme,
 };
@@ -23,17 +23,6 @@ const PROMPT_HEIGHT: (f64, f64) = (300.0, 600.0);
 const PROMPT_CHROME: f64 = 228.0;
 const LINE_HEIGHT: f64 = 22.0;
 const LINE_CHARACTERS: usize = 80;
-
-/// A question with two answers: `cancel` on the left, `confirm` on the right.
-pub struct Prompt {
-    pub title: String,
-    pub body: String,
-    pub cancel: String,
-    pub confirm: String,
-    /// Whether Enter chooses `cancel`, for answers that are hard to undo.
-    pub cancel_by_default: bool,
-    pub icon: IconHook,
-}
 
 /// Asks `prompt`, and returns whether its confirm button was chosen.
 pub fn confirm(prompt: Prompt) -> Result<bool, String> {

@@ -13,6 +13,7 @@ use crate::osr::protocol::encode_component;
 
 impl OsrNativeHost {
     pub(in crate::osr::host) fn forward_ime(&mut self, ime: Ime) {
+        #[cfg(not(target_os = "macos"))]
         if self.sheets.holds_ime() {
             self.sheet_ime(ime);
             return;
@@ -98,6 +99,7 @@ impl OsrNativeHost {
     ) {
         self.ime_surrounding =
             prepare_surrounding(text, cursor_utf16, anchor_utf16, base_utf16).unwrap_or_default();
+        #[cfg(not(target_os = "macos"))]
         if self.sheets.holds_ime() {
             return;
         }
@@ -123,6 +125,7 @@ impl OsrNativeHost {
         }
         let was_enabled = ime_purpose(self.ime_mode).is_some();
         self.ime_mode = mode;
+        #[cfg(not(target_os = "macos"))]
         if self.sheets.holds_ime() {
             return;
         }
@@ -166,6 +169,7 @@ impl OsrNativeHost {
         height: u32,
     ) {
         self.ime_cursor_area = (x, y, width.max(1), height.max(1));
+        #[cfg(not(target_os = "macos"))]
         if self.sheets.holds_ime() {
             return;
         }
@@ -209,6 +213,7 @@ impl OsrNativeHost {
     /// Hands the input method from the page to a field the window draws,
     /// with its caret at `area` in the window, or moves it there once the
     /// field holds it.
+    #[cfg(not(target_os = "macos"))]
     pub(in crate::osr::host) fn lend_ime(
         &self,
         (x, y, width, height): (f32, f32, f32, f32),
@@ -243,6 +248,7 @@ impl OsrNativeHost {
 
     /// Gives the input method back to the page once the window's field is
     /// gone.
+    #[cfg(not(target_os = "macos"))]
     pub(in crate::osr::host) fn return_ime(&self) {
         let Some(window) = self.window.as_ref() else {
             return;
@@ -287,6 +293,7 @@ impl OsrNativeHost {
     }
 }
 
+#[cfg(not(target_os = "macos"))]
 fn report_ime(result: Result<(), winit::window::ImeRequestError>, action: &str) {
     if let Err(error) = result {
         sabine_runtime::report_error(

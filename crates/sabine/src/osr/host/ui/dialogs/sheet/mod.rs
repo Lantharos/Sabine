@@ -1,7 +1,14 @@
+#[cfg(target_os = "macos")]
+mod alert;
+#[cfg(not(target_os = "macos"))]
 mod canvas;
+#[cfg(not(target_os = "macos"))]
 mod draw;
+#[cfg(not(target_os = "macos"))]
 mod field;
+#[cfg(not(target_os = "macos"))]
 mod input;
+#[cfg(not(target_os = "macos"))]
 mod layout;
 
 use std::collections::VecDeque;
@@ -12,8 +19,13 @@ use crate::osr::host::native::OsrNativeHost;
 use crate::osr::host::page::BridgeRequest;
 use crate::osr::protocol::{JsDialogKind, JsDialogRequest, encode_component};
 use crate::{DialogAnswer, MessageDialog};
+#[cfg(target_os = "macos")]
+use alert::OpenSheet;
+#[cfg(not(target_os = "macos"))]
 use field::TextField;
+#[cfg(not(target_os = "macos"))]
 use layout::SheetLayout;
+#[cfg(not(target_os = "macos"))]
 use sabine_dialog::card::Part;
 
 /// The dialogs waiting to show over the page, and the one it shows. A sheet
@@ -31,6 +43,7 @@ impl Sheets {
     }
 
     /// Whether a prompt holds the input method in place of the page.
+    #[cfg(not(target_os = "macos"))]
     pub(in crate::osr::host) fn holds_ime(&self) -> bool {
         self.open.as_ref().is_some_and(|open| open.field.is_some())
     }
@@ -54,6 +67,7 @@ struct SheetRequest {
     dialog: MessageDialog,
 }
 
+#[cfg(not(target_os = "macos"))]
 struct OpenSheet {
     origin: SheetOrigin,
     dialog: MessageDialog,
@@ -172,6 +186,11 @@ impl OsrNativeHost {
         };
         self.cancel_popup_menu();
         self.send_control("capture_lost\n");
+        self.present_sheet(origin, dialog);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn present_sheet(&mut self, origin: SheetOrigin, dialog: MessageDialog) {
         let field = dialog
             .input
             .as_ref()
@@ -198,17 +217,28 @@ impl OsrNativeHost {
     }
 
     /// Answers the open sheet with the button at `index`.
+    #[cfg(not(target_os = "macos"))]
     fn answer_sheet(&mut self, button: usize) {
         let Some(open) = self.close_sheet() else {
             return;
         };
-        let value = open
-            .field
-            .filter(|_| button != open.dialog.cancel_button)
-            .map(|field| field.text);
-        match open.origin {
+        let value = open.field.map(|field| field.text);
+        self.answer(open.origin, &open.dialog, button, value);
+    }
+
+    /// Hands whoever waits for a dialog the button picked and the text
+    /// entered, then shows the next dialog.
+    fn answer(
+        &mut self,
+        origin: SheetOrigin,
+        dialog: &MessageDialog,
+        button: usize,
+        value: Option<String>,
+    ) {
+        let value = value.filter(|_| button != dialog.cancel_button);
+        match origin {
             SheetOrigin::Js(id) => {
-                let accepted = u8::from(button == open.dialog.default_button);
+                let accepted = u8::from(button == dialog.default_button);
                 let text = encode_component(value.as_deref().unwrap_or_default());
                 self.send_control(format!("js_dialog\t{id}\t{accepted}\t{text}\n"));
             }
@@ -234,6 +264,7 @@ impl OsrNativeHost {
     }
 
     /// Takes the open sheet down, handing the page its input back.
+    #[cfg(not(target_os = "macos"))]
     fn close_sheet(&mut self) -> Option<OpenSheet> {
         let open = self.sheets.open.take()?;
         if open.ime_lent {
@@ -244,6 +275,7 @@ impl OsrNativeHost {
         Some(open)
     }
 
+    #[cfg(not(target_os = "macos"))]
     fn request_sheet_redraw(&self) {
         if let Some(window) = &self.window {
             window.request_redraw();
