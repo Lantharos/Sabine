@@ -203,13 +203,19 @@ unregister_retry:
   nsExec::ExecToLog '"$INSTDIR\{executable}" --sabine-uninstall'
   Pop $0
   StrCmp $0 "0" unregister_done
-  IfSilent unregister_failed
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "The application could not be unregistered. Close the application and retry." IDRETRY unregister_retry
-unregister_failed:
+  IfSilent uninstall_failed
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "{name} could not be closed and unregistered. Close it and retry." IDRETRY unregister_retry
+  Goto uninstall_failed
+unregister_done:
+files_retry:
+{uninstall_files}  Goto files_removed
+files_failed:
+  IfSilent uninstall_failed
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Some files of {name} are in use. Close the programs using them and retry." IDRETRY files_retry
+uninstall_failed:
   SetErrorLevel 1
   Abort
-unregister_done:
-{uninstall_files}
+files_removed:
   Delete "$INSTDIR\.sabine-install.json"
 {start_menu_removal}{unregister_handlers}  Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
@@ -365,7 +371,7 @@ fn uninstall_commands(root: &Path, directory: &Path, links: &[PathBuf]) -> Resul
 
 fn delete_command(relative: &Path) -> String {
     format!(
-        "  ClearErrors\n  Delete \"$INSTDIR\\{}\"\n  IfErrors unregister_failed\n",
+        "  ClearErrors\n  Delete \"$INSTDIR\\{}\"\n  IfErrors files_failed\n",
         nsis_path(relative)
     )
 }

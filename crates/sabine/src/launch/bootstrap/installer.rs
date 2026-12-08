@@ -20,9 +20,8 @@ pub(crate) fn run(config: &SabineWindowConfig, args: &[OsString]) -> ! {
         || option(args, "--sabine-install-cancel").is_some_and(|path| Path::new(path).exists());
     let uninstalling = args.iter().any(|arg| arg == UNINSTALL_ARG);
     let result = match (config.standalone(), uninstalling) {
-        (true, true) => Ok(()),
         (true, false) => check_standalone(config),
-        (false, true) => unregister(config),
+        (standalone, true) => uninstall(config, standalone),
         (false, false) => prepare(
             config,
             option(args, "--sabine-install-to").map(Path::new),
@@ -155,7 +154,9 @@ fn link_runtimes(bundled_dir: &Path) -> Result<(), String> {
         .map_err(|error| format!("Could not prepare the Chromium this app ships with: {error}"))
 }
 
-fn unregister(config: &SabineWindowConfig) -> Result<(), String> {
+/// Closes the app wherever it still runs, then, unless it is standalone,
+/// takes it off the computer's Sabine.
+fn uninstall(config: &SabineWindowConfig, standalone: bool) -> Result<(), String> {
     let id = config
         .app_id
         .as_deref()
@@ -164,7 +165,15 @@ fn unregister(config: &SabineWindowConfig) -> Result<(), String> {
     let install = executable
         .parent()
         .ok_or("The app executable has no directory")?;
-    SabineService::default()
+    let service = SabineService::default();
+    #[cfg(windows)]
+    service
+        .end_app_processes(id, install)
+        .map_err(|error| format!("Could not close the running application: {error}"))?;
+    if standalone {
+        return Ok(());
+    }
+    service
         .forget_app(id, install)
         .map_err(|error| error.to_string())?;
     println!("Application registration removed.");

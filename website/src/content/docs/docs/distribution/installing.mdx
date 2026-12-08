@@ -176,8 +176,9 @@ upgrades and repairs replace only those, keep files the app or you created, and 
 interrupted replacement on the next attempt. Choose an empty folder when replacing an app installed
 by something else.
 
-Uninstalling removes the app's registration first, then the files setup installed, its shortcuts and
-registrations. The setup program then asks whether to delete the files the app keeps for you in
+Uninstalling closes the app if it is still running, removes its registration, then the files setup
+installed, its shortcuts and registrations. If another program holds one of its files, the
+uninstaller offers Retry. The setup program then asks whether to delete the files the app keeps for you in
 `%APPDATA%\<app id>`, when there are any, and keeps them unless you say yes or the uninstaller runs
 silently (`/S`). Sabine's runtime and service stay for other apps.
 

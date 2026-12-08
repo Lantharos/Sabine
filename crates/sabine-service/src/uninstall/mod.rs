@@ -7,6 +7,8 @@ mod apps;
 mod guid;
 mod prompt;
 #[cfg(target_os = "windows")]
+mod running;
+#[cfg(target_os = "windows")]
 mod windows;
 
 pub use guid::installer_guid;
