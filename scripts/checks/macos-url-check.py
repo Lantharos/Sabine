@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory(prefix="sabine-url-check-") as temporary:
     source.write_text(r'''
 use std::{io::Write, sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
 use winit::{application::ApplicationHandler, event::WindowEvent,
-    event_loop::{ActiveEventLoop, ControlFlow, EventLoop, run_on_demand::EventLoopExtRunOnDemand}, window::WindowId};
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop}, window::WindowId};
 mod desktop {
     pub type EventQueue = crossbeam_channel::Sender<sabine_platform::PlatformEvent>;
     pub mod macos {
@@ -99,7 +99,7 @@ fn main() {
         proxy.wake_up();
         success
     });
-    event_loop.run_app_on_demand(&mut App { done }).unwrap();
+    event_loop.run_on_demand_ext().unwrap().run_app_on_demand(&mut App { done }).unwrap();
     assert!(worker.join().unwrap(), "LaunchServices did not deliver both URL events");
 }
 '''.replace("@MODULE@", str(repository / "crates/sabine/src/desktop/macos/app_delegate.rs"))
