@@ -155,6 +155,7 @@ pub(in crate::osr::host::ui) fn button(list: &mut DisplayList, button: &Button, 
         } else {
             TextWeight::Regular
         },
+        family: None,
     });
 }
 

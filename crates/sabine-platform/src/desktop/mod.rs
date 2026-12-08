@@ -9,6 +9,8 @@ pub mod secrets;
 pub mod shell;
 mod sleep;
 
+#[cfg(target_os = "linux")]
+pub use appearance::KestrelColors;
 pub use appearance::{Appearance, AppearanceWatcher};
 pub use idle::{IdleEvents, IdleState, IdleWatch};
 pub use integration::{

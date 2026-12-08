@@ -182,7 +182,7 @@ impl OsrNativeHost {
             self.draw_loading(list, fade.loading, width, height, opacity);
         }
         self.draw_tooltip(list, width, height);
-        self.draw_sheet(list, width, height);
+        self.draw_sheet(list);
         self.draw_permission_prompt(list);
         self.draw_popup_menu(list);
     }

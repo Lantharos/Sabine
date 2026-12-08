@@ -2,11 +2,11 @@ use winit::cursor::CursorIcon;
 use winit::event::{Ime, KeyEvent};
 use winit::keyboard::{Key, NamedKey};
 
-use super::Target;
 use crate::MenuRole;
 use crate::clipboard::{ClipboardContent, Selection};
 use crate::osr::host::native::OsrNativeHost;
 use crate::osr::host::types::OsrHostEvent;
+use sabine_dialog::card::Part;
 
 const PLAIN_TEXT: &str = "text/plain";
 
@@ -18,8 +18,8 @@ impl OsrNativeHost {
             return;
         };
         let focused_button = match open.focus {
-            Target::Button(index) => Some(index),
-            Target::Field => None,
+            Part::Button(index) => Some(index),
+            Part::Field | Part::Details => None,
         };
         let space = matches!(&event.logical_key, Key::Character(text) if text == " ");
         match &event.logical_key {
@@ -33,15 +33,11 @@ impl OsrNativeHost {
             }
             Key::Named(NamedKey::Tab) => self.move_sheet_focus(!shift),
             Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowRight) if focused_button.is_some() => {
-                let forward = event.logical_key == Key::Named(NamedKey::ArrowRight);
-                let buttons = open.dialog.buttons.len();
-                let index = focused_button.unwrap_or_default();
+                let rightward = event.logical_key == Key::Named(NamedKey::ArrowRight);
+                if let (Some(layout), Some(index)) = (&open.layout, focused_button) {
+                    open.focus = Part::Button(beside(&layout.card.buttons, index, rightward));
+                }
                 open.focus_visible = true;
-                open.focus = Target::Button(if forward {
-                    (index + 1).min(buttons - 1)
-                } else {
-                    index.saturating_sub(1)
-                });
                 self.request_sheet_redraw();
             }
             _ if space && focused_button.is_some() => {
@@ -59,9 +55,9 @@ impl OsrNativeHost {
         let targets = open
             .field
             .as_ref()
-            .map(|_| Target::Field)
+            .map(|_| Part::Field)
             .into_iter()
-            .chain((0..open.dialog.buttons.len()).map(Target::Button))
+            .chain((0..open.dialog.buttons.len()).map(Part::Button))
             .collect::<Vec<_>>();
         let current = targets
             .iter()
@@ -248,14 +244,14 @@ impl OsrNativeHost {
         let Some(layout) = &open.layout else {
             return true;
         };
-        let hovered = layout.target_at(x, y);
+        let hovered = layout.part_at(x, y);
         let selected = open
             .field
             .as_mut()
             .filter(|_| open.selecting)
             .map(|field| field.move_to(layout.field_offset_at(x), true))
             .is_some();
-        let cursor = if hovered == Some(Target::Field) {
+        let cursor = if hovered == Some(Part::Field) {
             CursorIcon::Text
         } else {
             CursorIcon::Default
@@ -287,13 +283,13 @@ impl OsrNativeHost {
         let Some(layout) = &open.layout else {
             return true;
         };
-        let target = layout.target_at(x, y);
+        let target = layout.part_at(x, y);
         if pressed {
             open.pressed = target;
-            if target == Some(Target::Field)
+            if target == Some(Part::Field)
                 && let Some(field) = open.field.as_mut()
             {
-                open.focus = Target::Field;
+                open.focus = Part::Field;
                 open.selecting = true;
                 field.move_to(layout.field_offset_at(x), shift);
                 self.refit_sheet_field();
@@ -304,11 +300,27 @@ impl OsrNativeHost {
         }
         open.selecting = false;
         match open.pressed.take() {
-            Some(Target::Button(index)) if target == Some(Target::Button(index)) => {
+            Some(Part::Button(index)) if target == Some(Part::Button(index)) => {
                 self.answer_sheet(index);
             }
             _ => self.request_sheet_redraw(),
         }
         true
     }
+}
+
+/// The button next to `index` on its left or right, or `index` at the end
+/// of the row.
+fn beside(buttons: &[sabine_dialog::card::Rect], index: usize, rightward: bool) -> usize {
+    let x = buttons[index].x;
+    let side = buttons
+        .iter()
+        .enumerate()
+        .filter(|(_, rect)| if rightward { rect.x > x } else { rect.x < x });
+    if rightward {
+        side.min_by(|(_, a), (_, b)| a.x.total_cmp(&b.x))
+    } else {
+        side.max_by(|(_, a), (_, b)| a.x.total_cmp(&b.x))
+    }
+    .map_or(index, |(next, _)| next)
 }

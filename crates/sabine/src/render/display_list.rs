@@ -75,6 +75,26 @@ pub enum TextWeight {
     #[default]
     Regular,
     Semibold,
+    Bold,
+}
+
+/// A font to measure text in: its family, or the system's sans serif one,
+/// its size in logical pixels and its weight.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TextFont {
+    pub family: Option<&'static str>,
+    pub size: f32,
+    pub weight: TextWeight,
+}
+
+impl TextFont {
+    pub fn system(size: f32) -> Self {
+        Self {
+            family: None,
+            size,
+            weight: TextWeight::Regular,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -89,6 +109,8 @@ pub struct TextCommand {
     pub color: Color,
     pub align: TextAlign,
     pub weight: TextWeight,
+    /// The font family, or the system's sans serif one.
+    pub family: Option<&'static str>,
 }
 
 /// A browser surface the window shows: the page, or one of the overlays

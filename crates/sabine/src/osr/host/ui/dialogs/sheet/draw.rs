@@ -1,91 +1,54 @@
-use super::layout::{FIELD_INSET, SheetLayout, TITLE_LINE, TITLE_SIZE};
-use super::{OpenSheet, Target};
-use crate::osr::host::native::OsrNativeHost;
-use crate::osr::host::ui::surface::{
-    Button, LINE_HEIGHT, Palette, Rect, TEXT_SIZE, button, panel, rounded,
-};
-use crate::render::{DisplayList, RectCommand, TextAlign, TextCommand, TextWeight};
-use crate::window::style::Color;
+use std::sync::Arc;
 
-const FIELD_RADIUS: f32 = 6.0;
+use sabine_dialog::card::{self, Interaction, Part, Rect};
+use sabine_dialog::look::Style;
+
+use super::OpenSheet;
+use super::canvas::{color, text_font};
+use super::layout::{SheetLayout, content};
+use crate::osr::host::native::OsrNativeHost;
+use crate::render::{DisplayList, RectCommand, TextAlign, TextCommand};
+
 const CARET_INSET: f32 = 7.0;
 
 impl OsrNativeHost {
-    pub(in crate::osr::host) fn draw_sheet(&self, list: &mut DisplayList, width: f32, height: f32) {
+    pub(in crate::osr::host) fn draw_sheet(&self, list: &mut DisplayList) {
         let Some(open) = &self.sheets.open else {
             return;
         };
         let Some(layout) = &open.layout else {
             return;
         };
-        let palette = Palette::new(self.appearance());
-        let top = self.titlebar_height();
-        list.push(RectCommand {
-            x: 0.0,
-            y: top,
-            width,
-            height: height - top,
-            color: Color::rgba8(0, 0, 0, if palette.dark { 92 } else { 46 }),
-        });
-        panel(list, layout.panel, &palette);
-        if let Some(title) = layout.title {
-            list.push(text(
-                &open.dialog.title,
-                title,
-                TITLE_SIZE,
-                TITLE_LINE,
-                palette.text,
-                TextWeight::Semibold,
-            ));
-        }
-        if let Some(message) = layout.message {
-            list.push(text(
-                &open.dialog.message,
-                message,
-                TEXT_SIZE,
-                LINE_HEIGHT,
-                palette.text.opacity(0.7),
-                TextWeight::Regular,
-            ));
-        }
-        draw_field(list, open, layout, &palette);
-        for (index, rect) in layout.buttons.iter().copied().enumerate() {
-            let target = Some(Target::Button(index));
-            let button_shown = Button {
-                rect,
-                label: &open.dialog.buttons[index],
-                primary: index == open.dialog.default_button,
-                hovered: open.hovered == target,
-                pressed: open.pressed == target,
-                focused: open.focus_visible && Some(open.focus) == target,
-            };
-            button(list, &button_shown, &palette);
-        }
+        let style = self.dialog_style();
+        let interaction = Interaction {
+            hovered: open.hovered,
+            pressed: open.pressed,
+            focus: Some(open.focus),
+            focus_visible: open.focus_visible,
+        };
+        card::paint(
+            list,
+            &style,
+            &content(&open.dialog),
+            &layout.card,
+            &interaction,
+        );
+        draw_field(list, open, layout, &style);
     }
 }
 
-fn draw_field(list: &mut DisplayList, open: &OpenSheet, layout: &SheetLayout, palette: &Palette) {
-    let (Some(field), Some(rect)) = (&open.field, layout.field) else {
+fn draw_field(list: &mut DisplayList, open: &OpenSheet, layout: &SheetLayout, style: &Style) {
+    let (Some(field), Some(rect)) = (&open.field, layout.card.field) else {
         return;
     };
-    let focused = open.focus == Target::Field;
-    let border = if focused {
-        palette.ring()
-    } else {
-        palette.border
-    };
-    let fill = if palette.dark {
-        Color::rgb8(29, 29, 32)
-    } else {
-        Color::WHITE
-    };
-    rounded(list, rect.outset(1.0), FIELD_RADIUS + 1.0, border);
-    rounded(list, rect, FIELD_RADIUS, fill);
+    let colors = &style.field;
+    let font = &style.body;
+    let focused = open.focus == Part::Field;
     let line = Rect {
-        x: rect.x + FIELD_INSET,
-        y: rect.y + (rect.height - LINE_HEIGHT) * 0.5,
-        width: rect.width - FIELD_INSET * 2.0,
-        height: LINE_HEIGHT,
+        x: rect.x + colors.inset,
+        y: rect.y + (rect.height - font.line) * 0.5,
+        width: rect.width - colors.inset * 2.0,
+        height: font.line,
     };
     let shown = field.shown();
     if shown.is_empty() {
@@ -94,14 +57,7 @@ fn draw_field(list: &mut DisplayList, open: &OpenSheet, layout: &SheetLayout, pa
             .input
             .as_ref()
             .map_or("", |input| input.placeholder.as_str());
-        list.push(text(
-            placeholder,
-            line,
-            TEXT_SIZE,
-            LINE_HEIGHT,
-            palette.disabled,
-            TextWeight::Regular,
-        ));
+        list.push(text(placeholder, line, style, colors.placeholder));
     }
     let selection = field.selection();
     if focused && !selection.is_empty() {
@@ -114,7 +70,7 @@ fn draw_field(list: &mut DisplayList, open: &OpenSheet, layout: &SheetLayout, pa
             y: rect.y + CARET_INSET - 1.0,
             width: end - start,
             height: rect.height - (CARET_INSET - 1.0) * 2.0,
-            color: palette.accent.unwrap_or(palette.text).opacity(0.28),
+            color: color(colors.selection),
         });
     }
     list.push(text(
@@ -123,10 +79,8 @@ fn draw_field(list: &mut DisplayList, open: &OpenSheet, layout: &SheetLayout, pa
             width: line.width + 2.0,
             ..line
         },
-        TEXT_SIZE,
-        LINE_HEIGHT,
-        palette.text,
-        TextWeight::Regular,
+        style,
+        colors.text,
     ));
     if !field.preedit.is_empty() {
         let (start, end) = (
@@ -138,7 +92,7 @@ fn draw_field(list: &mut DisplayList, open: &OpenSheet, layout: &SheetLayout, pa
             y: line.y + line.height - 2.0,
             width: end - start,
             height: 1.0,
-            color: palette.text,
+            color: color(colors.text),
         });
     }
     if focused && selection.is_empty() {
@@ -147,29 +101,24 @@ fn draw_field(list: &mut DisplayList, open: &OpenSheet, layout: &SheetLayout, pa
             y: rect.y + CARET_INSET,
             width: 1.0,
             height: rect.height - CARET_INSET * 2.0,
-            color: palette.text,
+            color: color(colors.text),
         });
     }
 }
 
-fn text(
-    content: &str,
-    rect: Rect,
-    size: f32,
-    line_height: f32,
-    color: Color,
-    weight: TextWeight,
-) -> TextCommand {
+fn text(content: &str, rect: Rect, style: &Style, fill: [u8; 4]) -> TextCommand {
+    let font = text_font(&style.body);
     TextCommand {
-        text: content.into(),
+        text: Arc::from(content),
         x: rect.x,
         y: rect.y,
         width: rect.width,
         height: rect.height,
-        size,
-        line_height,
-        color,
+        size: font.size,
+        line_height: style.body.line,
+        color: color(fill),
         align: TextAlign::Left,
-        weight,
+        weight: font.weight,
+        family: font.family,
     }
 }

@@ -49,6 +49,7 @@ impl OsrNativeHost {
             color: text.opacity(0.78 * opacity),
             align: TextAlign::Center,
             weight: TextWeight::Regular,
+            family: None,
         });
         let track_width = (width - 48.0).clamp(1.0, 112.0).min(width.max(1.0));
         let track_x = (width - track_width) * 0.5;

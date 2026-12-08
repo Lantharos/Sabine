@@ -88,6 +88,7 @@ fn draw_entry(list: &mut DisplayList, panel: &MenuPanel, entry: &MenuEntry, pale
         color,
         align,
         weight: TextWeight::Regular,
+        family: None,
     };
     if let Some(mark) = mark_glyph(entry) {
         list.push(text(

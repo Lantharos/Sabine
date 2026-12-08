@@ -6,7 +6,7 @@ use glyphon::{
 };
 
 use crate::render::RendererError;
-use crate::render::{TextAlign, TextCommand, TextWeight};
+use crate::render::{TextAlign, TextCommand, TextFont, TextWeight};
 use glyphon::cosmic_text::Align;
 
 use super::fonts::fonts;
@@ -80,7 +80,7 @@ impl TextRendererState {
             buffer.set_wrap(Wrap::WordOrGlyph);
             buffer.set_text(
                 &command.text,
-                &attrs(command.weight),
+                &attrs(command.family, command.weight),
                 Shaping::Advanced,
                 Some(match command.align {
                     TextAlign::Left => Align::Left,
@@ -138,9 +138,9 @@ impl TextRendererState {
             .map_err(|error| RendererError::Text(error.to_string()))
     }
 
-    /// The width `text` takes on one line at `size` logical pixels.
-    pub(in crate::render::gpu) fn measure(&mut self, text: &str, size: f32) -> f32 {
-        self.shape(text, size, size, None, TextWeight::Regular)
+    /// The width `text` takes on one line.
+    pub(in crate::render::gpu) fn measure(&mut self, text: &str, font: TextFont) -> f32 {
+        self.shape(text, font, font.size, None)
             .layout_runs()
             .map(|run| run.line_w)
             .fold(0.0, f32::max)
@@ -150,12 +150,11 @@ impl TextRendererState {
     pub(in crate::render::gpu) fn measure_height(
         &mut self,
         text: &str,
-        size: f32,
+        font: TextFont,
         line_height: f32,
         width: f32,
-        weight: TextWeight,
     ) -> f32 {
-        self.shape(text, size, line_height, Some(width), weight)
+        self.shape(text, font, line_height, Some(width))
             .layout_runs()
             .count() as f32
             * line_height
@@ -166,9 +165,9 @@ impl TextRendererState {
     pub(in crate::render::gpu) fn measure_offsets(
         &mut self,
         text: &str,
-        size: f32,
+        font: TextFont,
     ) -> Vec<(usize, f32)> {
-        let buffer = self.shape(text, size, size, None, TextWeight::Regular);
+        let buffer = self.shape(text, font, font.size, None);
         let mut offsets = Vec::with_capacity(text.len() + 1);
         let mut end = 0.0_f32;
         for glyph in buffer.layout_runs().flat_map(|run| run.glyphs.iter()) {
@@ -184,16 +183,20 @@ impl TextRendererState {
     fn shape(
         &mut self,
         text: &str,
-        size: f32,
+        font: TextFont,
         line_height: f32,
         width: Option<f32>,
-        weight: TextWeight,
     ) -> Buffer {
         let mut font_system = fonts();
-        let mut buffer = Buffer::new(&mut font_system, Metrics::new(size, line_height));
+        let mut buffer = Buffer::new(&mut font_system, Metrics::new(font.size, line_height));
         buffer.set_size(width, None);
         buffer.set_wrap(Wrap::WordOrGlyph);
-        buffer.set_text(text, &attrs(weight), Shaping::Advanced, None);
+        buffer.set_text(
+            text,
+            &attrs(font.family, font.weight),
+            Shaping::Advanced,
+            None,
+        );
         buffer.shape_until_scroll(&mut font_system, false);
         buffer
     }
@@ -203,11 +206,14 @@ impl TextRendererState {
     }
 }
 
-fn attrs(weight: TextWeight) -> Attrs<'static> {
-    Attrs::new().family(Family::SansSerif).weight(match weight {
-        TextWeight::Regular => Weight::NORMAL,
-        TextWeight::Semibold => Weight::SEMIBOLD,
-    })
+fn attrs(family: Option<&'static str>, weight: TextWeight) -> Attrs<'static> {
+    Attrs::new()
+        .family(family.map_or(Family::SansSerif, Family::Name))
+        .weight(match weight {
+            TextWeight::Regular => Weight::NORMAL,
+            TextWeight::Semibold => Weight::SEMIBOLD,
+            TextWeight::Bold => Weight::BOLD,
+        })
 }
 
 fn text_areas(text_buffers: &[TextBufferEntry], scale: f32) -> impl Iterator<Item = TextArea<'_>> {

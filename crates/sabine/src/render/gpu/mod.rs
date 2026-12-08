@@ -5,7 +5,7 @@ use winit::window::Window;
 
 use crate::osr::control::SlotRelease;
 use crate::render::rect_pipeline::clear_color;
-use crate::render::{DisplayList, ImageId};
+use crate::render::{DisplayList, ImageId, TextFont};
 
 mod device;
 mod draw;
@@ -239,28 +239,27 @@ impl GpuRenderer {
         self.device_loss().is_some()
     }
 
-    /// The width `text` takes on one line at `size` logical pixels.
-    pub(crate) fn measure_text(&mut self, text: &str, size: f32) -> f32 {
-        self.text_state().measure(text, size)
+    /// The width `text` takes on one line.
+    pub(crate) fn measure_text(&mut self, text: &str, font: TextFont) -> f32 {
+        self.text_state().measure(text, font)
     }
 
     /// The height `text` takes wrapped to `width` logical pixels.
     pub(crate) fn measure_text_height(
         &mut self,
         text: &str,
-        size: f32,
+        font: TextFont,
         line_height: f32,
         width: f32,
-        weight: crate::render::TextWeight,
     ) -> f32 {
         self.text_state()
-            .measure_height(text, size, line_height, width, weight)
+            .measure_height(text, font, line_height, width)
     }
 
     /// Where each character of `text` starts on one line, by byte offset,
     /// ending with the text's length and width.
-    pub(crate) fn measure_text_offsets(&mut self, text: &str, size: f32) -> Vec<(usize, f32)> {
-        self.text_state().measure_offsets(text, size)
+    pub(crate) fn measure_text_offsets(&mut self, text: &str, font: TextFont) -> Vec<(usize, f32)> {
+        self.text_state().measure_offsets(text, font)
     }
 
     fn text_state(&mut self) -> &mut TextRendererState {

@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use crate::osr::host::native::OsrNativeHost;
 use crate::osr::host::ui::surface::{BUTTON_HEIGHT, LINE_HEIGHT, Rect, TEXT_SIZE};
+use crate::render::TextFont;
 
 const PADDING: f32 = 14.0;
 const MAX_LINES: f32 = 3.0;
@@ -74,7 +75,7 @@ impl OsrNativeHost {
 
     fn lay_out_prompt(&mut self, message: String) -> PermissionPrompt {
         let mut measure = |text: &str| match self.renderer.as_mut() {
-            Some(renderer) => renderer.measure_text(text, TEXT_SIZE),
+            Some(renderer) => renderer.measure_text(text, TextFont::system(TEXT_SIZE)),
             None => text.chars().count() as f32 * TEXT_SIZE * 0.55,
         };
         let message_width = measure(&message);

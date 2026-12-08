@@ -69,6 +69,7 @@ impl OsrNativeHost {
             color: Color::rgb8(245, 245, 246),
             align: TextAlign::Center,
             weight: TextWeight::Regular,
+            family: None,
         });
     }
 }

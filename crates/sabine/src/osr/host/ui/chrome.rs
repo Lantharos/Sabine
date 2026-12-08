@@ -59,6 +59,7 @@ impl OsrNativeHost {
             color: Color::TEXT,
             align: TextAlign::Center,
             weight: TextWeight::Regular,
+            family: None,
         });
         for control in [
             TitlebarControl::Minimize,

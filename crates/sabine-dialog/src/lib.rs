@@ -1,9 +1,13 @@
 //! Sabine's own windows: setup progress, update and uninstall prompts, and
 //! notices about what went wrong, drawn in the desktop's light or dark style.
 
+#[cfg(not(target_os = "macos"))]
+pub mod card;
 mod choice;
 mod diagnostics;
 mod identity;
+#[cfg(not(target_os = "macos"))]
+pub mod look;
 mod paint;
 mod palette;
 mod progress;

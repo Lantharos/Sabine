@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use super::items::PanelItem;
-use crate::render::GpuRenderer;
+use crate::render::{GpuRenderer, TextFont};
 
 pub(super) const MENU_PADDING: f32 = 5.0;
 pub(super) const ITEM_HEIGHT: f32 = 26.0;
@@ -52,13 +52,15 @@ impl MenuPanel {
                 let label: Arc<str> = item.label.as_str().into();
                 let shortcut = item.shortcut.clone();
                 if !item.separator {
-                    label_width = label_width.max(renderer.measure_text(&label, TEXT_SIZE));
+                    label_width =
+                        label_width.max(renderer.measure_text(&label, TextFont::system(TEXT_SIZE)));
                 }
                 let trailing = shortcut
                     .as_deref()
                     .or((!item.items.is_empty()).then_some(SUBMENU_ARROW));
                 if let Some(trailing) = trailing {
-                    trailing_width = trailing_width.max(renderer.measure_text(trailing, TEXT_SIZE));
+                    trailing_width = trailing_width
+                        .max(renderer.measure_text(trailing, TextFont::system(TEXT_SIZE)));
                 }
                 let entry = MenuEntry {
                     item,

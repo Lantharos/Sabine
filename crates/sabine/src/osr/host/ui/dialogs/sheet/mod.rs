@@ -1,3 +1,4 @@
+mod canvas;
 mod draw;
 mod field;
 mod input;
@@ -13,6 +14,7 @@ use crate::osr::protocol::{JsDialogKind, JsDialogRequest, encode_component};
 use crate::{DialogAnswer, MessageDialog};
 use field::TextField;
 use layout::SheetLayout;
+use sabine_dialog::card::Part;
 
 /// The dialogs waiting to show over the page, and the one it shows. A sheet
 /// keeps the page from input until someone answers it; the others wait
@@ -52,20 +54,13 @@ struct SheetRequest {
     dialog: MessageDialog,
 }
 
-/// What on a sheet takes keys and clicks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Target {
-    Field,
-    Button(usize),
-}
-
 struct OpenSheet {
     origin: SheetOrigin,
     dialog: MessageDialog,
     field: Option<TextField>,
-    focus: Target,
-    hovered: Option<Target>,
-    pressed: Option<Target>,
+    focus: Part,
+    hovered: Option<Part>,
+    pressed: Option<Part>,
     /// Whether the pointer drags out a selection in the field.
     selecting: bool,
     layout: Option<SheetLayout>,
@@ -183,9 +178,9 @@ impl OsrNativeHost {
             .map(|input| TextField::new(input.value.clone()));
         self.sheets.open = Some(OpenSheet {
             focus: if field.is_some() {
-                Target::Field
+                Part::Field
             } else {
-                Target::Button(dialog.default_button)
+                Part::Button(dialog.default_button)
             },
             origin,
             dialog,

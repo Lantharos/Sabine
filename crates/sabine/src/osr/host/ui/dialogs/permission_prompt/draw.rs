@@ -23,6 +23,7 @@ impl OsrNativeHost {
             color: palette.text,
             align: TextAlign::Left,
             weight: TextWeight::Regular,
+            family: None,
         });
         for (index, shown) in prompt.buttons.iter().enumerate() {
             let shown = Button {
