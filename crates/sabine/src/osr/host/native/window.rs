@@ -147,6 +147,8 @@ impl OsrNativeHost {
         }
         #[cfg(target_os = "windows")]
         self.taskbar.attach(&window);
+        #[cfg(target_os = "macos")]
+        self.tablet.attach(window.as_ref(), self.proxy.clone());
         #[cfg(target_os = "linux")]
         {
             self.attach_clipboard(window.as_ref());
@@ -282,6 +284,8 @@ impl OsrNativeHost {
         self.renderer_starting = false;
         #[cfg(windows)]
         self.touch_keyboard.forget_window();
+        #[cfg(target_os = "macos")]
+        self.tablet.detach();
         self.detach_accessibility();
         #[cfg(target_os = "linux")]
         if let (Some(window), Some(page)) = (&self.window, self.direct.take()) {

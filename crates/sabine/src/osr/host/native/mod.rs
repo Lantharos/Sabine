@@ -133,6 +133,8 @@ pub(super) struct OsrNativeHost {
     pub(super) foreign_parent: Option<sabine_platform::shell::ForeignParent>,
     #[cfg(windows)]
     pub(super) touch_keyboard: super::input::TouchKeyboard,
+    #[cfg(target_os = "macos")]
+    pub(super) tablet: super::input::Tablet,
     pub(super) occluded: bool,
     pub(super) published_window_state: Option<super::types::WindowState>,
     pub(super) toplevel: super::lifecycle::toplevel::ToplevelState,
@@ -310,6 +312,8 @@ impl OsrNativeHost {
             foreign_parent: None,
             #[cfg(windows)]
             touch_keyboard: Default::default(),
+            #[cfg(target_os = "macos")]
+            tablet: Default::default(),
             occluded: false,
             published_window_state: None,
             toplevel: Default::default(),

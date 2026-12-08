@@ -1,8 +1,12 @@
 mod mouse;
 mod pen;
+#[cfg(target_os = "macos")]
+mod tablet;
 mod touch;
 
 pub(in crate::osr::host) use mouse::WheelRemainder;
+#[cfg(target_os = "macos")]
+pub(in crate::osr::host) use tablet::Tablet;
 pub(in crate::osr::host) use touch::TouchState;
 
 use winit::{

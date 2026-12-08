@@ -13,6 +13,8 @@ pub(super) use keyboard::TouchKeyboard;
 #[cfg(target_os = "linux")]
 pub(super) use latency::{FrameEnd, InputStamp};
 pub(super) use latency::{InputKind, InputLatency};
+#[cfg(target_os = "macos")]
+pub(super) use pointer::Tablet;
 pub(super) use pointer::{TouchState, WheelRemainder};
 
 use winit::{
@@ -61,6 +63,8 @@ impl ApplicationHandler for OsrNativeHost {
         self.forward_system_keys();
         #[cfg(target_os = "linux")]
         self.deliver_clipboard_drops();
+        #[cfg(target_os = "macos")]
+        self.deliver_pen_left();
         self.refresh_appearance();
         self.handle_accessibility_requests();
         self.run_menu_requests(event_loop);
@@ -79,6 +83,8 @@ impl ApplicationHandler for OsrNativeHost {
         if id != window.id() {
             return;
         }
+        #[cfg(target_os = "macos")]
+        let event = self.tablet.retag(event);
         match event {
             WindowEvent::CloseRequested => self.close_requested(event_loop),
             WindowEvent::Destroyed if self.config.visible || self.closing_deadline.is_some() => {
