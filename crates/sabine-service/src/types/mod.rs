@@ -75,6 +75,30 @@ pub fn valid_app_id(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
 }
 
+/// An app id part made from a name: lowercase letters, digits, dots and
+/// hyphens.
+pub fn id_from_name(name: &str) -> String {
+    let id = name
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-') {
+                ch.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect::<String>();
+    match id.trim_matches('-') {
+        "" => "app".to_string(),
+        id => id.to_string(),
+    }
+}
+
+/// The app id of an app that names none, made from its name.
+pub fn default_app_id(name: &str) -> String {
+    format!("dev.sabine.{}", id_from_name(name))
+}
+
 pub(crate) fn is_https_url(value: &str) -> bool {
     value.starts_with("https://") && value.len() > "https://".len()
 }

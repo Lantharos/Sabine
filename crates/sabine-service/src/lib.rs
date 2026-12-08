@@ -63,8 +63,8 @@ pub use types::{
     AppReleaseManifest, AppUpdateConfig, AppUpdateSource, AppUpdateStatus, AppUpdatesSection,
     DeclaredPermission, HeldSystemUpdate, InstalledApp, Permission, PermissionsSection,
     SABINE_VERSION, SabineVersion, ServiceError, SpellcheckSection, SystemCompatibility,
-    SystemReleaseArtifact, SystemReleaseManifest, SystemRequirement, UpdatePolicy, valid_app_id,
-    validate_spellcheck_languages,
+    SystemReleaseArtifact, SystemReleaseManifest, SystemRequirement, UpdatePolicy, default_app_id,
+    id_from_name, valid_app_id, validate_spellcheck_languages,
 };
 pub(crate) use types::{
     RegisteredApp, ServiceResult, UPDATE_ROLLOUT_WINDOW, UPDATE_SOAK, default_maintenance_interval,

@@ -3,26 +3,6 @@ use std::{
     process::Command,
 };
 
-/// An app id made from a name: lowercase letters, digits, dots and hyphens.
-pub(crate) fn sanitize_id(value: &str) -> String {
-    let output = value
-        .chars()
-        .map(|ch| {
-            if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-') {
-                ch.to_ascii_lowercase()
-            } else {
-                '-'
-            }
-        })
-        .collect::<String>();
-    let output = output.trim_matches('-').to_string();
-    if output.is_empty() {
-        "app".to_string()
-    } else {
-        output
-    }
-}
-
 /// `path` from the working directory, which must exist.
 pub(crate) fn existing_path(path: &Path) -> Result<PathBuf, String> {
     let path = std::path::absolute(path).map_err(|error| error.to_string())?;

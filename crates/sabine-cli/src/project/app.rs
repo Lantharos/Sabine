@@ -13,7 +13,7 @@ use super::updates::resolve_updates;
 use super::web::{WebBundle, resolve_web};
 use crate::{
     desktop::{entry::Listing, types::Associations},
-    util::{existing_path, sanitize_id},
+    util::existing_path,
 };
 
 #[derive(Debug)]
@@ -86,7 +86,7 @@ pub(crate) fn resolve_app(source: &Path, overrides: ConfigOverrides) -> Result<B
     let id = overrides
         .id
         .or(sabine.app.id)
-        .unwrap_or_else(|| format!("dev.sabine.{}", sanitize_id(&name)));
+        .unwrap_or_else(|| sabine_service::default_app_id(&name));
     let version = match overrides.version.or(sabine.app.version) {
         Some(version) => version,
         None => cargo.string("version")?,

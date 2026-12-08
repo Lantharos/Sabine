@@ -56,7 +56,11 @@ impl SabineWindow {
         if file.app.shared_runtime == Some(false) {
             self = self.shared_runtime(false);
         }
-        if let Some(id) = file.app.id {
+        if let Some(id) = file
+            .app
+            .id
+            .or_else(|| file.app.name.as_deref().map(sabine_service::default_app_id))
+        {
             self = self.app_id(id);
         }
         if let Some(name) = file.app.name {

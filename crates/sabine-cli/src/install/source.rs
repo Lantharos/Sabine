@@ -11,7 +11,7 @@ use crate::{
     desktop::{entry::Listing, icons, types::Associations},
     install::{assets::stage_icon, desktop as source_desktop},
     project::{CargoPackage, detect_icon, read_sabine_file},
-    util::{existing_path, sanitize_id},
+    util::existing_path,
 };
 
 #[derive(Debug)]
@@ -106,7 +106,7 @@ pub(crate) fn detect_source_app(
         })?;
     let id = id
         .or(sabine.app.id)
-        .unwrap_or_else(|| format!("dev.sabine.{}", sanitize_id(&name)));
+        .unwrap_or_else(|| sabine_service::default_app_id(&name));
     if !sabine_service::valid_app_id(&id) {
         return Err(format!(
             "app id {id:?} may contain only letters, digits, dots, hyphens and underscores"

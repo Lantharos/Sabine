@@ -11,10 +11,7 @@ use std::{
     process::ExitCode,
 };
 
-use crate::{
-    release::workflow::{Release, write_release_workflow},
-    util::sanitize_id,
-};
+use crate::release::workflow::{Release, write_release_workflow};
 use app::write_app_template;
 use frontends::FRONTENDS;
 use notes::write_notes_template;
@@ -79,7 +76,7 @@ pub fn new_app(name: &str, template: &str, id: Option<String>) -> Result<ExitCod
 
 /// The reverse-DNS identifier installed copies of the app are known by.
 fn ask_id(name: &str) -> Result<String, String> {
-    let suggestion = format!("com.example.{}", sanitize_id(name));
+    let suggestion = format!("com.example.{}", sabine_service::id_from_name(name));
     let stdin = std::io::stdin();
     if !stdin.is_terminal() {
         return Ok(suggestion);

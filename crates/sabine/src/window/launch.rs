@@ -200,6 +200,10 @@ impl SabineWindow {
     fn apply_launch_environment(&mut self) {
         if self.config.dev_mode() {
             self.config.dev_url = development_env("SABINE_DEV_URL");
+            if self.config.app_id.is_none() {
+                self.config.app_id =
+                    program_name().map(|name| sabine_service::default_app_id(&name));
+            }
             let environment = crate::AppEnvironment::Development;
             if let Some(id) = &mut self.config.app_id {
                 *id = environment.app_id(id);
@@ -238,6 +242,11 @@ impl SabineWindow {
             allow_dev_origins(&mut self.config.security, &url);
         }
     }
+}
+
+fn program_name() -> Option<String> {
+    let executable = std::env::current_exe().ok()?;
+    Some(executable.file_stem()?.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]
