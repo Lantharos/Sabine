@@ -5,6 +5,8 @@
 - On Windows, a video whose picture a page asked for before it loaded shows instead of staying blank.
 - On Windows, videos open when their file name falls outside the system code page, such as one with an
   emoji in it.
+- On Linux, videos played from an `http(s)` address start instead of staying black, and seek within
+  what has already downloaded.
 - Overlays on Windows show only what their page draws, with no frame, border or shadow around them, and
   take the shape of their input region.
 

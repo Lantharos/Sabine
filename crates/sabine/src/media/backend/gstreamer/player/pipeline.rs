@@ -9,7 +9,7 @@ use super::mixer::Mixer;
 use crate::media::backend::gstreamer::gst::{self, CudaContext, Gst, Handle, types};
 use crate::media::command::AudioMix;
 
-const PLAYBIN_FLAGS: &CStr = c"video+audio+text+soft-volume+native-video";
+const PLAYBIN_FLAGS: &CStr = c"video+audio+text+soft-volume+native-video+buffering+download";
 const VIDEO_SINK: &CStr = c"glupload ! glcolorconvert ! appsink name=pictures \
      caps=video/x-raw(memory:GLMemory),format=RGBA,texture-target=2D \
      max-buffers=1 drop=true sync=true enable-last-sample=false";
