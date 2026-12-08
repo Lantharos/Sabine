@@ -233,7 +233,8 @@ impl SabineProcess {
             .take_if(|primary| primary.child.id() == window_id)
         {
             self.bridge_emitter.detach(window_id);
-            self.primary_status = primary.child.terminate();
+            primary.child.terminate();
+            self.primary_status = Some(ExitStatus::default());
             return true;
         }
         if let Some(index) = self
