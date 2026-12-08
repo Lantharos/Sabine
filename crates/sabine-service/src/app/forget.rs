@@ -4,6 +4,7 @@ use super::desktop::{
     autostart::remove_app_autostart, native_messaging::remove_native_messaging_hosts,
 };
 use crate::{SabineService, ServiceError, ServiceResult};
+use sabine_runtime::remove_path;
 
 impl SabineService {
     /// Removes everything Sabine keeps for an app outside its installed files:
@@ -39,14 +40,5 @@ impl SabineService {
             }
             _ => Ok(()),
         }
-    }
-}
-
-pub(crate) fn remove_path(path: &Path) -> io::Result<()> {
-    match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.is_dir() && !metadata.is_symlink() => fs::remove_dir_all(path),
-        Ok(_) => fs::remove_file(path),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error),
     }
 }

@@ -6,4 +6,5 @@ pub use atomic::{replace_file, sync_directory, write_file_atomic, write_json_ato
 pub use lock::FileLock;
 pub use tree::{
     copy_directory, make_executable, remove_directory_if_present, remove_file_if_present,
+    remove_path, write_if_changed,
 };

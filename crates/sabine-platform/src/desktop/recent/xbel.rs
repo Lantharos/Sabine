@@ -3,7 +3,7 @@
 //! back loses nothing GTK apps would keep either.
 
 use std::{
-    env, fs, io,
+    fs, io,
     path::{Path, PathBuf},
     sync::OnceLock,
     time::{SystemTime, UNIX_EPOCH},
@@ -128,12 +128,9 @@ fn update(change: impl FnOnce(&mut Bookmarks)) -> io::Result<()> {
 }
 
 fn list_path() -> io::Result<PathBuf> {
-    let data = env::var_os("XDG_DATA_HOME")
-        .filter(|path| !path.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "HOME is not set"))?;
-    Ok(data.join("recently-used.xbel"))
+    dirs::data_dir()
+        .map(|data| data.join("recently-used.xbel"))
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "the home directory is unknown"))
 }
 
 impl Bookmark {

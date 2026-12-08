@@ -264,20 +264,7 @@ pub(crate) fn app_dir(id: &str) -> Result<PathBuf, String> {
 
 #[cfg(target_os = "linux")]
 fn applications_dir() -> Result<PathBuf, String> {
-    Ok(data_home()?.join("applications"))
-}
-
-#[cfg(target_os = "linux")]
-pub(crate) fn data_home() -> Result<PathBuf, String> {
-    if let Some(path) = std::env::var_os("XDG_DATA_HOME") {
-        return Ok(PathBuf::from(path));
-    }
-    home_dir()
-        .map(|home| home.join(".local/share"))
-        .ok_or_else(|| "HOME is not set".to_string())
-}
-
-#[cfg(target_os = "linux")]
-fn home_dir() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(PathBuf::from)
+    sabine_runtime::data_home()
+        .map(|data| data.join("applications"))
+        .map_err(|error| error.to_string())
 }

@@ -4,8 +4,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::desktop::write_if_changed;
 use crate::launch::executable::running_appimage;
+use sabine_runtime::write_if_changed;
 
 pub(crate) fn native_host_program(id: &str, executable: PathBuf) -> io::Result<PathBuf> {
     let Some(image) = running_appimage()? else {
@@ -21,7 +21,10 @@ pub(crate) fn native_host_program(id: &str, executable: PathBuf) -> io::Result<P
     let launcher = sabine_runtime::sabine_data_dir()
         .join("native-messaging")
         .join(id);
-    write_if_changed(&launcher, &launcher_script(&image.file, &program)?)?;
+    write_if_changed(
+        &launcher,
+        launcher_script(&image.file, &program)?.as_bytes(),
+    )?;
     if fs::metadata(&launcher)?.permissions().mode() & 0o777 != 0o755 {
         fs::set_permissions(&launcher, fs::Permissions::from_mode(0o755))?;
     }

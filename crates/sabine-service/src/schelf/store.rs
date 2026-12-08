@@ -8,12 +8,12 @@ use crate::app::desktop::{
     data_home, desktop_exec,
     entries::forget_desktop_entries,
 };
-use crate::app::forget::remove_path;
 use crate::manifest::SabineFile;
 use crate::{
     AppInstallMode, AppManifest, AppUpdateConfig, AppUpdateSource, RegisteredApp, SabineService,
     SabineVersion, ServiceError, ServiceResult, UpdatePolicy, write_install_inventory,
 };
+use sabine_runtime::remove_path;
 
 use super::notices::installed_by_store;
 use super::releases::{launch_release, release_folder, remove_unused_releases};

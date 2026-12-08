@@ -8,7 +8,7 @@ use crate::AppEnvironment;
 
 const FOLDER: &str = "crashes";
 /// Where Chromium's crash database keeps finished reports: waiting for
-/// upload and uploaded on Linux and macOS, and all of them on Windows.
+/// upload and uploaded on Linux, and all of them on Windows.
 const REPORT_FOLDERS: [&str; 3] = ["pending", "completed", "reports"];
 const ATTACHMENTS: &str = "attachments";
 const DUMP_EXTENSION: &str = "dmp";

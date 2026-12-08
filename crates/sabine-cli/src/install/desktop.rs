@@ -10,7 +10,7 @@ pub fn install_entry(app: &SourceApp, executable: &Path) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     {
         let icon = crate::desktop::icons::install_user_icon(&app.id, app.icon.as_deref())?;
-        let data = crate::install::source::data_home()?;
+        let data = sabine_runtime::data_home().map_err(|error| error.to_string())?;
         let directory = data.join("applications");
         std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
         std::fs::write(
@@ -52,8 +52,8 @@ pub fn install_entry(app: &SourceApp, executable: &Path) -> Result<(), String> {
 pub fn install_macos_bundle(id: &str, bundle: &Path, listed: bool) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
-        let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-        let directory = Path::new(&home).join("Applications");
+        let home = sabine_runtime::home_dir().map_err(|error| error.to_string())?;
+        let directory = home.join("Applications");
         let path = directory.join(format!("{id}.app"));
         if path.is_symlink() {
             std::fs::remove_file(&path).map_err(|error| error.to_string())?;
@@ -157,8 +157,8 @@ pub fn install_windows_autostart(id: &str, command: &str) -> Result<(), String> 
 
 #[cfg(target_os = "macos")]
 pub fn install_macos_app(app: &SourceApp, wrapper: &Path) -> Result<(), String> {
-    let home = std::env::var_os("HOME").ok_or_else(|| "HOME is not set".to_string())?;
-    let root = Path::new(&home)
+    let root = sabine_runtime::home_dir()
+        .map_err(|error| error.to_string())?
         .join("Applications")
         .join(format!("{}.app", app.id));
     let contents = root.join("Contents");

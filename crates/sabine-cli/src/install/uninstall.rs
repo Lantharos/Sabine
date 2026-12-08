@@ -1,6 +1,4 @@
 use sabine_service::SabineService;
-#[cfg(target_os = "macos")]
-use std::path::PathBuf;
 use std::{fs, path::Path, process::ExitCode};
 
 pub fn run(target: Option<String>, system: bool, purge: bool) -> Result<ExitCode, String> {
@@ -128,7 +126,7 @@ fn remove_desktop(id: &str, name: &str, directory: &Path) -> Result<(), String> 
     #[cfg(target_os = "linux")]
     {
         sabine_service::forget_desktop_entries(id, directory).map_err(|error| error.to_string())?;
-        let data = super::source::data_home()?;
+        let data = sabine_runtime::data_home().map_err(|error| error.to_string())?;
         let applications = data.join("applications");
         remove_path(&applications.join(format!("{id}.desktop")))?;
         let mime_package = data.join("mime/packages").join(format!("{id}.xml"));
@@ -154,7 +152,7 @@ fn remove_desktop(id: &str, name: &str, directory: &Path) -> Result<(), String> 
     #[cfg(target_os = "macos")]
     {
         super::handlers::macos::remove(id, &install);
-        let home = PathBuf::from(std::env::var_os("HOME").ok_or("HOME is not set")?);
+        let home = sabine_runtime::home_dir().map_err(|error| error.to_string())?;
         remove_path(&home.join("Applications").join(format!("{id}.app")))?;
     }
     #[cfg(windows)]
@@ -166,13 +164,8 @@ fn remove_desktop(id: &str, name: &str, directory: &Path) -> Result<(), String> 
 }
 
 fn remove_path(path: &Path) -> Result<(), String> {
-    let result = match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.is_dir() && !metadata.is_symlink() => fs::remove_dir_all(path),
-        Ok(_) => fs::remove_file(path),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => Err(error),
-    };
-    result.map_err(|error| format!("could not remove {}: {error}", path.display()))
+    sabine_runtime::remove_path(path)
+        .map_err(|error| format!("could not remove {}: {error}", path.display()))
 }
 
 fn remove_empty_dir(path: &Path) -> Result<(), String> {

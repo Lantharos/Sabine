@@ -28,8 +28,10 @@ pub use digest::{Fingerprint, random_hex, sha256_file};
 pub use discovery::paths::program_files;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub use discovery::paths::runtime_execution_path;
+#[cfg(target_os = "linux")]
+pub use discovery::paths::{config_home, data_home};
 pub use discovery::paths::{
-    path_in_root, sabine_data_dir, system_dir, system_runtime_path, user_runtime_path,
+    home_dir, path_in_root, sabine_data_dir, system_dir, system_runtime_path, user_runtime_path,
 };
 pub use discovery::resolve::resolve_runtime;
 pub use download::download_to;
@@ -38,7 +40,8 @@ pub use download::transfer::DownloadProgress;
 pub use error::RuntimeError;
 pub use files::{
     FileLock, copy_directory, make_executable, remove_directory_if_present, remove_file_if_present,
-    replace_file, sync_directory, write_file_atomic, write_json_atomic,
+    remove_path, replace_file, sync_directory, write_file_atomic, write_if_changed,
+    write_json_atomic,
 };
 pub use install::archive::extract_archive;
 pub use install::directory::{install_directory, recover_directory_installs};

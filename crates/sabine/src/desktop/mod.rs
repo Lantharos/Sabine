@@ -18,8 +18,6 @@ mod shortcut_key;
 mod tray;
 
 use std::{
-    fs, io,
-    path::Path,
     sync::Arc,
     thread::{self, JoinHandle},
 };
@@ -339,18 +337,6 @@ fn register_with_desktop(registrations: Registrations) {
             }
         }
     });
-}
-
-/// Writes `contents` to `path` unless it already holds them, so launches
-/// after the first leave the desktop's files alone.
-pub(crate) fn write_if_changed(path: &Path, contents: &str) -> io::Result<()> {
-    if fs::read(path).is_ok_and(|current| current == contents.as_bytes()) {
-        return Ok(());
-    }
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::write(path, contents)
 }
 
 /// Reports a shortcut the desktop refused to the app's diagnostics and its

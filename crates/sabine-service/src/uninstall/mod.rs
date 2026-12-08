@@ -12,8 +12,8 @@ mod windows;
 pub use guid::installer_guid;
 pub use prompt::uninstall_with_prompt;
 
-use crate::{SabineService, ServiceError, ServiceResult, app::forget::remove_path};
-use sabine_runtime::sabine_data_dir;
+use crate::{SabineService, ServiceError, ServiceResult};
+use sabine_runtime::{remove_path, sabine_data_dir};
 use std::time::Duration;
 
 pub fn uninstall_system(purge: bool) -> ServiceResult<bool> {

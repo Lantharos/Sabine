@@ -3,7 +3,7 @@ use std::{io, path::PathBuf};
 use sabine_platform::NativeMessagingHost;
 use sabine_service::NativeMessagingBrowser;
 
-use super::write_if_changed;
+use sabine_runtime::write_if_changed;
 
 pub(super) fn write_manifests(
     host: &NativeMessagingHost,
@@ -13,7 +13,7 @@ pub(super) fn write_manifests(
         .into_iter()
         .map(|(browser, directory)| {
             let path = directory.join(format!("{}.json", host.id));
-            write_if_changed(&path, manifests.for_browser(browser))?;
+            write_if_changed(&path, manifests.for_browser(browser).as_bytes())?;
             Ok((browser, path))
         })
         .collect()

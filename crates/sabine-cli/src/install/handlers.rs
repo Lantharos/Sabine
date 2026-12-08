@@ -1,9 +1,9 @@
 #[cfg(target_os = "macos")]
 pub(super) mod macos {
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
 
     pub(in crate::install) fn remove(id: &str, install: &Path) {
-        let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+        let Ok(home) = sabine_runtime::home_dir() else {
             return;
         };
         let bundles = [

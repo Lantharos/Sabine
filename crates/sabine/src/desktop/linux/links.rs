@@ -8,7 +8,8 @@ use sabine_platform::{AutostartEntry, DeepLinkRegistration};
 use sabine_service::SHORTCUT_HOST_KEY;
 
 use super::util::*;
-use crate::desktop::{sanitize_id, write_if_changed};
+use crate::desktop::sanitize_id;
+use sabine_runtime::write_if_changed;
 
 /// Rewrites the login entry only when its contents changed, and leaves one
 /// the person turned off in their desktop's settings off.
@@ -27,8 +28,9 @@ pub(super) fn write_autostart_entry(entry: &AutostartEntry) -> io::Result<()> {
     }
     write_if_changed(
         &path,
-        &desktop_entry(&entry.id, &entry.name, &entry.command),
+        desktop_entry(&entry.id, &entry.name, &entry.command).as_bytes(),
     )
+    .map(drop)
 }
 
 /// Desktops turn a login entry off by marking it instead of removing it.
@@ -55,11 +57,13 @@ pub(super) fn ensure_shortcut_host_entry(app_id: &str, name: &str) -> io::Result
         let command = desktop_exec(&utf8_executable()?);
         return write_if_changed(
             &own,
-            &format!(
+            format!(
                 "{}{SHORTCUT_HOST_KEY}\n",
                 desktop_entry(app_id, name, &command)
-            ),
-        );
+            )
+            .as_bytes(),
+        )
+        .map(drop);
     }
     if is_shortcut_host_entry(&own) {
         fs::remove_file(own)?;
@@ -150,7 +154,7 @@ fn replace_if_changed(path: &Path, contents: &str) -> io::Result<()> {
     }
     let mut temporary = path.as_os_str().to_owned();
     temporary.push(".sabine-tmp");
-    write_if_changed(Path::new(&temporary), contents)?;
+    write_if_changed(Path::new(&temporary), contents.as_bytes())?;
     fs::rename(temporary, path)
 }
 

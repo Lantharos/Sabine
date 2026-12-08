@@ -1,16 +1,12 @@
 use std::{
-    fs, io,
+    io,
     path::{Path, PathBuf},
 };
 
-use sabine_runtime::path_in_root;
+use sabine_runtime::{path_in_root, remove_path, write_if_changed};
 
 use super::{ICON_NAME, ICON_PNGS, ICON_SVG};
-use crate::app::{
-    desktop::caches::refresh_icon_cache,
-    desktop::{data_home, desktop_exec},
-    forget::remove_path,
-};
+use crate::app::desktop::{caches::refresh_icon_cache, data_home, desktop_exec};
 
 const SYSTEM_SHARE: &str = "/usr/share";
 
@@ -76,13 +72,4 @@ fn desktop_entry(daemon: &Path) -> String {
         "[Desktop Entry]\nType=Application\nName=Sabine\nComment=Sabine runtime and app service\nIcon={ICON_NAME}\nExec={}\nTerminal=false\nNoDisplay=true\n",
         desktop_exec(&daemon.to_string_lossy())
     )
-}
-
-fn write_if_changed(path: &Path, contents: &[u8]) -> io::Result<bool> {
-    if fs::read(path).is_ok_and(|current| current == contents) {
-        return Ok(false);
-    }
-    fs::create_dir_all(path.parent().expect("an icon or entry path has a folder"))?;
-    fs::write(path, contents)?;
-    Ok(true)
 }

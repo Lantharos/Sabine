@@ -1,4 +1,7 @@
-use std::path::{Component, Path, PathBuf};
+use std::{
+    io,
+    path::{Component, Path, PathBuf},
+};
 
 /// The machine-wide Sabine directory. An administrator or OS image fills it
 /// with `sabine runtime install --system-wide`; every user reads it and
@@ -46,28 +49,39 @@ pub fn path_in_root(root: Option<&Path>, path: &Path) -> PathBuf {
 /// the service binaries, runtimes, app registry, downloads, and logs.
 pub fn sabine_data_dir() -> PathBuf {
     #[cfg(target_os = "windows")]
-    {
+    let (base, name) = (
         std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
-            .unwrap_or_else(|| home_dir().join("AppData").join("Local"))
-            .join("Sabine")
-    }
+            .or_else(dirs::data_local_dir),
+        "Sabine",
+    );
     #[cfg(target_os = "macos")]
-    {
-        home_dir().join("Library/Application Support/Sabine")
-    }
+    let (base, name) = (dirs::data_dir(), "Sabine");
     #[cfg(target_os = "linux")]
-    {
-        std::env::var_os("XDG_DATA_HOME")
-            .filter(|path| !path.is_empty())
-            .map(PathBuf::from)
-            .unwrap_or_else(|| home_dir().join(".local/share"))
-            .join("sabine")
-    }
+    let (base, name) = (dirs::data_dir(), "sabine");
+    base.expect("Sabine keeps its data in the home directory, which is unknown")
+        .join(name)
 }
 
-fn home_dir() -> PathBuf {
-    std::env::home_dir().expect("Sabine keeps its data in the home directory, which is unknown")
+pub fn home_dir() -> io::Result<PathBuf> {
+    known(dirs::home_dir())
+}
+
+/// Where the user's applications, icons and other data go.
+#[cfg(target_os = "linux")]
+pub fn data_home() -> io::Result<PathBuf> {
+    known(dirs::data_dir())
+}
+
+/// Where the user's settings, autostart entries and services go.
+#[cfg(target_os = "linux")]
+pub fn config_home() -> io::Result<PathBuf> {
+    known(dirs::config_dir())
+}
+
+fn known(directory: Option<PathBuf>) -> io::Result<PathBuf> {
+    directory
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "the home directory is unknown"))
 }
 
 pub fn user_runtime_path() -> PathBuf {

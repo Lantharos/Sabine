@@ -1,5 +1,5 @@
 use std::{
-    env, fs,
+    fs,
     io::Cursor,
     path::{Path, PathBuf},
 };
@@ -12,14 +12,20 @@ pub fn install_user_icon(app_id: &str, icon: Option<&Path>) -> Result<Option<Str
     let Some(icon) = icon.filter(|icon| icon.is_file()) else {
         return Ok(None);
     };
-    if !cfg!(target_os = "linux") {
-        return Ok(Some(icon.display().to_string()));
-    }
-    let hicolor = data_home()?.join("icons/hicolor");
-    install_icon_set(app_id, icon, &hicolor)?;
     #[cfg(target_os = "linux")]
-    sabine_service::refresh_icon_cache(&hicolor);
-    Ok(Some(app_id.to_string()))
+    {
+        let hicolor = sabine_runtime::data_home()
+            .map_err(|error| error.to_string())?
+            .join("icons/hicolor");
+        install_icon_set(app_id, icon, &hicolor)?;
+        sabine_service::refresh_icon_cache(&hicolor);
+        Ok(Some(app_id.to_string()))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = app_id;
+        Ok(Some(icon.display().to_string()))
+    }
 }
 
 pub fn stage_icon_set(app_id: &str, icon: &Path, destination: &Path) -> Result<(), String> {
@@ -286,14 +292,4 @@ fn extension(path: &Path) -> Result<String, String> {
         .and_then(|extension| extension.to_str())
         .map(str::to_string)
         .ok_or_else(|| format!("icon path has no extension: {}", path.display()))
-}
-
-fn data_home() -> Result<PathBuf, String> {
-    if let Some(path) = env::var_os("XDG_DATA_HOME") {
-        return Ok(PathBuf::from(path));
-    }
-    env::var_os("HOME")
-        .map(PathBuf::from)
-        .map(|home| home.join(".local/share"))
-        .ok_or_else(|| "HOME is not set".to_string())
 }

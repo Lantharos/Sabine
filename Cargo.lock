@@ -3472,7 +3472,6 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
- "sha2",
  "tempfile",
  "toml",
  "toml_edit",
@@ -3527,6 +3526,7 @@ name = "sabine-platform"
 version = "0.118.0"
 dependencies = [
  "block2 0.6.2",
+ "dirs",
  "dispatch2",
  "dunce",
  "futures-util",
@@ -3557,6 +3557,7 @@ name = "sabine-runtime"
 version = "0.118.0"
 dependencies = [
  "bzip2",
+ "dirs",
  "flate2",
  "getrandom 0.4.3",
  "libc",

@@ -1,5 +1,7 @@
 use std::{env, io, path::PathBuf};
 
+pub(super) use sabine_runtime::{config_home, data_home};
+
 pub(super) fn desktop_value(value: &str) -> String {
     value.replace(['\n', '\r'], " ")
 }
@@ -20,27 +22,4 @@ pub(super) fn application_dirs() -> io::Result<Vec<PathBuf>> {
         )
         .map(|dir| dir.join("applications"))
         .collect())
-}
-
-pub(super) fn config_home() -> io::Result<PathBuf> {
-    if let Some(path) = env::var_os("XDG_CONFIG_HOME").filter(|path| !path.is_empty()) {
-        return Ok(PathBuf::from(path));
-    }
-    Ok(home_dir()?.join(".config"))
-}
-
-pub(super) fn data_home() -> io::Result<PathBuf> {
-    if let Some(path) = env::var_os("XDG_DATA_HOME").filter(|path| !path.is_empty()) {
-        return Ok(PathBuf::from(path));
-    }
-    Ok(home_dir()?.join(".local/share"))
-}
-
-pub(super) fn home_dir() -> io::Result<PathBuf> {
-    env::var_os("HOME").map(PathBuf::from).ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::NotFound,
-            "HOME is required for Linux desktop integration",
-        )
-    })
 }

@@ -3,10 +3,10 @@ use std::path::{Path, PathBuf};
 use super::{
     data::{browser_profile_path, shared_browser_profile_paths},
     environment::AppEnvironment,
-    forget::remove_path,
     registry::RegistryLock,
 };
 use crate::{RegisteredApp, SabineService, ServiceResult, types::unix_timestamp};
+use sabine_runtime::remove_path;
 
 const DAY: u64 = 24 * 60 * 60;
 /// Leaves room for an app on a drive that is not mounted right now.
