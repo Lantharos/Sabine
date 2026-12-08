@@ -29,6 +29,7 @@
 - Apps show alerts with `emitter.alert` and `dialog.alert` in pages: up to six buttons with roles,
   an optional text field and **Details**, as a sheet on a window or on their own. On Luft the
   desktop draws them, also for sandboxed apps.
+- Sabine's own notices and questions show as Luft's alerts on Luft.
 - When an app can't open, its notice is short, keeps the error under **Details**, and offers
   **Show logs** and **Open again**.
 - Apps without an `id` take one made from their `name`, and development runs without either take one

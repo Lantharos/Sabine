@@ -1,5 +1,5 @@
-//! Alerts the Kestrel compositor draws for a window, through
-//! `kestrel_alert_v1`.
+//! Alerts the Kestrel compositor draws, through `kestrel_alert_v1`: on a
+//! window, or on their own for a process without one.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -25,6 +25,45 @@ pub struct KestrelAlert<'a> {
     /// of text.
     pub field: Option<(&'a str, &'a str)>,
     pub details: Option<&'a str>,
+}
+
+impl KestrelAlert<'_> {
+    /// Asks Kestrel for the alert standing on its own, for a process without
+    /// a window, and waits for its answer. `None` when the compositor draws
+    /// no alerts.
+    pub fn ask_alone(&self) -> Option<KestrelAnswer> {
+        let client = Client::connect_to_env().ok()?;
+        let mut queue = client.connection.new_event_queue::<Asked>();
+        let manager = client
+            .globals
+            .bind::<KestrelAlertManagerV1, _, _>(&queue.handle(), 1..=1, ())
+            .ok()?;
+        let alert = manager.get_alert(None, &queue.handle(), ());
+        self.describe(&alert);
+        alert.show();
+        let mut asked = Asked(None);
+        while asked.0.is_none() {
+            queue.blocking_dispatch(&mut asked).ok()?;
+        }
+        alert.destroy();
+        manager.destroy();
+        client.flush();
+        asked.0
+    }
+
+    fn describe(&self, alert: &KestrelAlertV1) {
+        alert.set_title(self.title.to_owned());
+        alert.set_message(self.message.to_owned());
+        for (label, role) in &self.buttons {
+            alert.add_button((*label).to_owned(), protocol_role(*role));
+        }
+        if let Some((text, placeholder)) = self.field {
+            alert.set_field(text.to_owned(), placeholder.to_owned());
+        }
+        if let Some(details) = self.details {
+            alert.set_details(details.to_owned());
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -114,17 +153,7 @@ impl KestrelAlerts {
     ) -> ShownAlert {
         let parent = (!standalone).then_some(&self.toplevel);
         let shown = self.manager.get_alert(parent, &self.handle, id);
-        shown.set_title(alert.title.to_owned());
-        shown.set_message(alert.message.to_owned());
-        for (label, role) in &alert.buttons {
-            shown.add_button((*label).to_owned(), protocol_role(*role));
-        }
-        if let Some((text, placeholder)) = alert.field {
-            shown.set_field(text.to_owned(), placeholder.to_owned());
-        }
-        if let Some(details) = alert.details {
-            shown.set_details(details.to_owned());
-        }
+        alert.describe(&shown);
         if let Some(height) = titlebar_height.filter(|_| !standalone) {
             shown.set_titlebar_height(height);
         }
@@ -176,13 +205,33 @@ impl Dispatch<KestrelAlertV1, u64> for Answers {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        let answer = match event {
-            kestrel_alert_v1::Event::Chosen { index, field } => Some((index as usize, field)),
-            kestrel_alert_v1::Event::Cancelled => None,
-        };
-        (answers.answered)(*id, answer);
+        (answers.answered)(*id, answer(event));
+    }
+}
+
+/// The answer to an alert asked without a window, once Kestrel sends it.
+struct Asked(Option<KestrelAnswer>);
+
+impl Dispatch<KestrelAlertV1, ()> for Asked {
+    fn event(
+        asked: &mut Self,
+        _: &KestrelAlertV1,
+        event: kestrel_alert_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        asked.0 = Some(answer(event));
+    }
+}
+
+fn answer(event: kestrel_alert_v1::Event) -> KestrelAnswer {
+    match event {
+        kestrel_alert_v1::Event::Chosen { index, field } => Some((index as usize, field)),
+        kestrel_alert_v1::Event::Cancelled => None,
     }
 }
 
 delegate_noop!(Answers: ignore KestrelAlertManagerV1);
+delegate_noop!(Asked: ignore KestrelAlertManagerV1);
 delegate_noop!(Answers: ignore WlCallback);

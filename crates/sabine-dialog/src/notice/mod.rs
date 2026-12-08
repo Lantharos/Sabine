@@ -2,6 +2,8 @@
 //! drawn as a card in the desktop's style.
 
 mod app;
+#[cfg(target_os = "linux")]
+mod kestrel;
 mod raster;
 
 use crate::card::Role;
@@ -30,9 +32,19 @@ impl Notice {
     }
 }
 
+/// Shows `notice` as Kestrel's alert where it draws them, and in a window of
+/// its own elsewhere, returning the button chosen.
+fn ask(notice: Notice) -> Result<Option<usize>, String> {
+    #[cfg(target_os = "linux")]
+    if let Some(chosen) = kestrel::ask(&notice) {
+        return Ok(chosen);
+    }
+    NoticeWindow::run(notice)
+}
+
 /// Asks `prompt`, and returns whether its confirm button was chosen.
 pub fn confirm(prompt: Prompt) -> Result<bool, String> {
-    let chosen = NoticeWindow::run(Notice {
+    let chosen = ask(Notice {
         title: prompt.title,
         message: prompt.body,
         buttons: vec![prompt.cancel, prompt.confirm],
@@ -50,7 +62,7 @@ pub fn confirm(prompt: Prompt) -> Result<bool, String> {
 
 /// Tells people something, with a single button to close it.
 pub fn show_notice(title: &str, message: &str, icon: IconHook) -> Result<(), String> {
-    NoticeWindow::run(Notice {
+    ask(Notice {
         title: title.to_owned(),
         message: message.to_owned(),
         buttons: vec!["OK".to_owned()],
@@ -74,7 +86,7 @@ pub fn show_failure(failure: Failure) -> Result<bool, String> {
     } else {
         ("Something went wrong.", "Close")
     };
-    let chosen = NoticeWindow::run(Notice {
+    let chosen = ask(Notice {
         title: failure.title.to_owned(),
         message: message.to_owned(),
         buttons: vec!["Show logs".to_owned(), last.to_owned()],

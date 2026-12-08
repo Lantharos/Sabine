@@ -1,6 +1,9 @@
 //! Connections to the compositor of a window, made on the display winit
 //! already opened, for the protocols Sabine uses beside winit.
 
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
+
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
 use wayland_backend::client::{Backend, ObjectId};
 use wayland_client::globals::{GlobalList, GlobalListContents, registry_queue_init};
@@ -63,7 +66,27 @@ impl Client {
             return Err("The window has no Wayland display".to_string());
         };
         let backend = unsafe { Backend::from_foreign_display(display.display.as_ptr().cast()) };
-        let connection = Connection::from_backend(backend);
+        Self::over(Connection::from_backend(backend))
+    }
+
+    /// A connection of its own to the compositor the environment names, for
+    /// a process without a window, found as libwayland finds it.
+    pub(crate) fn connect_to_env() -> Result<Self, String> {
+        if std::env::var_os("WAYLAND_SOCKET").is_some() {
+            return Self::over(Connection::connect_to_env().map_err(|error| error.to_string())?);
+        }
+        let display = std::env::var_os("WAYLAND_DISPLAY").unwrap_or_else(|| "wayland-0".into());
+        let mut path = PathBuf::from(display);
+        if path.is_relative() {
+            let runtime =
+                std::env::var_os("XDG_RUNTIME_DIR").ok_or("XDG_RUNTIME_DIR is not set")?;
+            path = PathBuf::from(runtime).join(path);
+        }
+        let socket = UnixStream::connect(&path).map_err(|error| error.to_string())?;
+        Self::over(Connection::from_socket(socket).map_err(|error| error.to_string())?)
+    }
+
+    fn over(connection: Connection) -> Result<Self, String> {
         let (globals, queue) = registry_queue_init::<Replies>(&connection)
             .map_err(|error| format!("Could not read the Wayland compositor globals: {error}"))?;
         Ok(Self {
