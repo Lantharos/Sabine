@@ -47,8 +47,8 @@ impl GpuRenderer {
         self.texture_cache.clear();
     }
 
-    /// Writes `rects` into the `size` image `id`, replacing the image with a
-    /// cleared one first when its size changed.
+    /// Writes `rects` into the `size` image `id`, replacing the image's
+    /// texture with a cleared one first when `size` no longer suits it.
     pub(crate) fn write_bgra_rects(
         &mut self,
         id: &ImageId,
@@ -68,11 +68,12 @@ impl GpuRenderer {
                 rect.target
             )));
         }
-        let reusable = self
+        let reused = self
             .texture_cache
-            .get(id)
-            .is_some_and(|entry| !entry.external && entry.width == width && entry.height == height);
-        if !reusable {
+            .get_mut(id)
+            .filter(|entry| !entry.external)
+            .is_some_and(|entry| entry.show(width, height));
+        if !reused {
             self.create_dynamic_bgra_image(id.clone(), width, height);
         }
         let texture = &self.texture_cache[id].texture;
@@ -135,8 +136,8 @@ impl GpuRenderer {
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("sabine image"),
             size: wgpu::Extent3d {
-                width,
-                height,
+                width: texture_extent(0, width),
+                height: texture_extent(0, height),
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
@@ -149,22 +150,53 @@ impl GpuRenderer {
             view_formats: &[],
         });
         let bind_group = self.image_bind_group(&texture);
-        self.texture_cache.insert(
-            id,
-            CachedTexture {
-                texture,
-                bind_group,
-                origin: (0, 0),
-                width,
-                height,
-                uv_origin: [0.0, 0.0],
-                uv_size: [1.0, 1.0],
-                external: false,
-            },
-        );
+        let mut entry = CachedTexture {
+            texture,
+            bind_group,
+            origin: (0, 0),
+            width,
+            height,
+            uv_origin: [0.0, 0.0],
+            uv_size: [1.0, 1.0],
+            external: false,
+        };
+        entry.show(width, height);
+        self.texture_cache.insert(id, entry);
     }
 
     pub(super) fn image_bind_group(&self, texture: &wgpu::Texture) -> wgpu::BindGroup {
         self.pipelines.image_bind_group(&self.device, texture)
+    }
+}
+
+impl CachedTexture {
+    /// Shows the image's top-left `width` by `height` pixels, unless its
+    /// texture is too small for them or far larger than they need.
+    fn show(&mut self, width: u32, height: u32) -> bool {
+        let (texture_width, texture_height) = (self.texture.width(), self.texture.height());
+        if texture_extent(texture_width, width) != texture_width
+            || texture_extent(texture_height, height) != texture_height
+        {
+            return false;
+        }
+        self.width = width;
+        self.height = height;
+        self.uv_size = [
+            width as f32 / texture_width as f32,
+            height as f32 / texture_height as f32,
+        ];
+        true
+    }
+}
+
+/// Image textures are allocated in steps, so an image resized a few pixels at
+/// a time reuses its texture, and are only made smaller once it needs far less.
+fn texture_extent(current: u32, needed: u32) -> u32 {
+    const STEP: u32 = 256;
+    let rounded = |extent: u32| extent.next_multiple_of(STEP);
+    if needed <= current && current <= rounded(needed + needed / 2) {
+        current
+    } else {
+        rounded(needed)
     }
 }
