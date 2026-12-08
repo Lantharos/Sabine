@@ -2,6 +2,7 @@ import { defineConfig, fontProviders } from "astro/config";
 import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
 import starlightLinksValidator from "starlight-links-validator";
+import starlightLlmsTxt from "starlight-llms-txt";
 
 const group = (label, directory) => ({ label, items: [{ autogenerate: { directory: `docs/${directory}` } }] });
 
@@ -45,7 +46,16 @@ export default defineConfig({
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/Lantharos/Sabine" }],
       editLink: { baseUrl: "https://github.com/Lantharos/Sabine/edit/main/website/" },
       customCss: ["./src/styles/docs.css"],
-      plugins: [starlightLinksValidator({ errorOnLocalLinks: false, exclude: ["/brand/#*"] })],
+      plugins: [
+        starlightLinksValidator({ errorOnLocalLinks: false, exclude: ["/brand/#*"] }),
+        starlightLlmsTxt({
+          description:
+            "Sabine builds native desktop apps in Rust with a web interface, drawn by Chromium off screen, on Linux (Wayland), Windows and Apple Silicon macOS.",
+          promote: ["docs/start/introduction", "docs/start/installation", "docs/start/quick-start", "docs/start/**", "docs/concepts/**"],
+          demote: ["docs/reference/**", "docs/contributing/**", "404"],
+          exclude: ["404", "docs/contributing/**"],
+        }),
+      ],
       lastUpdated: true,
       credits: false,
       tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 },
