@@ -31,7 +31,7 @@ if (commands.has("sabine.dialog.show")) {
   const show = (dialog) => window.sabine.bridge.invoke("sabine.dialog.show", dialog, untilAnswered);
   const text = (value) => (value == null ? "" : String(value));
   window.sabine.dialog = {
-    async message({ title, message, buttons = ["OK"], defaultButton, cancelButton } = {}) {
+    async message({ title, message, buttons = ["OK"], defaultButton, cancelButton, destructiveButton } = {}) {
       const labels = Array.from(buttons, String);
       const answer = await show({
         title: text(title),
@@ -39,6 +39,7 @@ if (commands.has("sabine.dialog.show")) {
         buttons: labels,
         defaultButton: defaultButton ?? Math.max(labels.length - 1, 0),
         cancelButton: cancelButton ?? 0,
+        destructiveButton,
       });
       return answer.button;
     },

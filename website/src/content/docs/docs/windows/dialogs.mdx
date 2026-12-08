@@ -56,6 +56,8 @@ color, and Escape picks the cancel button. Tab and the arrow keys move between t
 `MessageDialog::buttons` makes the last button the default and the first the cancel button;
 `default_button` and `cancel_button` choose others. A dialog without buttons has a single OK. When
 the window closes before anyone answers, the reply resolves with the cancel button.
+`destructive_button` (`destructiveButton` in pages) marks the button that deletes or discards
+something, which each desktop draws as a warning.
 
 `emitter.confirm(window, title, message)` and `dialog.confirm` ask with Cancel and OK and resolve
 to whether OK was picked; pages can rename both buttons.

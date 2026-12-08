@@ -7,6 +7,8 @@ export interface MessageOptions {
   defaultButton?: number;
   /** The button Escape picks. Defaults to the first one. */
   cancelButton?: number;
+  /** The button that deletes or discards something, drawn as a warning. */
+  destructiveButton?: number;
 }
 
 export interface ConfirmOptions {

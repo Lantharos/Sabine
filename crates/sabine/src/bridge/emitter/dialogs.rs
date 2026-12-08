@@ -30,6 +30,8 @@ pub struct MessageDialog {
     pub buttons: Vec<String>,
     pub default_button: usize,
     pub cancel_button: usize,
+    /// The button that deletes or discards something, drawn as a warning.
+    pub destructive_button: Option<usize>,
     pub input: Option<DialogInput>,
 }
 
@@ -77,6 +79,11 @@ impl MessageDialog {
 
     pub fn cancel_button(mut self, index: usize) -> Self {
         self.cancel_button = index;
+        self
+    }
+
+    pub fn destructive_button(mut self, index: usize) -> Self {
+        self.destructive_button = Some(index);
         self
     }
 

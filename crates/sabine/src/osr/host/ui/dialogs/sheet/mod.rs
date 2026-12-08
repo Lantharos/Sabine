@@ -94,7 +94,8 @@ impl OsrNativeHost {
                 .input(request.value, ""),
             JsDialogKind::BeforeUnload => MessageDialog::new("Leave this page?")
                 .message("Changes you made may not be saved.")
-                .buttons(["Stay", "Leave"]),
+                .buttons(["Stay", "Leave"])
+                .destructive_button(1),
             JsDialogKind::BeforeReload => MessageDialog::new("Reload this page?")
                 .message("Changes you made may not be saved.")
                 .buttons(["Cancel", "Reload"]),
@@ -163,6 +164,7 @@ impl OsrNativeHost {
         let last = dialog.buttons.len() - 1;
         dialog.default_button = dialog.default_button.min(last);
         dialog.cancel_button = dialog.cancel_button.min(last);
+        dialog.destructive_button = dialog.destructive_button.filter(|index| *index <= last);
         self.sheets.queue.push_back(SheetRequest { origin, dialog });
         if !self.sheets.is_open() {
             self.open_next_sheet();
