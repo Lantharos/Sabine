@@ -43,6 +43,7 @@ impl OsrNativeHost {
         self.cancel_popup_menu();
         self.surface_size = size;
         self.scale_factor = scale;
+        #[cfg(not(target_os = "macos"))]
         self.lay_out_sheet();
         self.effect_regions_dirty = true;
         self.relayout_media();

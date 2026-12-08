@@ -107,6 +107,7 @@ impl OsrNativeHost {
                     self.finish_file_dialog(id, paths);
                     Flow::Continue
                 }
+                #[cfg(not(target_os = "macos"))]
                 OsrHostEvent::SheetPaste(text) => {
                     self.paste_sheet_text(&text);
                     Flow::Continue

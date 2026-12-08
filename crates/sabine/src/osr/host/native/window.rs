@@ -151,7 +151,10 @@ impl OsrNativeHost {
             self.watch_cloaking(window.as_ref());
         }
         #[cfg(target_os = "macos")]
-        self.tablet.attach(window.as_ref(), self.proxy.clone());
+        {
+            self.tablet.attach(window.as_ref(), self.proxy.clone());
+            self.bring_sheet_back();
+        }
         #[cfg(target_os = "linux")]
         {
             self.attach_clipboard(window.as_ref());
@@ -291,7 +294,10 @@ impl OsrNativeHost {
             self.forget_cloaking();
         }
         #[cfg(target_os = "macos")]
-        self.tablet.detach();
+        {
+            self.tablet.detach();
+            self.put_sheet_away();
+        }
         self.detach_accessibility();
         #[cfg(target_os = "linux")]
         if let (Some(window), Some(page)) = (&self.window, self.direct.take()) {

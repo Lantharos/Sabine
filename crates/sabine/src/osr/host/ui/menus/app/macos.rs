@@ -3,6 +3,7 @@
 //! The menu shows each item's accelerator but leaves the keys to the page
 //! first: its key equivalents never fire, and the browser hands the window
 //! the accelerators the page leaves unhandled, as on the other desktops.
+//! Only while a sheet over the window holds the keys do they reach the menu.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -44,7 +45,8 @@ define_class!(
 );
 
 define_class!(
-    /// The main menu, which leaves every key to the window.
+    /// The main menu, which leaves every key to the window, taking them
+    /// only while a sheet over the window holds them.
     #[unsafe(super(NSMenu))]
     #[thread_kind = MainThreadOnly]
     #[name = "SabineMainMenu"]
@@ -52,8 +54,11 @@ define_class!(
 
     impl MainMenuBar {
         #[unsafe(method(performKeyEquivalent:))]
-        fn perform_key_equivalent(&self, _event: &NSEvent) -> bool {
-            false
+        fn perform_key_equivalent(&self, event: &NSEvent) -> bool {
+            let sheet_holds_keys = NSApplication::sharedApplication(self.mtm())
+                .keyWindow()
+                .is_some_and(|window| window.sheetParent().is_some());
+            sheet_holds_keys && unsafe { msg_send![super(self), performKeyEquivalent: event] }
         }
     }
 );
