@@ -24,9 +24,9 @@ def workflow_runs(workflow, revision, event):
                           "--event", event, "--commit", revision, "--limit", "5", "--json", "databaseId", capture=True))
 
 
-def wait_workflow(workflow, revision, event="push"):
+def wait_workflow(workflow, revision, event="push", earlier=()):
     for _ in range(40):
-        runs = workflow_runs(workflow, revision, event)
+        runs = [found for found in workflow_runs(workflow, revision, event) if found["databaseId"] not in earlier]
         if runs:
             run("gh", "run", "watch", str(runs[0]["databaseId"]), "--repo", REPOSITORY, "--exit-status", "--interval", "20")
             return
@@ -38,8 +38,9 @@ def wait_host_checks(revision):
     if workflow_runs("native-host.yml", revision, "push"):
         wait_workflow("native-host.yml", revision)
         return
+    earlier = {found["databaseId"] for found in workflow_runs("native-host.yml", revision, "workflow_dispatch")}
     run("gh", "workflow", "run", "native-host.yml", "--repo", REPOSITORY, "--ref", "main")
-    wait_workflow("native-host.yml", revision, "workflow_dispatch")
+    wait_workflow("native-host.yml", revision, "workflow_dispatch", earlier)
 
 
 def check_sources():
