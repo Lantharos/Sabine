@@ -1,10 +1,5 @@
-use std::sync::mpsc;
-use std::time::Duration;
-
 use crate::render::gpu::GpuRenderer;
 use crate::render::{BgraImage, ImageId};
-
-const READBACK_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// The visible part of an image on its way back from the GPU.
 struct Readback {
@@ -37,27 +32,6 @@ impl Readback {
 }
 
 impl GpuRenderer {
-    /// Copies the visible part of image `id` back from the GPU, waiting for
-    /// it, for keeping it while the renderer goes away.
-    pub(crate) fn read_bgra_image(&self, id: &ImageId) -> Option<BgraImage> {
-        let (readback, submission) = self.start_readback(id)?;
-        let (sender, receiver) = mpsc::channel();
-        readback
-            .buffer
-            .slice(..)
-            .map_async(wgpu::MapMode::Read, move |result| {
-                let _ = sender.send(result);
-            });
-        self.device
-            .poll(wgpu::PollType::Wait {
-                submission_index: Some(submission),
-                timeout: Some(READBACK_TIMEOUT),
-            })
-            .ok()?;
-        receiver.recv_timeout(READBACK_TIMEOUT).ok()?.ok()?;
-        readback.finish()
-    }
-
     /// Copies the visible part of image `id` back from the GPU and hands it
     /// to `done` once it is there, on the thread that waits for the GPU.
     pub(crate) fn read_bgra_image_later(
@@ -65,7 +39,7 @@ impl GpuRenderer {
         id: &ImageId,
         done: impl FnOnce(Option<BgraImage>) + Send + 'static,
     ) {
-        let Some((readback, _)) = self.start_readback(id) else {
+        let Some(readback) = self.start_readback(id) else {
             done(None);
             return;
         };
@@ -78,7 +52,7 @@ impl GpuRenderer {
         self.submission_poller.notify();
     }
 
-    fn start_readback(&self, id: &ImageId) -> Option<(Readback, wgpu::SubmissionIndex)> {
+    fn start_readback(&self, id: &ImageId) -> Option<Readback> {
         if self.check_device().is_err() {
             return None;
         }
@@ -121,20 +95,17 @@ impl GpuRenderer {
                 depth_or_array_layers: 1,
             },
         );
-        let submission = self.queue.submit([encoder.finish()]);
+        self.queue.submit([encoder.finish()]);
         let rgba = matches!(
             entry.texture.format(),
             wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Rgba8UnormSrgb
         );
-        Some((
-            Readback {
-                buffer,
-                width,
-                height,
-                padded_row_bytes,
-                rgba,
-            },
-            submission,
-        ))
+        Some(Readback {
+            buffer,
+            width,
+            height,
+            padded_row_bytes,
+            rgba,
+        })
     }
 }

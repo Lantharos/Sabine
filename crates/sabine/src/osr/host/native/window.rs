@@ -244,6 +244,9 @@ impl OsrNativeHost {
     pub(in crate::osr::host) fn drop_hidden_window(&mut self) {
         self.main_surface = None;
         self.overlays.clear();
+        if let Some(renderer) = &mut self.renderer {
+            renderer.clear_images();
+        }
         self.pending_resize_paint = None;
         self.drop_presented_window();
     }
@@ -274,7 +277,7 @@ impl OsrNativeHost {
             self.placement = None;
         }
         self.release_shortcut_inhibitor();
-        self.retain_frames();
+        self.park_renderer();
         self.renderer_starting = false;
         #[cfg(windows)]
         self.touch_keyboard.forget_window();
@@ -284,7 +287,6 @@ impl OsrNativeHost {
             self.closing_pages.push((window.id(), page));
         }
         self.window = None;
-        self.renderer = None;
         self.effect = None;
         #[cfg(target_os = "linux")]
         {

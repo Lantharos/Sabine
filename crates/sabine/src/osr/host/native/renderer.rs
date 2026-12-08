@@ -53,6 +53,17 @@ impl OsrNativeHost {
         let Some(window) = self.window.clone() else {
             return;
         };
+        let after_device_loss = match self.unpark_renderer(window.clone()) {
+            Some(Ok(renderer)) => {
+                self.renderer_ready(renderer, true);
+                return;
+            }
+            Some(Err(error)) => {
+                super::super::trace_host(&self.config, format!("gpu.unpark.failed {error}"));
+                after_device_loss || matches!(error, RendererError::DeviceLost(_))
+            }
+            None => after_device_loss,
+        };
         let generation = self.window_generation;
         let start = match GpuRenderer::prepare(window, after_device_loss) {
             Ok(start) => start,
@@ -110,6 +121,12 @@ impl OsrNativeHost {
                 return;
             }
         };
+        self.renderer_ready(renderer, false);
+    }
+
+    /// Draws with `renderer` from now on. One kept from an earlier window
+    /// shows the frames it holds right away.
+    fn renderer_ready(&mut self, renderer: GpuRenderer, kept_frames: bool) {
         super::super::trace_host(&self.config, "gpu.ready");
         self.gpu_reconnect = None;
         #[cfg(target_os = "linux")]
@@ -130,12 +147,7 @@ impl OsrNativeHost {
             self.relaunch_browser();
         }
         self.launch_child();
-        let restoring = !self.retained_frames.is_empty();
-        if let Err(error) = self.restore_retained_frames() {
-            self.fail(format!("Could not restore window textures: {error}"));
-            return;
-        }
-        if restoring && self.main_surface.is_some() {
+        if kept_frames && self.main_surface.is_some() {
             self.present_rendered_surface("first_paint");
         } else {
             self.send_control("repaint\n");

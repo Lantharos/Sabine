@@ -277,7 +277,10 @@ impl OsrNativeHost {
         self.connection_deadline = None;
         self.main_surface = None;
         self.overlays.clear();
-        if let Some(renderer) = &mut self.renderer {
+        for renderer in [&mut self.renderer, &mut self.parked_renderer]
+            .into_iter()
+            .flatten()
+        {
             renderer.clear_images();
         }
         if self.config.visible {

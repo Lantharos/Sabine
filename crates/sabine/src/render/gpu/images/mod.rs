@@ -29,6 +29,15 @@ impl GpuRenderer {
         self.texture_cache.remove(id);
     }
 
+    pub(crate) fn has_image(&self, id: &ImageId) -> bool {
+        self.texture_cache.contains_key(id)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(crate) fn holds_images(&self) -> bool {
+        !self.texture_cache.is_empty()
+    }
+
     pub(crate) fn clear_images(&mut self) {
         for (_, release) in self.external_texture_releases.drain() {
             self.queue.on_submitted_work_done(move || drop(release));

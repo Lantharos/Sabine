@@ -14,7 +14,7 @@ pub(super) use direct::{DirectOutcome, PageRoute};
 
 use std::{
     cell::Cell,
-    collections::{BTreeSet, HashMap, VecDeque},
+    collections::{BTreeSet, VecDeque},
     sync::{Arc, mpsc},
     time::Instant,
 };
@@ -29,7 +29,7 @@ use crate::osr::control::{ControlRelay, ControlWriter};
 
 use crate::SabineWindowChrome;
 use crate::osr::transport::IpcStream;
-use crate::render::{BgraImage, DisplayList, GpuRenderer, ImageId};
+use crate::render::{DisplayList, GpuRenderer};
 use sabine_platform::WindowEffect;
 
 use super::config::OsrHostConfig;
@@ -102,7 +102,8 @@ pub(super) struct OsrNativeHost {
     pub(super) scale_factor: f64,
     pub(super) main_surface: Option<SurfaceGeometry>,
     pub(super) main_load_ready: bool,
-    pub(super) retained_frames: HashMap<ImageId, BgraImage>,
+    /// The window's graphics device while it has no window.
+    pub(super) parked_renderer: Option<GpuRenderer>,
     pub(super) overlays: super::paint::Overlays,
     pub(super) display_list: DisplayList,
     pub(super) page_drag_regions: Vec<WindowRegionRect>,
@@ -276,7 +277,7 @@ impl OsrNativeHost {
             scale_factor: 1.0,
             main_surface: None,
             main_load_ready: false,
-            retained_frames: HashMap::new(),
+            parked_renderer: None,
             overlays: Default::default(),
             display_list: DisplayList::default(),
             page_drag_regions: Vec::new(),

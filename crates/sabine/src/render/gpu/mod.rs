@@ -20,7 +20,7 @@ use draw::Pipelines;
 use draw::geometry::{Draw, FrameGeometry};
 use draw::text::TextRendererState;
 use draw::vertex_buffer::DynamicVertexBuffer;
-use surface::{select_present_mode, select_surface_alpha_mode};
+use surface::{WindowTarget, select_present_mode, select_surface_alpha_mode};
 
 #[derive(Debug, Error)]
 pub enum RendererError {
@@ -45,12 +45,9 @@ pub struct GpuRenderer {
     health: Arc<health::DeviceHealth>,
     device: wgpu::Device,
     queue: wgpu::Queue,
-    surface: wgpu::Surface<'static>,
-    source: instance::SurfaceSource,
+    /// The window it presents into, which it lets go of while there is none.
+    target: Option<WindowTarget>,
     surface_config: wgpu::SurfaceConfiguration,
-    /// The surface presented a frame that no longer matches the window, and
-    /// is configured again before the next one.
-    surface_suboptimal: bool,
     pipelines: Pipelines,
     rect_vertex_buffer: DynamicVertexBuffer,
     image_vertex_buffer: DynamicVertexBuffer,
@@ -68,7 +65,6 @@ pub struct GpuRenderer {
     #[cfg(target_os = "macos")]
     present_modes: Vec<wgpu::PresentMode>,
     surface_alpha_is_opaque: bool,
-    window: Arc<dyn Window>,
 }
 
 pub(super) struct CachedTexture {
@@ -191,9 +187,7 @@ impl GpuRenderer {
             producer_waits: device::ProducerWaits::new(&device, &queue),
             device,
             queue,
-            surface,
             surface_config,
-            surface_suboptimal: false,
             pipelines,
             rect_vertex_buffer: DynamicVertexBuffer::default(),
             image_vertex_buffer: DynamicVertexBuffer::default(),
@@ -209,8 +203,12 @@ impl GpuRenderer {
             #[cfg(target_os = "macos")]
             present_modes: capabilities.present_modes,
             surface_alpha_is_opaque,
-            source,
-            window,
+            target: Some(WindowTarget {
+                window,
+                source,
+                surface,
+                suboptimal: false,
+            }),
         })
     }
 
@@ -401,8 +399,7 @@ impl GpuRenderer {
         {
             self.submission_poller.notify();
         }
-        self.window.pre_present_notify();
-        self.queue.present(frame);
+        self.present(frame);
         if let Some(text) = &mut self.text {
             text.trim();
         }

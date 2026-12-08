@@ -23,7 +23,7 @@ impl OsrNativeHost {
             && !uses_sabine_chrome(self.config.chrome)
             && self.config.splash.is_none()
             && !self.software_paint
-            && self.retained_frames.is_empty();
+            && !self.holds_parked_frames();
         let Some(window) = self.window.as_ref().filter(|_| fits) else {
             return false;
         };

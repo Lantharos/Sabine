@@ -1,5 +1,28 @@
+use std::sync::Arc;
+
+use winit::window::Window;
+
+use super::device::instance::SurfaceSource;
 use super::{GpuRenderer, RendererError};
 use crate::render::effective_scale;
+
+/// The window a renderer presents into. It goes with the window, while the
+/// renderer's device and what it holds stay for the next one.
+pub(super) struct WindowTarget {
+    pub(super) window: Arc<dyn Window>,
+    pub(super) source: SurfaceSource,
+    pub(super) surface: wgpu::Surface<'static>,
+    /// The surface presented a frame that no longer matches the window, and
+    /// is configured again before the next one.
+    pub(super) suboptimal: bool,
+}
+
+impl WindowTarget {
+    fn configure(&mut self, device: &wgpu::Device, config: &wgpu::SurfaceConfiguration) {
+        self.suboptimal = false;
+        self.surface.configure(device, config);
+    }
+}
 
 pub(super) fn select_surface_alpha_mode(
     modes: &[wgpu::CompositeAlphaMode],
@@ -75,9 +98,39 @@ impl GpuRenderer {
         self.configure_surface();
     }
 
+    /// Lets go of the window, keeping the device with its pipelines, text
+    /// and images for the window the renderer presents into next.
+    pub(crate) fn detach(&mut self) {
+        self.target = None;
+    }
+
+    /// Presents into `window` from now on, with what the device already
+    /// holds.
+    pub(crate) fn attach(&mut self, window: Arc<dyn Window>) -> Result<(), RendererError> {
+        self.check_device()?;
+        let source = SurfaceSource::new(window.clone())?;
+        let surface = source.create(&self.instance)?;
+        let size = window.surface_size();
+        self.surface_config.width = size.width.max(1);
+        self.surface_config.height = size.height.max(1);
+        self.scale_factor = effective_scale(window.scale_factor()) as f32;
+        let mut target = WindowTarget {
+            window,
+            source,
+            surface,
+            suboptimal: false,
+        };
+        target.configure(&self.device, &self.surface_config);
+        #[cfg(windows)]
+        target.source.commit();
+        self.target = Some(target);
+        Ok(())
+    }
+
     fn configure_surface(&mut self) {
-        self.surface_suboptimal = false;
-        self.surface.configure(&self.device, &self.surface_config);
+        if let Some(target) = &mut self.target {
+            target.configure(&self.device, &self.surface_config);
+        }
     }
 
     /// The texture to draw the next frame into, or none when no frame can
@@ -85,35 +138,38 @@ impl GpuRenderer {
     pub(super) fn acquire_surface_texture(
         &mut self,
     ) -> Result<Option<wgpu::SurfaceTexture>, RendererError> {
-        if self.surface_suboptimal {
-            self.configure_surface();
+        let Some(target) = &mut self.target else {
+            return Ok(None);
+        };
+        if target.suboptimal {
+            target.configure(&self.device, &self.surface_config);
         }
         for attempt in 0..3 {
-            match self.surface.get_current_texture() {
+            match target.surface.get_current_texture() {
                 wgpu::CurrentSurfaceTexture::Success(frame) => return Ok(Some(frame)),
                 wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
-                    self.surface_suboptimal = true;
+                    target.suboptimal = true;
                     return Ok(Some(frame));
                 }
                 wgpu::CurrentSurfaceTexture::Occluded => return Ok(None),
                 wgpu::CurrentSurfaceTexture::Timeout => {
-                    self.window.request_redraw();
+                    target.window.request_redraw();
                     return Ok(None);
                 }
                 wgpu::CurrentSurfaceTexture::Outdated => {
-                    self.configure_surface();
+                    target.configure(&self.device, &self.surface_config);
                     if attempt + 1 == 3 {
-                        self.window.request_redraw();
+                        target.window.request_redraw();
                         return Ok(None);
                     }
                 }
                 wgpu::CurrentSurfaceTexture::Lost => {
-                    self.surface = self.source.create(&self.instance)?;
-                    self.configure_surface();
+                    target.surface = target.source.create(&self.instance)?;
+                    target.configure(&self.device, &self.surface_config);
                     #[cfg(windows)]
-                    self.source.commit();
+                    target.source.commit();
                     if attempt + 1 == 3 {
-                        self.window.request_redraw();
+                        target.window.request_redraw();
                         return Ok(None);
                     }
                 }
@@ -123,6 +179,14 @@ impl GpuRenderer {
             }
         }
         Ok(None)
+    }
+
+    /// Shows `frame` in the window it was drawn for.
+    pub(super) fn present(&self, frame: wgpu::SurfaceTexture) {
+        if let Some(target) = &self.target {
+            target.window.pre_present_notify();
+        }
+        self.queue.present(frame);
     }
 }
 

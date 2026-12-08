@@ -99,6 +99,15 @@ impl OsrNativeHost {
         }
     }
 
+    pub(in crate::osr::host) fn clear_overlays(&mut self) {
+        if let Some(renderer) = &mut self.renderer {
+            for id in self.overlays.ids() {
+                renderer.remove_image(&ImageId::Overlay(Arc::clone(id)));
+            }
+        }
+        self.overlays.clear();
+    }
+
     /// The image a surface paints into, sharing the overlay's existing id.
     pub(in crate::osr::host) fn image_id(&self, surface: &OsrSurface) -> ImageId {
         let Some(overlay_id) = surface.overlay_id() else {

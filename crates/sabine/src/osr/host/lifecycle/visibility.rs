@@ -27,7 +27,7 @@ impl OsrNativeHost {
         self.cancel_popup_menu();
         self.config.visible = false;
         self.focused = false;
-        self.overlays.clear();
+        self.clear_overlays();
         self.send_control("focus\t0\n");
         self.unmap_window();
         self.suspend(reason);
