@@ -25,13 +25,13 @@ pub use shortcut_inhibit::ShortcutInhibitor;
 #[cfg(target_os = "windows")]
 pub use shortcut_inhibit::SystemKey;
 pub use tasks::async_runtime;
-#[cfg(target_os = "windows")]
-pub use window::Taskbar;
 pub use window::{
     BackdropMaterial, BackdropPreference, BackdropRole, WindowBackdrop, WindowBackgroundEffect,
     WindowChrome, WindowEffect, WindowInsets, WindowOptions, WindowRegion, WindowRegionAdaptive,
     WindowRegionRect, WindowRegions,
 };
+#[cfg(target_os = "windows")]
+pub use window::{CloakWatch, Taskbar};
 #[cfg(target_os = "linux")]
 pub use window::{CompositorSupport, WindowPlacement, compositor_support};
 #[cfg(target_os = "macos")]

@@ -146,7 +146,10 @@ impl OsrNativeHost {
             sabine_runtime::report_error("media", error);
         }
         #[cfg(target_os = "windows")]
-        self.taskbar.attach(&window);
+        {
+            self.taskbar.attach(&window);
+            self.watch_cloaking(window.as_ref());
+        }
         #[cfg(target_os = "macos")]
         self.tablet.attach(window.as_ref(), self.proxy.clone());
         #[cfg(target_os = "linux")]
@@ -283,7 +286,10 @@ impl OsrNativeHost {
         self.park_renderer();
         self.renderer_starting = false;
         #[cfg(windows)]
-        self.touch_keyboard.forget_window();
+        {
+            self.touch_keyboard.forget_window();
+            self.forget_cloaking();
+        }
         #[cfg(target_os = "macos")]
         self.tablet.detach();
         self.detach_accessibility();

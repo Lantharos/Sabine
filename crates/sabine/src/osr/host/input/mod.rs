@@ -1,9 +1,13 @@
+#[cfg(windows)]
+mod cloak;
 mod drag;
 mod keyboard;
 mod latency;
 mod pointer;
 mod surface;
 
+#[cfg(windows)]
+pub(super) use cloak::Cloaking;
 pub(super) use drag::DragState;
 #[cfg(target_os = "linux")]
 pub(super) use keyboard::InputPanelState;
@@ -60,7 +64,10 @@ impl ApplicationHandler for OsrNativeHost {
     fn proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
         self.recover_gpu(event_loop);
         #[cfg(windows)]
-        self.forward_system_keys();
+        {
+            self.forward_system_keys();
+            self.sync_cloaking();
+        }
         #[cfg(target_os = "linux")]
         self.deliver_clipboard_drops();
         #[cfg(target_os = "macos")]

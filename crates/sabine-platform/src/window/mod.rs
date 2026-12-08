@@ -1,4 +1,6 @@
 mod backdrop;
+#[cfg(target_os = "windows")]
+mod cloak;
 #[cfg(target_os = "macos")]
 mod controls_overlay;
 mod effect;
@@ -10,6 +12,8 @@ mod regions;
 mod taskbar;
 
 pub use backdrop::{BackdropMaterial, BackdropPreference, BackdropRole, WindowBackdrop};
+#[cfg(target_os = "windows")]
+pub use cloak::CloakWatch;
 #[cfg(target_os = "macos")]
 pub use controls_overlay::{ControlsOverlay, controls_overlay};
 pub use effect::WindowEffect;

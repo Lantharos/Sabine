@@ -10,7 +10,7 @@ impl OsrNativeHost {
         self.sync_active_frame_rate();
         let minimized = size.width == 0 || size.height == 0;
         #[cfg(windows)]
-        self.set_occluded(minimized);
+        self.set_occluded(minimized || self.cloaking.cloaked());
         if minimized {
             return;
         }
@@ -80,9 +80,9 @@ impl OsrNativeHost {
         }
     }
 
-    /// Windows reports a minimized window only through its zero-sized surface,
-    /// so minimizing there counts as the window being out of sight, as Wayland
-    /// reports it. A window the pointer moves or clicks on is in sight, even
+    /// Windows reports a minimized window only through its zero-sized surface
+    /// and a cloaked one only to an accessibility hook, so either counts as
+    /// the window being out of sight there, as Wayland reports it. A window the pointer moves or clicks on is in sight, even
     /// when the compositor wrongly keeps it suspended, as Mutter can after a
     /// surface leaves the window.
     pub(super) fn set_occluded(&mut self, occluded: bool) {
