@@ -139,20 +139,14 @@ impl OsrNativeHost {
         self.fill_backdrop(list, width, height);
         // Solid underlay for opaque regions so glass windows only show blur
         // through the sidebar (or other non-opaque areas), not the content pane.
-        if self.config.transparent
-            && let Some(opaque) = self.regions().opaque
-        {
-            let region_width = width.round().max(1.0) as i32;
-            let region_height = height.round().max(1.0) as i32;
-            for rect in opaque.resolved_rects(region_width, region_height) {
-                list.push(RectCommand {
-                    x: rect.x as f32,
-                    y: rect.y as f32,
-                    width: rect.width as f32,
-                    height: rect.height as f32,
-                    color: self.background_color(),
-                });
-            }
+        for rect in &self.opaque_rects {
+            list.push(RectCommand {
+                x: rect.x as f32,
+                y: rect.y as f32,
+                width: rect.width as f32,
+                height: rect.height as f32,
+                color: self.background_color(),
+            });
         }
         for hole in self.media.holes() {
             list.push(DisplayCommand::Cutout(RoundedRectCommand {

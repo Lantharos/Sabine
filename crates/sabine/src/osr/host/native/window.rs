@@ -126,6 +126,7 @@ impl OsrNativeHost {
         };
         self.surface_size = window.surface_size();
         self.scale_factor = window.scale_factor();
+        self.effect_regions_dirty = true;
         self.occluded = false;
         self.window_generation = self.window_generation.wrapping_add(1);
         self.window = Some(window.clone());
@@ -449,6 +450,13 @@ impl OsrNativeHost {
         let options = self.window_options();
         let width = self.logical_width().round().max(1.0) as i32;
         let height = self.logical_height().round().max(1.0) as i32;
+        self.opaque_rects = options
+            .regions
+            .opaque
+            .as_ref()
+            .filter(|_| self.config.transparent)
+            .map(|opaque| opaque.resolved_rects(width, height))
+            .unwrap_or_default();
         let holes = self
             .media
             .holes()

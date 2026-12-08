@@ -236,16 +236,8 @@ impl OsrNativeHost {
                 color: [red, green, blue, alpha],
                 transparent: true,
                 rects: self
-                    .regions()
-                    .opaque
-                    .map(|opaque| {
-                        opaque.resolved_rects(
-                            self.logical_width().round().max(1.0) as i32,
-                            self.logical_height().round().max(1.0) as i32,
-                        )
-                    })
-                    .unwrap_or_default()
-                    .into_iter()
+                    .opaque_rects
+                    .iter()
                     .map(|rect| (rect.x, rect.y, rect.width, rect.height))
                     .collect(),
             }

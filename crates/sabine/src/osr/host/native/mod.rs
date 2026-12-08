@@ -147,6 +147,9 @@ pub(super) struct OsrNativeHost {
     pub(super) pending_resize_paint: Option<PendingResizePaint>,
     pub(super) pending_suspend_at: Option<Instant>,
     pub(super) effect_regions_dirty: bool,
+    /// Where a see-through window is solid, in logical pixels, as of the
+    /// last time its regions were updated.
+    pub(super) opaque_rects: Vec<WindowRegionRect>,
     pub(super) running_activities: BTreeSet<String>,
     pub(super) page_media_playing: bool,
     pub(super) presented: bool,
@@ -319,6 +322,7 @@ impl OsrNativeHost {
             pending_resize_paint: None,
             pending_suspend_at: None,
             effect_regions_dirty: false,
+            opaque_rects: Vec::new(),
             running_activities: BTreeSet::new(),
             page_media_playing: false,
             presented: false,
