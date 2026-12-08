@@ -102,6 +102,15 @@ impl SabineWindow {
         self
     }
 
+    /// Opens the window at a share of the screen it opens on, such as `0.7`
+    /// of its width and `0.8` of its height, within [`Self::min_size`] and
+    /// [`Self::max_size`]. [`Self::size`] stays the size where Sabine can't
+    /// tell the screen's.
+    pub fn screen_share(mut self, width: f64, height: f64) -> Self {
+        self.config.screen_share = Some((width, height));
+        self
+    }
+
     pub fn fixed_size(mut self, width: u32, height: u32) -> Self {
         self.config.width = width;
         self.config.height = height;

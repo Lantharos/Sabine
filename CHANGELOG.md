@@ -1,5 +1,7 @@
 # Sabine 0.119
 
+- `.screen_share(width, height)` opens a window at a share of the screen it opens on, so it opens
+  larger on larger screens.
 - On Windows, a video whose picture a page asked for before it loaded shows instead of staying blank.
 - On Windows, videos open when their file name falls outside the system code page, such as one with an
   emoji in it.

@@ -33,6 +33,9 @@ pub(crate) struct SabineWindowConfig {
     pub min_width: u32,
     pub min_height: u32,
     pub max_size: Option<sabine_bridge::WindowSize>,
+    /// The share of the screen's width and height the window opens at, in
+    /// place of `width` and `height`.
+    pub screen_share: Option<(f64, f64)>,
     pub maximized: bool,
     /// The window opens at the size and maximized state it closed with.
     pub remember_size: bool,
@@ -123,6 +126,7 @@ impl Default for SabineWindowConfig {
             min_width: 420,
             min_height: 280,
             max_size: None,
+            screen_share: None,
             maximized: false,
             remember_size: false,
             resizable: true,

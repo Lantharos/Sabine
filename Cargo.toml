@@ -133,16 +133,16 @@ wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", features = ["client", "staging", "unstable"] }
 wayland-scanner = "0.31.11"
 wgpu = "30.0.1"
-winit = { git = "https://github.com/Lantharos/winit", rev = "fd7481eb38e1f77cbe92b1dc4c7ce38c0be10b7a", default-features = false, features = ["wayland", "wayland-dlopen", "wayland-csd-adwaita"] }
+winit = { git = "https://github.com/Lantharos/winit", rev = "e4d0db7dc0728010f92983953b1e47270292c4ac", default-features = false, features = ["wayland", "wayland-dlopen", "wayland-csd-adwaita"] }
 xdg-mime = "0.4.0"
 windows = "0.62.2"
 windows-core = "0.62.2"
 zbus = { version = "6.0.0", default-features = false, features = ["tokio"] }
 
 [patch.crates-io]
-dpi = { git = "https://github.com/Lantharos/winit", rev = "fd7481eb38e1f77cbe92b1dc4c7ce38c0be10b7a" }
-winit-common = { git = "https://github.com/Lantharos/winit", rev = "fd7481eb38e1f77cbe92b1dc4c7ce38c0be10b7a" }
-winit-core = { git = "https://github.com/Lantharos/winit", rev = "fd7481eb38e1f77cbe92b1dc4c7ce38c0be10b7a" }
+dpi = { git = "https://github.com/Lantharos/winit", rev = "e4d0db7dc0728010f92983953b1e47270292c4ac" }
+winit-common = { git = "https://github.com/Lantharos/winit", rev = "e4d0db7dc0728010f92983953b1e47270292c4ac" }
+winit-core = { git = "https://github.com/Lantharos/winit", rev = "e4d0db7dc0728010f92983953b1e47270292c4ac" }
 
 [profile.release]
 lto = "fat"

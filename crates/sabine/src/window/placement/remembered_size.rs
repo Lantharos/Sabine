@@ -40,6 +40,7 @@ pub(crate) fn restore(config: &mut SabineWindowConfig) {
     config.width = remembered.width.max(config.min_width);
     config.height = remembered.height.max(config.min_height);
     config.maximized = remembered.maximized;
+    config.screen_share = None;
 }
 
 pub(crate) fn save(app_id: &str, width: u32, height: u32, maximized: bool) {

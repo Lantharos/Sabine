@@ -34,7 +34,7 @@ pub use overlay::{SabineOverlay, SabineOverlayAnchor, overlays_supported};
 pub(crate) use placement::launch_scale_factor;
 #[cfg(not(target_os = "linux"))]
 pub(crate) use placement::overlay_position;
-pub(crate) use placement::{centered_window_position, remembered_size};
+pub(crate) use placement::{centered_window_position, remembered_size, screen_share_size};
 pub use style::Color as SabineColor;
 
 use crate::{error::SabineResult, host::SabineProcess};

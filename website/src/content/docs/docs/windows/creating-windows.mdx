@@ -175,12 +175,15 @@ desktop lets apps place their windows. Wayland compositors place windows themsel
 
 - `.size(width, height)` sets the size the window opens at.
 - `.min_size(width, height)` keeps people from making it smaller.
+- `.screen_share(width, height)` opens it at that share of the screen it opens on, such as
+  `.screen_share(0.7, 0.8)`, within the minimum and maximum size. `.size()` is the size where
+  Sabine can't tell the screen's.
 - `.fixed_size(width, height)` sets both and turns resizing off.
 - `.resizable(false)` turns resizing off at the current size. A window that can't be resized also
   ignores double clicks on its drag regions.
 - `.maximized(true)` opens it maximized.
 - `.remember_size()` opens the window at the size and maximized state it last closed with. The
-  first launch uses `.size()` and `.maximized()`, and a remembered size is never smaller than the
+  first launch uses `.size()` or `.screen_share()` and `.maximized()`, and a remembered size is never smaller than the
   minimum. Sabine keeps it in `window.json` in the app's state folder, under the app id.
 
 The window shows its page's `document.title`, and the app's title while the page has none: `[app]

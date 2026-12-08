@@ -28,6 +28,7 @@ pub(crate) struct OsrHostConfig {
     pub min_width: u32,
     pub min_height: u32,
     pub max_size: Option<sabine_bridge::WindowSize>,
+    pub screen_share: Option<(f64, f64)>,
     pub maximized: bool,
     pub remember_size: bool,
     pub resizable: bool,
@@ -80,6 +81,26 @@ pub(crate) struct OsrHostConfig {
 }
 
 impl OsrHostConfig {
+    /// Sizes a window opening at a share of the screen to the launch screen,
+    /// once.
+    pub(crate) fn apply_screen_share(
+        &mut self,
+        event_loop: &dyn winit::event_loop::ActiveEventLoop,
+    ) {
+        let Some(share) = self.screen_share.take() else {
+            return;
+        };
+        if let Some((width, height)) = crate::window::screen_share_size(
+            event_loop,
+            share,
+            (self.min_width, self.min_height),
+            self.max_size,
+        ) {
+            self.width = width;
+            self.height = height;
+        }
+    }
+
     pub(crate) fn browser_options(&self) -> crate::launch::browser::BrowserOptions {
         crate::launch::browser::BrowserOptions {
             remote_devtools_port: self.remote_devtools_port,
@@ -144,6 +165,9 @@ impl OsrHostConfig {
             max_size: value
                 .get("max_size")
                 .and_then(|size| serde_json::from_value(size.clone()).ok()),
+            screen_share: value
+                .get("screen_share")
+                .and_then(|share| serde_json::from_value(share.clone()).ok()),
             maximized: value
                 .get("maximized")
                 .and_then(serde_json::Value::as_bool)

@@ -42,6 +42,7 @@ impl PageWindow {
         config.resizable = self.resizable.unwrap_or(true);
         config.always_on_top = self.always_on_top.unwrap_or(false);
         config.max_size = None;
+        config.screen_share = None;
         config.maximized = false;
         config.remember_size = false;
         config.visible = true;

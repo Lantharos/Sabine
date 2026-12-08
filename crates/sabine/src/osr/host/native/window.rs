@@ -33,6 +33,7 @@ impl OsrNativeHost {
         #[cfg(not(target_os = "linux"))]
         let activating = false;
         let defer_visibility = self.config.visible && !activating;
+        self.config.apply_screen_share(event_loop);
         let mut attributes = WindowAttributes::default()
             .with_title(&**self.title.shown())
             .with_surface_size(LogicalSize::new(

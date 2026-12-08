@@ -291,6 +291,7 @@ impl OsrNativeHost {
         &mut self,
         event_loop: &dyn ActiveEventLoop,
     ) {
+        self.config.apply_screen_share(event_loop);
         self.scale_factor = crate::window::launch_scale_factor(event_loop);
         self.surface_size = winit::dpi::PhysicalSize::new(
             (f64::from(self.config.width) * self.scale_factor).round() as u32,

@@ -220,7 +220,6 @@ fn spawn_osr_host_child(
     restoring: Option<String>,
 ) -> SabineResult<std::process::Child> {
     let app_id = require_app_id(config)?;
-    #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
     let mut body = serde_json::json!({
         "runtime_dir": runtime_dir,
         "host_binary": host_binary,
@@ -267,6 +266,7 @@ fn spawn_osr_host_child(
         "remote_devtools_port": config.effective_remote_devtools_port(),
         "crash_upload_url": if config.dev_mode() { None } else { config.crash_upload_url.as_deref() },
     });
+    body["screen_share"] = serde_json::json!(config.screen_share);
     #[cfg(target_os = "linux")]
     {
         body["vaapi_hardware_decode"] = config.browser.vaapi_hardware_decode.into();

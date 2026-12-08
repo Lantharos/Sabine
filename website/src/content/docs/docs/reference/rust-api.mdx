@@ -198,6 +198,7 @@ Every builder method takes `self` and returns `Self`, so calls chain. A window t
 | `size(u32, u32)` | The initial size in logical pixels |
 | `min_size(u32, u32)` | The minimum size |
 | `max_size(u32, u32)` | The maximum size |
+| `screen_share(f64, f64)` | Opens at that share of the screen's width and height, within the minimum and maximum; `size` applies where the screen is unknown |
 | `fixed_size(u32, u32)` | Sets size and minimum size, and makes the window not resizable |
 | `maximized(bool)` | Opens maximized |
 | `remember_size()` | Opens at the size and maximized state the window closed with; `size` and `maximized` apply the first time |
