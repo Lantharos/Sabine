@@ -6,7 +6,7 @@ use std::{io, thread};
 use winit::{
     application::ApplicationHandler,
     event::WindowEvent,
-    event_loop::{ActiveEventLoop, ControlFlow, EventLoop, run_on_demand::EventLoopExtRunOnDemand},
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
     window::WindowId,
 };
 
@@ -40,8 +40,13 @@ pub(crate) fn wait(process: &mut SabineProcess) -> io::Result<()> {
         result: Ok(()),
     };
     let result = event_loop
-        .run_app_on_demand(&mut app)
-        .map_err(io::Error::other);
+        .run_on_demand_ext()
+        .ok_or_else(|| io::Error::other("The event loop can't run on demand here"))
+        .and_then(|on_demand| {
+            on_demand
+                .run_app_on_demand(&mut app)
+                .map_err(io::Error::other)
+        });
     drop(stop);
     let _ = worker.join();
     result.and(app.result)

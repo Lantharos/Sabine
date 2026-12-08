@@ -108,7 +108,9 @@ fn run(
         log_result: None,
         proxy,
     };
-    event_loop.run_app(app).map_err(|error| error.to_string())?;
+    event_loop
+        .run_app(Box::new(app))
+        .map_err(|error| error.to_string())?;
     outcome.lock().map_err(|error| error.to_string())?.clone()
 }
 

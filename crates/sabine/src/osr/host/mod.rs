@@ -15,7 +15,7 @@ pub(in crate::osr) mod viewport;
 use std::sync::{LazyLock, mpsc};
 use std::time::Instant;
 
-use winit::event_loop::{EventLoop, run_on_demand::EventLoopExtRunOnDemand};
+use winit::event_loop::EventLoop;
 #[cfg(target_os = "macos")]
 use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
 #[cfg(target_os = "linux")]
@@ -44,8 +44,13 @@ pub(crate) fn run() -> Result<(), String> {
     let (sender, receiver) = mpsc::sync_channel(8);
     let mut host = OsrNativeHost::new(config, sender, receiver, proxy);
     let ran = event_loop
-        .run_app_on_demand(&mut host)
-        .map_err(|error| error.to_string());
+        .run_on_demand_ext()
+        .ok_or_else(|| "The event loop can't run on demand here".to_string())
+        .and_then(|on_demand| {
+            on_demand
+                .run_app_on_demand(&mut host)
+                .map_err(|error| error.to_string())
+        });
     let failure = host.failure.take();
     let gpu_starts = host.take_gpu_starts();
     drop(host);

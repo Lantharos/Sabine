@@ -60,7 +60,9 @@ pub fn run_progress_window(
         theme: Theme::follow(proxy.clone()),
         last_paint: None,
     };
-    event_loop.run_app(app).map_err(|error| error.to_string())?;
+    event_loop
+        .run_app(Box::new(app))
+        .map_err(|error| error.to_string())?;
 
     let guard = state.lock().map_err(|error| error.to_string())?;
     if let Some(error) = &guard.ui_error {
