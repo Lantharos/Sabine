@@ -13,7 +13,7 @@ pub use display_list::{
     DisplayCommand, DisplayList, ImageCommand, ImageId, RectCommand, RoundedRectCommand, TextAlign,
     TextCommand, TextWeight,
 };
-pub(crate) use gpu::ExternalSlot;
+pub(crate) use gpu::{ExternalSlot, load_fonts};
 pub use gpu::{GpuRenderer, RendererError};
 pub(crate) use pixel_rect::PixelRect;
 

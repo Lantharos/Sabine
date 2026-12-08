@@ -29,6 +29,7 @@ static STARTED: LazyLock<Instant> = LazyLock::new(Instant::now);
 
 pub(crate) fn run() -> Result<(), String> {
     LazyLock::force(&STARTED);
+    crate::render::load_fonts();
     let config = OsrHostConfig::read(&mut std::io::stdin().lock())?;
     let mut event_loop_builder = EventLoop::builder();
     #[cfg(target_os = "linux")]

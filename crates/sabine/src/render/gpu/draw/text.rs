@@ -1,16 +1,17 @@
 use crate::render::{DisplayCommand, DisplayList};
 use crate::window::style::Color;
 use glyphon::{
-    Attrs, Buffer, Cache, Family, FontSystem, Metrics, Resolution, Shaping, SwashCache, TextArea,
-    TextAtlas, TextBounds, TextRenderer, Viewport, Weight, Wrap,
+    Attrs, Buffer, Cache, Family, Metrics, Resolution, Shaping, SwashCache, TextArea, TextAtlas,
+    TextBounds, TextRenderer, Viewport, Weight, Wrap,
 };
 
 use crate::render::RendererError;
 use crate::render::{TextAlign, TextCommand, TextWeight};
 use glyphon::cosmic_text::Align;
 
+use super::fonts::fonts;
+
 pub(in crate::render::gpu) struct TextRendererState {
-    font_system: FontSystem,
     swash_cache: SwashCache,
     viewport: Viewport,
     atlas: TextAtlas,
@@ -36,7 +37,6 @@ impl TextRendererState {
         let viewport = Viewport::new(device, &cache);
         let atlas = TextAtlas::new(device, queue, &cache, format);
         Self {
-            font_system: FontSystem::new(),
             swash_cache: SwashCache::new(),
             viewport,
             atlas,
@@ -57,6 +57,7 @@ impl TextRendererState {
         resolution: Resolution,
     ) -> Result<(), RendererError> {
         self.viewport.update(queue, resolution);
+        let mut font_system = fonts();
         let commands = display_list
             .commands
             .iter()
@@ -72,7 +73,7 @@ impl TextRendererState {
                 continue;
             }
             let mut buffer = Buffer::new(
-                &mut self.font_system,
+                &mut font_system,
                 Metrics::new(command.size * scale, command.line_height * scale),
             );
             buffer.set_size(Some(command.width * scale), Some(command.height * scale));
@@ -87,7 +88,7 @@ impl TextRendererState {
                     TextAlign::Right => Align::Right,
                 }),
             );
-            buffer.shape_until_scroll(&mut self.font_system, false);
+            buffer.shape_until_scroll(&mut font_system, false);
             let entry = TextBufferEntry {
                 buffer,
                 command: command.clone(),
@@ -115,7 +116,7 @@ impl TextRendererState {
                 .prepare(
                     device,
                     queue,
-                    &mut self.font_system,
+                    &mut font_system,
                     &mut self.atlas,
                     &self.viewport,
                     text_areas(&self.buffers[start..end], scale),
@@ -188,11 +189,12 @@ impl TextRendererState {
         width: Option<f32>,
         weight: TextWeight,
     ) -> Buffer {
-        let mut buffer = Buffer::new(&mut self.font_system, Metrics::new(size, line_height));
+        let mut font_system = fonts();
+        let mut buffer = Buffer::new(&mut font_system, Metrics::new(size, line_height));
         buffer.set_size(width, None);
         buffer.set_wrap(Wrap::WordOrGlyph);
         buffer.set_text(text, &attrs(weight), Shaping::Advanced, None);
-        buffer.shape_until_scroll(&mut self.font_system, false);
+        buffer.shape_until_scroll(&mut font_system, false);
         buffer
     }
 

@@ -12,6 +12,7 @@ mod draw;
 mod images;
 mod surface;
 
+pub(crate) use draw::load_fonts;
 pub(crate) use images::ExternalSlot;
 
 use device::{health, instance, retirement};
