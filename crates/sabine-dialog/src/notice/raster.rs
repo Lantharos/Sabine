@@ -160,6 +160,26 @@ impl Canvas for Frame<'_> {
         }
     }
 
+    fn line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: Rgba) {
+        let [from, to] = [from, to].map(|point| point.map(|value| value * self.scale));
+        let half = width * self.scale * 0.5;
+        let left = (from[0].min(to[0]) - half - 1.0).floor().max(0.0) as i32;
+        let top = (from[1].min(to[1]) - half - 1.0).floor().max(0.0) as i32;
+        let right = ((from[0].max(to[0]) + half + 1.0).ceil() as i32).min(self.size.0 as i32);
+        let bottom = ((from[1].max(to[1]) + half + 1.0).ceil() as i32).min(self.size.1 as i32);
+        let rgb = [color[0], color[1], color[2]];
+        for y in top..bottom {
+            for x in left..right {
+                let distance = segment_distance([x as f32 + 0.5, y as f32 + 0.5], from, to);
+                let coverage = (half + 0.5 - distance).clamp(0.0, 1.0);
+                if coverage > 0.0 {
+                    let alpha = (f32::from(color[3]) * coverage).round() as u8;
+                    blend(self.pixels, self.size, x, y, rgb, alpha);
+                }
+            }
+        }
+    }
+
     fn text(&mut self, rect: Rect, text: &str, font: &Font, color: Rgba, centered: bool) {
         let mut buffer = self.raster.shape(text, font, self.scale, Some(rect.width));
         if centered {
@@ -186,6 +206,19 @@ fn corner_coverage(
         return 1.0;
     }
     (radius + 0.5 - (dx * dx + dy * dy).sqrt()).clamp(0.0, 1.0)
+}
+
+/// How far `point` is from the segment between `from` and `to`.
+fn segment_distance(point: [f32; 2], from: [f32; 2], to: [f32; 2]) -> f32 {
+    let along = [to[0] - from[0], to[1] - from[1]];
+    let offset = [point[0] - from[0], point[1] - from[1]];
+    let length = along[0] * along[0] + along[1] * along[1];
+    let share = if length > 0.0 {
+        ((offset[0] * along[0] + offset[1] * along[1]) / length).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (offset[0] - along[0] * share).hypot(offset[1] - along[1] * share)
 }
 
 fn blend(pixels: &mut [u32], size: (u32, u32), x: i32, y: i32, rgb: [u8; 3], alpha: u8) {

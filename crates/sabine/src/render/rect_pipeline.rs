@@ -1,7 +1,7 @@
 use crate::window::style::Color;
 use bytemuck::{Pod, Zeroable};
 
-use crate::render::{RectCommand, RoundedRectCommand};
+use crate::render::{LineCommand, RectCommand, RoundedRectCommand};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -14,7 +14,8 @@ pub(crate) struct Globals {
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(crate) struct RectVertex {
     position: [f32; 2],
-    rect_origin: [f32; 2],
+    /// Where the vertex sits within its shape, which may be turned.
+    local: [f32; 2],
     rect_size: [f32; 2],
     color: [f32; 4],
     radius: f32,
@@ -118,6 +119,53 @@ pub(crate) fn push_rounded_rect_command(
     );
 }
 
+/// A stroke with round ends, drawn as a capsule turned along it, with a
+/// pixel to spare around it for its smoothed edge.
+pub(crate) fn push_line_command(vertices: &mut Vec<RectVertex>, command: &LineCommand, scale: f32) {
+    let from = command.from.map(|value| value * scale);
+    let to = command.to.map(|value| value * scale);
+    let width = command.width * scale;
+    let delta = [to[0] - from[0], to[1] - from[1]];
+    let length = delta[0].hypot(delta[1]);
+    let along = if length > 0.0 {
+        [delta[0] / length, delta[1] / length]
+    } else {
+        [1.0, 0.0]
+    };
+    let across = [-along[1], along[0]];
+    let reach = width * 0.5 + 1.0;
+    let [r, g, b] = command.color.linear_rgb();
+    let color = [r, g, b, command.color.a];
+    let corner = |forward: f32, side: f32| {
+        let forward_reach = if forward < 0.0 {
+            -reach
+        } else {
+            length + reach
+        };
+        let side_reach = side * reach;
+        RectVertex {
+            position: [
+                from[0] + along[0] * forward_reach + across[0] * side_reach,
+                from[1] + along[1] * forward_reach + across[1] * side_reach,
+            ],
+            local: [forward_reach + width * 0.5, side_reach + width * 0.5],
+            rect_size: [length + width, width],
+            color,
+            radius: width * 0.5,
+        }
+    };
+    let (start_left, start_right) = (corner(-1.0, -1.0), corner(-1.0, 1.0));
+    let (end_left, end_right) = (corner(1.0, -1.0), corner(1.0, 1.0));
+    vertices.extend([
+        start_left,
+        end_left,
+        end_right,
+        start_left,
+        end_right,
+        start_right,
+    ]);
+}
+
 /// The color a frame is cleared to, premultiplied as blending over a
 /// transparent frame leaves the colors drawn into it.
 pub(crate) fn clear_color(color: Color) -> wgpu::Color {
@@ -143,7 +191,6 @@ fn push_rect(
     let width = width * scale;
     let height = height * scale;
     let radius = radius * scale;
-    let rect_origin = [x, y];
     let rect_size = [width, height];
     let [r, g, b] = color.linear_rgb();
     let color = [r, g, b, color.a];
@@ -158,7 +205,7 @@ fn push_rect(
 
     vertices.extend(points.map(|position| RectVertex {
         position,
-        rect_origin,
+        local: [position[0] - x, position[1] - y],
         rect_size,
         color,
         radius,

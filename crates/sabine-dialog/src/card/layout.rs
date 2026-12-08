@@ -102,10 +102,8 @@ impl CardLayout {
         let details_switch = details_switch
             .zip(content.details)
             .map(|(rect, (label, _))| Rect {
-                width: (measure
-                    .width(&details_label(label, false), &style.body)
-                    .ceil())
-                .min(rect.width),
+                width: (details_arrow_room(style) + measure.width(label, &style.body).ceil())
+                    .min(rect.width),
                 ..rect
             });
         let buttons_top = match style.footer {
@@ -223,8 +221,7 @@ impl CardLayout {
     }
 }
 
-/// The switch that shows a notice's details, with an arrow for whether they
-/// show.
-pub fn details_label(label: &str, open: bool) -> String {
-    format!("{} {label}", if open { "▾" } else { "▸" })
+/// The room the arrow before the details switch's label takes.
+pub(super) fn details_arrow_room(style: &Style) -> f32 {
+    (style.body.size * 0.6).round() + 7.0
 }

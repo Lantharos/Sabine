@@ -10,8 +10,8 @@ pub(crate) use bgra::{BgraImage, BgraRect};
 #[cfg(windows)]
 pub(crate) use composition::Composition;
 pub use display_list::{
-    DisplayCommand, DisplayList, ImageCommand, ImageId, RectCommand, RoundedRectCommand, TextAlign,
-    TextCommand, TextFont, TextWeight,
+    DisplayCommand, DisplayList, ImageCommand, ImageId, LineCommand, RectCommand,
+    RoundedRectCommand, TextAlign, TextCommand, TextFont, TextWeight,
 };
 pub(crate) use gpu::{ExternalSlot, load_fonts};
 pub use gpu::{GpuRenderer, RendererError};

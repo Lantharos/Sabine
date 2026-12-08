@@ -5,8 +5,8 @@ use sabine_dialog::look::{Font, Look, Rgba, Scheme, Style, Weight};
 
 use crate::osr::host::native::OsrNativeHost;
 use crate::render::{
-    DisplayList, GpuRenderer, RectCommand, RoundedRectCommand, TextAlign, TextCommand, TextFont,
-    TextWeight,
+    DisplayList, GpuRenderer, LineCommand, RectCommand, RoundedRectCommand, TextAlign, TextCommand,
+    TextFont, TextWeight,
 };
 use crate::window::style::Color;
 
@@ -70,6 +70,15 @@ impl Canvas for DisplayList {
                 color: color(fill),
             });
         }
+    }
+
+    fn line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, fill: Rgba) {
+        self.push(LineCommand {
+            from,
+            to,
+            width,
+            color: color(fill),
+        });
     }
 
     fn text(&mut self, rect: Rect, text: &str, font: &Font, fill: Rgba, centered: bool) {

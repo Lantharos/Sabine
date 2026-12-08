@@ -41,6 +41,7 @@ pub enum DisplayCommand {
     Cutout(RoundedRectCommand),
     Text(TextCommand),
     Image(ImageCommand),
+    Line(LineCommand),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -49,6 +50,15 @@ pub struct RectCommand {
     pub y: f32,
     pub width: f32,
     pub height: f32,
+    pub color: Color,
+}
+
+/// A straight stroke from `from` to `to` with round ends.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LineCommand {
+    pub from: [f32; 2],
+    pub to: [f32; 2],
+    pub width: f32,
     pub color: Color,
 }
 
@@ -142,6 +152,12 @@ impl From<RectCommand> for DisplayCommand {
 impl From<RoundedRectCommand> for DisplayCommand {
     fn from(command: RoundedRectCommand) -> Self {
         Self::RoundedRect(command)
+    }
+}
+
+impl From<LineCommand> for DisplayCommand {
+    fn from(command: LineCommand) -> Self {
+        Self::Line(command)
     }
 }
 

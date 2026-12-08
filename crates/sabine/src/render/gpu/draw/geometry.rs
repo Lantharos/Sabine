@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use crate::render::rect_pipeline::{
-    ImageVertex, RectVertex, push_rect_command, push_rounded_rect_command,
+    ImageVertex, RectVertex, push_line_command, push_rect_command, push_rounded_rect_command,
 };
 use crate::render::{DisplayCommand, DisplayList};
 
@@ -78,6 +78,10 @@ impl GpuRenderer {
                 }
                 DisplayCommand::RoundedRect(command) => {
                     push_rounded_rect_command(&mut frame.rect_vertices, command, self.scale_factor);
+                    frame.push_rects(start, false);
+                }
+                DisplayCommand::Line(command) => {
+                    push_line_command(&mut frame.rect_vertices, command, self.scale_factor);
                     frame.push_rects(start, false);
                 }
                 DisplayCommand::Cutout(command) => {

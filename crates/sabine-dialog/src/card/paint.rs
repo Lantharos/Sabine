@@ -1,6 +1,6 @@
-use super::layout::details_label;
+use super::layout::details_arrow_room;
 use super::{Canvas, CardLayout, Content, Interaction, Part, Rect};
-use crate::look::{Paint, Rgba, Style};
+use crate::look::{Paint, Rgba, Style, mix, rgb};
 
 /// How far the shadow under a card shown over a page reaches, in steps that
 /// each darken a little more of it.
@@ -87,8 +87,19 @@ pub fn paint(
         } else {
             style.muted
         };
-        let label = details_label(label, height.is_some());
-        canvas.text(rect, &label, &style.body, color, false);
+        details_arrow(canvas, style, rect, height.is_some(), color);
+        let room = details_arrow_room(style);
+        canvas.text(
+            Rect {
+                x: rect.x + room,
+                width: rect.width - room,
+                ..rect
+            },
+            label,
+            &style.body,
+            color,
+            false,
+        );
         if interaction.focus_visible && interaction.focus == Some(Part::Details) {
             canvas.rect(
                 Rect {
@@ -194,4 +205,37 @@ fn field(canvas: &mut impl Canvas, style: &Style, rect: Rect, focused: bool) {
 
 fn faded([red, green, blue, alpha]: Rgba, share: f32) -> Rgba {
     [red, green, blue, (f32::from(alpha) * share).round() as u8]
+}
+
+/// A chevron before the details switch's label, pointing right while the
+/// details hide and down while they show. Drawn opaque over the card, so its
+/// two strokes don't darken where they meet.
+fn details_arrow(canvas: &mut impl Canvas, style: &Style, rect: Rect, open: bool, color: Rgba) {
+    let [red, green, blue, opacity] = color;
+    let under = [style.fill[0], style.fill[1], style.fill[2]];
+    let color = rgb(mix(under, [red, green, blue], f32::from(opacity) / 255.0));
+    let size = (style.body.size * 0.6).round();
+    let reach = size * 0.25;
+    let center = [rect.x + size * 0.5, rect.y + style.body.line * 0.5];
+    let (tip, ends) = if open {
+        (
+            [center[0], center[1] + reach],
+            [
+                [center[0] - reach * 2.0, center[1] - reach],
+                [center[0] + reach * 2.0, center[1] - reach],
+            ],
+        )
+    } else {
+        (
+            [center[0] + reach, center[1]],
+            [
+                [center[0] - reach, center[1] - reach * 2.0],
+                [center[0] - reach, center[1] + reach * 2.0],
+            ],
+        )
+    };
+    let width = (style.body.size / 8.0).max(1.5);
+    for end in ends {
+        canvas.line(end, tip, width, color);
+    }
 }

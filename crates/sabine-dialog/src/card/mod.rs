@@ -81,4 +81,6 @@ pub trait Measure {
 pub trait Canvas {
     fn rect(&mut self, rect: Rect, radius: f32, color: Rgba);
     fn text(&mut self, rect: Rect, text: &str, font: &Font, color: Rgba, centered: bool);
+    /// A straight stroke with round ends.
+    fn line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: Rgba);
 }

@@ -8,7 +8,7 @@ var<uniform> globals: Globals;
 
 struct VertexInput {
     @location(0) position: vec2<f32>,
-    @location(1) rect_origin: vec2<f32>,
+    @location(1) local: vec2<f32>,
     @location(2) rect_size: vec2<f32>,
     @location(3) color: vec4<f32>,
     @location(4) radius: f32,
@@ -31,7 +31,7 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     );
 
     output.position = vec4<f32>(ndc, 0.0, 1.0);
-    output.local = input.position - input.rect_origin;
+    output.local = input.local;
     output.size = input.rect_size;
     output.color = input.color;
     output.radius = input.radius;
