@@ -2,6 +2,7 @@
 
 #include <fcntl.h>
 #include <poll.h>
+#include <sys/eventfd.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -38,7 +39,6 @@ constexpr char kAppIdSwitch[] = "sabine-app-id";
 constexpr char kProtocol[] = "SABINE-RUNTIME 1";
 constexpr int kListenFd = 3;
 constexpr size_t kRequestLimit = 1 << 20;
-constexpr int kAcceptPollMs = 500;
 constexpr int kLingerMs = 30000;
 constexpr auto kCreateTimeout = std::chrono::seconds(15);
 constexpr timeval kReadTimeout = {5, 0};
@@ -51,6 +51,13 @@ struct Runtime {
   std::mutex mutex;
   bool stopping = false;
   int serving = 0;
+  // Wakes the listener once the runtime stops.
+  const int stopped = eventfd(0, EFD_CLOEXEC);
+
+  void StopLocked() {
+    stopping = true;
+    eventfd_write(stopped, 1);
+  }
 };
 
 Runtime& State() {
@@ -132,7 +139,7 @@ class QuitWhenIdleTask : public CefTask {
       if (runtime.serving > 0) {
         return;
       }
-      runtime.stopping = true;
+      runtime.StopLocked();
     }
     CefQuitMessageLoop();
   }
@@ -216,8 +223,8 @@ void Respond(int connection) {
 void Listen() {
   Runtime& runtime = State();
   while (true) {
-    pollfd listener = {kListenFd, POLLIN, 0};
-    const int ready = poll(&listener, 1, kAcceptPollMs);
+    pollfd waits[] = {{kListenFd, POLLIN, 0}, {runtime.stopped, POLLIN, 0}};
+    const int ready = poll(waits, 2, -1);
     {
       std::lock_guard<std::mutex> lock(runtime.mutex);
       if (runtime.stopping) {
@@ -298,7 +305,7 @@ void Stop() {
   Runtime& runtime = State();
   {
     std::lock_guard<std::mutex> lock(runtime.mutex);
-    runtime.stopping = true;
+    runtime.StopLocked();
   }
   if (!runtime.lease.empty()) {
     std::remove(runtime.lease.c_str());
