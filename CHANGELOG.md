@@ -14,6 +14,13 @@
   shows its own update window. `policy = "manual"` leaves checking to the app, and
   `sabine release-manifest --notes` adds release notes the app can show.
 - On Windows, uninstalling an app that is still running closes it first instead of aborting.
+- Hidden Linux windows keep their graphics device, so showing one again draws its last frame right
+  away instead of starting the GPU over.
+- Pages that repaint small areas, like a blinking caret, copy only what changed, and resizing a window
+  no longer allocates new frame textures on every step.
+- On macOS, tablet pens reach pages as pens, with pressure, tilt and the eraser.
+- On Windows, a window on another virtual desktop counts as out of sight, so its page pauses like a
+  minimized one.
 
 # Sabine 0.118
 
