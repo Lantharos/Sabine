@@ -1,3 +1,8 @@
+# Sabine 0.120
+
+- On Windows, a maximized or resized window shows its page at the new size instead of keeping the
+  last frame at the old size until something else on the page changed.
+
 # Sabine 0.119
 
 - `.screen_share(width, height)` opens a window at a share of the screen it opens on, so it opens

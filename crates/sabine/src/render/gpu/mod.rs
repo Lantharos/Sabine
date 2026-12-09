@@ -171,9 +171,9 @@ impl GpuRenderer {
             view_formats: vec![],
             desired_maximum_frame_latency: 1,
         };
-        surface.configure(&device, &surface_config);
-        #[cfg(windows)]
-        source.commit();
+        let scale_factor = window.scale_factor() as f32;
+        let mut target = WindowTarget::new(window, source, surface);
+        target.configure(&device, &surface_config);
         let pipelines = Pipelines::new(
             &device,
             format,
@@ -199,16 +199,11 @@ impl GpuRenderer {
             submission_poller,
             #[cfg(windows)]
             software_adapter: adapter.get_info().device_type == wgpu::DeviceType::Cpu,
-            scale_factor: window.scale_factor() as f32,
+            scale_factor,
             #[cfg(target_os = "macos")]
             present_modes: capabilities.present_modes,
             surface_alpha_is_opaque,
-            target: Some(WindowTarget {
-                window,
-                source,
-                surface,
-                suboptimal: false,
-            }),
+            target: Some(target),
         })
     }
 

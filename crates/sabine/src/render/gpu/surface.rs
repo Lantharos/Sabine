@@ -15,12 +15,49 @@ pub(super) struct WindowTarget {
     /// The surface presented a frame that no longer matches the window, and
     /// is configured again before the next one.
     pub(super) suboptimal: bool,
+    /// The page visual holds a swapchain the window's composition doesn't
+    /// show yet.
+    #[cfg(windows)]
+    pub(super) uncommitted: bool,
 }
 
 impl WindowTarget {
-    fn configure(&mut self, device: &wgpu::Device, config: &wgpu::SurfaceConfiguration) {
+    pub(super) fn new(
+        window: Arc<dyn Window>,
+        source: SurfaceSource,
+        surface: wgpu::Surface<'static>,
+    ) -> Self {
+        Self {
+            window,
+            source,
+            surface,
+            suboptimal: false,
+            #[cfg(windows)]
+            uncommitted: false,
+        }
+    }
+
+    /// Configures the surface for `config`. On Windows wgpu answers every
+    /// configure, a resize too, with a new swapchain set on the page visual,
+    /// and a visual Sabine owns shows it only once the composition is
+    /// committed. Until then DWM keeps showing the old swapchain's last
+    /// frame at its old size, so the window is committed with the first
+    /// frame the new swapchain presents.
+    pub(super) fn configure(&mut self, device: &wgpu::Device, config: &wgpu::SurfaceConfiguration) {
         self.suboptimal = false;
         self.surface.configure(device, config);
+        #[cfg(windows)]
+        {
+            self.uncommitted = true;
+        }
+    }
+
+    /// Shows a swapchain that just presented its first frame.
+    fn presented(&mut self) {
+        #[cfg(windows)]
+        if std::mem::take(&mut self.uncommitted) {
+            self.source.commit();
+        }
     }
 }
 
@@ -114,15 +151,8 @@ impl GpuRenderer {
         self.surface_config.width = size.width.max(1);
         self.surface_config.height = size.height.max(1);
         self.scale_factor = effective_scale(window.scale_factor()) as f32;
-        let mut target = WindowTarget {
-            window,
-            source,
-            surface,
-            suboptimal: false,
-        };
+        let mut target = WindowTarget::new(window, source, surface);
         target.configure(&self.device, &self.surface_config);
-        #[cfg(windows)]
-        target.source.commit();
         self.target = Some(target);
         Ok(())
     }
@@ -166,8 +196,6 @@ impl GpuRenderer {
                 wgpu::CurrentSurfaceTexture::Lost => {
                     target.surface = target.source.create(&self.instance)?;
                     target.configure(&self.device, &self.surface_config);
-                    #[cfg(windows)]
-                    target.source.commit();
                     if attempt + 1 == 3 {
                         target.window.request_redraw();
                         return Ok(None);
@@ -182,11 +210,14 @@ impl GpuRenderer {
     }
 
     /// Shows `frame` in the window it was drawn for.
-    pub(super) fn present(&self, frame: wgpu::SurfaceTexture) {
+    pub(super) fn present(&mut self, frame: wgpu::SurfaceTexture) {
         if let Some(target) = &self.target {
             target.window.pre_present_notify();
         }
         self.queue.present(frame);
+        if let Some(target) = &mut self.target {
+            target.presented();
+        }
     }
 }
 
