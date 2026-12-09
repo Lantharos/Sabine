@@ -6,6 +6,7 @@ export * from "./types/desktop/clipboard.js";
 export * from "./types/desktop/dialog.js";
 export * from "./types/desktop/menu.js";
 export * from "./types/events.js";
+export * from "./types/desktop/files.js";
 export * from "./types/guest.js";
 export * from "./types/media/native-video.js";
 export * from "./types/desktop/print.js";

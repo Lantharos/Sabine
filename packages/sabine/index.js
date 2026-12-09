@@ -3,6 +3,7 @@ export { app, bridge, fileUrl, invoke, isAvailable, listen, sabine } from "./src
 export { clipboard } from "./src/desktop/clipboard.js";
 export { dialog, menu } from "./src/desktop/menu.js";
 export { events } from "./src/events.js";
+export { files } from "./src/desktop/files.js";
 export { Guest, guest } from "./src/guest.js";
 export { NativeVideo } from "./src/media/native-video.js";
 export { downloads } from "./src/page/downloads.js";

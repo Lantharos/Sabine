@@ -1132,6 +1132,22 @@ entered, `null` when cancelled. `alert` rejects an alert without buttons, with m
 with two `default` or `cancel` buttons. Available to the app's own pages; elsewhere the methods
 throw. See [Dialogs](/docs/windows/dialogs/).
 
+## `files`
+
+```ts
+const files: {
+  chooseFolder(options?: { title?: string; from?: string }): Promise<string | null>;
+};
+```
+
+`chooseFolder` shows the desktop's folder chooser attached to the window, opening in `from` when
+it's a folder, and resolves with the chosen folder's path, or `null` when the person cancels. See
+[Appearance and shell](/docs/desktop/appearance-and-shell/#choosing-a-folder).
+
+```ts
+const folder = await files.chooseFolder({ title: "Choose where to save exports", from: exportFolder });
+```
+
 ## `downloads`
 
 ```ts

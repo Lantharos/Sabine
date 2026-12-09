@@ -76,7 +76,10 @@ async fn choose(dialog: AsyncFileDialog, mode: FileDialogMode) -> Option<Vec<Pat
 }
 
 #[cfg(target_os = "linux")]
-fn within_reach(paths: Vec<PathBuf>, mode: FileDialogMode) -> Vec<PathBuf> {
+pub(in crate::osr::host) fn within_reach(
+    paths: Vec<PathBuf>,
+    mode: FileDialogMode,
+) -> Vec<PathBuf> {
     let handed = match mode {
         FileDialogMode::Save => Handed::New,
         _ => Handed::Existing,

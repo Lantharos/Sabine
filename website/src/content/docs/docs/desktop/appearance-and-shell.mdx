@@ -1,6 +1,6 @@
 ---
 title: Appearance and the shell
-description: Follow the desktop's light or dark style and accent color, and open links and folders in the person's own apps.
+description: Follow the desktop's light or dark style and accent color, open links and folders in the person's own apps, and ask them for a folder.
 sidebar:
   order: 10
 ---
@@ -127,6 +127,34 @@ links a guest asks for itself, from `events.guestNewWindow`.
   <TabItem label="macOS">
     `openLink` hands the link to Launch Services. `showFolder` opens a Finder window on the folder
     itself, so an app bundle or other package shows its contents instead of launching.
+  </TabItem>
+</Tabs>
+
+## Choosing a folder
+
+Ask the person for a folder with the package's `files`. The desktop's own folder chooser opens
+attached to the window, and the promise resolves with the folder's path, or `null` when they
+cancel:
+
+```ts
+import { files } from "@lantharos/sabine";
+
+const folder = await files.chooseFolder({ title: "Choose where to save exports", from: exportFolder });
+if (folder) settings.exportFolder = folder;
+```
+
+`from` is the folder the chooser opens in, and is ignored when it isn't an existing folder.
+
+<Tabs syncKey="platform">
+  <TabItem label="Linux">
+    The chooser is the XDG desktop portal's FileChooser, so it also works inside a sandbox: a
+    confined app gets a path the document portal keeps within its reach.
+  </TabItem>
+  <TabItem label="Windows">
+    The chooser is the system's folder picker.
+  </TabItem>
+  <TabItem label="macOS">
+    The chooser is an open panel that only picks folders, attached to the window.
   </TabItem>
 </Tabs>
 

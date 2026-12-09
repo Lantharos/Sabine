@@ -57,6 +57,8 @@ pub const PRINT_FILES_COMMAND: &str = "sabine.print.files";
 pub const OPEN_LINK_COMMAND: &str = "sabine.shell.openLink";
 /// Opens a folder in the person's file manager.
 pub const SHOW_FOLDER_COMMAND: &str = "sabine.shell.showFolder";
+/// Asks the person to choose a folder in the desktop's file dialog.
+pub const CHOOSE_FOLDER_COMMAND: &str = "sabine.files.chooseFolder";
 /// The power source and screen lock as the desktop last reported them.
 pub const POWER_STATE_COMMAND: &str = "sabine.power.state";
 /// Watches for the person going idle for a number of seconds, until the
@@ -83,7 +85,7 @@ pub const SPELLCHECK_COMMANDS: [&str; 4] = [
     "sabine.spellcheck.replace",
 ];
 
-const WINDOW_COMMANDS: [&str; 23] = [
+const WINDOW_COMMANDS: [&str; 24] = [
     POPUP_OPEN_COMMAND,
     POPUP_CLOSE_COMMAND,
     INHIBIT_SHORTCUTS_COMMAND,
@@ -105,6 +107,7 @@ const WINDOW_COMMANDS: [&str; 23] = [
     PRINT_FILES_COMMAND,
     OPEN_LINK_COMMAND,
     SHOW_FOLDER_COMMAND,
+    CHOOSE_FOLDER_COMMAND,
     IDLE_WATCH_COMMAND,
     IDLE_UNWATCH_COMMAND,
 ];

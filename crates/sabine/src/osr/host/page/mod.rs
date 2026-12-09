@@ -1,6 +1,7 @@
 mod activation;
 mod clipboard;
 mod displays;
+mod files;
 mod media;
 mod notification_images;
 mod notifications;
@@ -17,11 +18,11 @@ pub(super) use permissions::PagePermissions;
 pub(super) use restore::window_memory;
 
 use sabine_bridge::{
-    ACTIVATION_TOKEN_COMMAND, APPEARANCE_COMMAND, CONTROLS_OVERLAY_COMMAND, DISPLAYS_COMMAND,
-    DRAG_FILES_COMMAND, HOLD_REVEAL_COMMAND, IDENTIFIER_COMMAND, INHIBIT_SHORTCUTS_COMMAND,
-    KEEP_STATE_COMMAND, OPEN_LINK_COMMAND, PAGE_ZOOM_COMMAND, PRINT_FILES_COMMAND,
-    RESTORED_STATE_COMMAND, REVEAL_COMMAND, SET_CONTROL_REGIONS_COMMAND, SET_REGIONS_COMMAND,
-    SHOW_FOLDER_COMMAND, WINDOW_CONTROL_COMMAND,
+    ACTIVATION_TOKEN_COMMAND, APPEARANCE_COMMAND, CHOOSE_FOLDER_COMMAND, CONTROLS_OVERLAY_COMMAND,
+    DISPLAYS_COMMAND, DRAG_FILES_COMMAND, HOLD_REVEAL_COMMAND, IDENTIFIER_COMMAND,
+    INHIBIT_SHORTCUTS_COMMAND, KEEP_STATE_COMMAND, OPEN_LINK_COMMAND, PAGE_ZOOM_COMMAND,
+    PRINT_FILES_COMMAND, RESTORED_STATE_COMMAND, REVEAL_COMMAND, SET_CONTROL_REGIONS_COMMAND,
+    SET_REGIONS_COMMAND, SHOW_FOLDER_COMMAND, WINDOW_CONTROL_COMMAND,
 };
 
 use super::native::OsrNativeHost;
@@ -159,6 +160,7 @@ impl OsrNativeHost {
             PRINT_FILES_COMMAND => self.answer_print(&request),
             OPEN_LINK_COMMAND => self.answer_open_link(&request),
             SHOW_FOLDER_COMMAND => self.answer_show_folder(&request),
+            CHOOSE_FOLDER_COMMAND => self.answer_choose_folder(&request),
             CONTROLS_OVERLAY_COMMAND => self.send_bridge_response(
                 request.browser_id,
                 request.request_id,

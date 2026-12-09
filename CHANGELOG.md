@@ -7,6 +7,10 @@
 - On Linux, a page the compositor shows directly shows at a resized window's new size instead of
   keeping its frame at the old size until it painted again.
 
+- Pages ask people to choose a folder with `files.chooseFolder()`, in the desktop's own file dialog
+  attached to the window, and get its path back. On Linux it goes through the file chooser portal, so
+  it also works inside a sandbox.
+
 # Sabine 0.119
 
 - `.screen_share(width, height)` opens a window at a share of the screen it opens on, so it opens
