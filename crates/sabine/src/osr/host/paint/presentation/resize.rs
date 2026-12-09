@@ -17,10 +17,16 @@ impl OsrNativeHost {
         ));
     }
 
+    /// Tells the browser the page's new viewport, and waits for a frame at
+    /// it when the window has none yet. The browser hears of the viewport
+    /// even when the last frame already fits it: a scale change can keep
+    /// the page's pixel size, and a window resized back before the page
+    /// caught up has the browser painting at the size in between.
     pub(in crate::osr::host) fn queue_resize_paint(&mut self) {
         let size = self.page_viewport().pixel_size();
         if self.main_surface_matches(size) {
             self.pending_resize_paint = None;
+            self.send_resize();
             return;
         }
         let now = Instant::now();
