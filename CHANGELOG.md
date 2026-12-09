@@ -4,6 +4,8 @@
   last frame at the old size until something else on the page changed.
 - A window resized and quickly back, or moved to a scale that keeps its pixel size, lays its page out
   for its size instead of staying stuck on its last frame.
+- On Linux, a page the compositor shows directly shows at a resized window's new size instead of
+  keeping its frame at the old size until it painted again.
 
 # Sabine 0.119
 

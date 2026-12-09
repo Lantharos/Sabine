@@ -264,6 +264,13 @@ impl OsrNativeHost {
     /// with it and its device holds a page frame, asking the browser for
     /// one first. The window draws once the subsurface took the page down.
     /// Returns whether the window can draw now.
+    ///
+    /// A page that could stay in the subsurface is taken out too when the
+    /// window's device holds a newer frame than the subsurface shows. That
+    /// frame went to the window because the window drew over or around the
+    /// page when it came, as while a resize waits for the page, and the
+    /// subsurface would otherwise keep its older frame, at the old size,
+    /// until the page painted again.
     pub(in crate::osr::host) fn hand_over_direct_presentation(&mut self) -> bool {
         let stays = self.page_stays_direct();
         let drawing = self.renderer.is_some();
@@ -276,7 +283,7 @@ impl OsrNativeHost {
         if direct.hiding() {
             return false;
         }
-        if !direct.holds_page() || (stays && !direct.failed()) {
+        if !direct.holds_page() || (stays && !direct.failed() && !self.direct_handover_ready) {
             return true;
         }
         if std::mem::take(&mut self.direct_handover_ready) {
