@@ -1,12 +1,14 @@
+use aws_lc_rs::signature::{ED25519, Ed25519KeyPair, KeyPair, UnparsedPublicKey};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::Serialize;
 
 use crate::{AppReleaseManifest, ServiceError, ServiceResult, SystemReleaseManifest};
 
 pub fn public_key_from_private(encoded: &str) -> ServiceResult<String> {
     let seed = decode_array::<32>(encoded, "private signing key")?;
-    Ok(STANDARD.encode(SigningKey::from_bytes(&seed).verifying_key().as_bytes()))
+    let pair = Ed25519KeyPair::from_seed_unchecked(&seed)
+        .map_err(|_| ServiceError::Update("private signing key is invalid".to_string()))?;
+    Ok(STANDARD.encode(pair.public_key().as_ref()))
 }
 
 pub fn sign_app_release(
@@ -49,11 +51,12 @@ pub fn verify_system_release(
 
 fn sign_value(value: &impl Serialize, encoded_private_key: &str) -> ServiceResult<String> {
     let seed = decode_array::<32>(encoded_private_key, "private signing key")?;
-    let signing_key = SigningKey::from_bytes(&seed);
+    let signing_key = Ed25519KeyPair::from_seed_unchecked(&seed)
+        .map_err(|_| ServiceError::Update("private signing key is invalid".to_string()))?;
     let payload = serde_json::to_vec(value).map_err(|error| {
         ServiceError::Update(format!("could not encode signed metadata: {error}"))
     })?;
-    Ok(STANDARD.encode(signing_key.sign(&payload).to_bytes()))
+    Ok(STANDARD.encode(signing_key.sign(&payload).as_ref()))
 }
 
 fn verify_value<T>(
@@ -93,10 +96,9 @@ fn verify_payload(
     }
     let public = decode_array::<32>(encoded_public_key, "update public key")?;
     let signature = decode_array::<64>(encoded_signature, "update signature")?;
-    let verifying_key = VerifyingKey::from_bytes(&public)
-        .map_err(|_| ServiceError::Update("update public key is invalid".to_string()))?;
+    let verifying_key = UnparsedPublicKey::new(&ED25519, &public);
     verifying_key
-        .verify(payload, &Signature::from_bytes(&signature))
+        .verify(payload, &signature)
         .map_err(|_| ServiceError::Update("update metadata signature is invalid".to_string()))
 }
 

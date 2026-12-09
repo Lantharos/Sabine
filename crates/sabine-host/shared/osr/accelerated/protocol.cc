@@ -33,6 +33,7 @@ void BuildAccelPayload(const std::string& guest_id,
   PutU64(payload, at + 64, meta.sequence);
 }
 
+#if !defined(__APPLE__)
 std::vector<char> BuildAccelRetirePayload(
     const std::vector<uint64_t>& resource_ids) {
   std::vector<char> payload(resource_ids.size() * 8, 0);
@@ -41,7 +42,9 @@ std::vector<char> BuildAccelRetirePayload(
   }
   return payload;
 }
+#endif
 
+#if defined(__linux__)
 std::vector<char> BuildDmabufAnnouncePayload(uint64_t resource_id,
                                              uint64_t modifier,
                                              uint32_t stride,
@@ -53,5 +56,6 @@ std::vector<char> BuildDmabufAnnouncePayload(uint64_t resource_id,
   PutU32(&payload, 20, offset);
   return payload;
 }
+#endif
 
 }  // namespace sabine_osr

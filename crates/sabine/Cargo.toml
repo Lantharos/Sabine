@@ -24,7 +24,7 @@ sabine-runtime.workspace = true
 sabine-bridge.workspace = true
 sabine-host.workspace = true
 sabine-platform.workspace = true
-sabine-service.workspace = true
+sabine-service = { workspace = true, default-features = false }
 sabine-dialog.workspace = true
 bytemuck.workspace = true
 crossbeam-channel.workspace = true
@@ -52,6 +52,7 @@ serde = { workspace = true, features = ["derive"] }
 toml = { workspace = true, features = ["parse"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+wgpu = { workspace = true, features = ["vulkan", "gles"] }
 accesskit_unix.workspace = true
 ash.workspace = true
 glow.workspace = true
@@ -66,12 +67,13 @@ xdg-mime.workspace = true
 zbus = { workspace = true, features = ["proxy", "service"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
+wgpu = { workspace = true, features = ["dx12"] }
 accesskit_windows.workspace = true
 global-hotkey.workspace = true
 tray-icon.workspace = true
 uds_windows.workspace = true
 windows-core.workspace = true
-windows = { version = "0.62.2", features = [
+windows = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_System_DataExchange",
@@ -104,6 +106,7 @@ windows = { version = "0.62.2", features = [
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+wgpu = { workspace = true, features = ["metal"] }
 accesskit_macos.workspace = true
 shell-words = "1.1.1"
 objc2.workspace = true

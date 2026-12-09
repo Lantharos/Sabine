@@ -52,11 +52,12 @@ accesskit_windows = "0.35.3"
 ash = "0.38.0"
 bzip2 = "0.6.1"
 flate2 = "1.1.11"
-zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2", "deflate64", "bzip2", "lzma", "xz", "zstd"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
 tar = { version = "0.4.46", default-features = false }
 zstd = { version = "0.14.5", default-features = false }
 bytemuck = { version = "1.25.2", features = ["derive"] }
 cc = "1.13.0"
+cosmic-text = "0.19.0"
 crossbeam-channel = "0.5.17"
 ctrlc = "3.5.4"
 dirs = "7.0.0"
@@ -64,12 +65,11 @@ dunce = "1.0.5"
 embed-resource = "3.0.12"
 editpe = { version = "0.2.4", default-features = false, features = ["std"] }
 fontconfig = "0.11.0"
-futures-util = "0.3.34"
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 getrandom = "0.4.4"
 global-hotkey = "0.11.0"
 glyphon = { git = "https://github.com/grovesNL/glyphon", rev = "8c1c2abdac42b08a4d835022809cd0be13d7fe06" }
 glow = "0.18.0"
-icns = { version = "0.5.0", default-features = false, features = ["pngio"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "bmp", "ico"] }
 jiff = { version = "1.1.0", default-features = false, features = ["std"] }
 khronos-egl = { version = "6.0.0", features = ["dynamic"] }
@@ -114,8 +114,6 @@ dotenvy = "0.15.7"
 rustls = { version = "0.23.48", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 self-replace = "1.5.1"
 semver = "1.0.28"
-sha1 = "0.11.0"
-sha2 = "0.11.3"
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt", "rt-multi-thread", "sync", "time", "macros"] }
@@ -125,14 +123,13 @@ toml_edit = "0.25.21"
 ureq = { version = "3.6.0", default-features = false, features = ["gzip", "rustls-no-provider", "rustls-webpki-roots"] }
 base64 = "0.23.1"
 aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys", "alloc"] }
-ed25519-dalek = "3.0.0"
 url = "2.5.9"
 uds_windows = "1.2.1"
 wayland-backend = { version = "0.3.17", features = ["client_system"] }
 wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", features = ["client", "staging", "unstable"] }
 wayland-scanner = "0.31.11"
-wgpu = "31.0.1"
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl"] }
 winit = { git = "https://github.com/Lantharos/winit", rev = "a98b13fcbef6f8349137e01d6ce8900cd643bb60", default-features = false, features = ["wayland", "wayland-dlopen", "wayland-csd-adwaita"] }
 xdg-mime = "0.4.0"
 windows = "0.62.2"

@@ -38,7 +38,9 @@ pub use app::payload::{remove_app_payload, write_install_inventory};
 pub use app::sandbox::{Sandbox, SandboxSection, talk_target};
 pub use identity::{ICON_NAME, icon_png};
 pub use schelf::{StoreNotice, installed_by_store};
-pub use uninstall::{installer_guid, uninstall_system, uninstall_with_prompt};
+#[cfg(feature = "dialog")]
+pub use uninstall::uninstall_with_prompt;
+pub use uninstall::{installer_guid, uninstall_system};
 
 pub use app::registry::SabineService;
 pub use install::{

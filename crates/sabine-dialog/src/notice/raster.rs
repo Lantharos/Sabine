@@ -1,5 +1,6 @@
-use glyphon::cosmic_text::{Align, Scroll};
-use glyphon::{Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, SwashCache, Wrap};
+use cosmic_text::{
+    Align, Attrs, Buffer, Color, Family, FontSystem, Metrics, Scroll, Shaping, SwashCache, Wrap,
+};
 
 use crate::card::{Canvas, Measure, Rect};
 use crate::look::{Font, Rgba, Weight};
@@ -242,8 +243,8 @@ fn attrs(font: &Font) -> Attrs<'static> {
     Attrs::new()
         .family(Family::Name(font.family))
         .weight(match font.weight {
-            Weight::Regular => glyphon::Weight::NORMAL,
-            Weight::Semibold => glyphon::Weight::SEMIBOLD,
-            Weight::Bold => glyphon::Weight::BOLD,
+            Weight::Regular => cosmic_text::Weight::NORMAL,
+            Weight::Semibold => cosmic_text::Weight::SEMIBOLD,
+            Weight::Bold => cosmic_text::Weight::BOLD,
         })
 }

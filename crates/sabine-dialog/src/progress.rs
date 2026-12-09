@@ -363,7 +363,7 @@ fn draw_text(
     }
     TEXT_RENDERER.with(|renderer| {
         renderer.borrow_mut().draw_wrapped(
-            bytemuck::cast_slice_mut(buffer),
+            buffer,
             surface,
             (
                 position.0,

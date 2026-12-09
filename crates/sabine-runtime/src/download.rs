@@ -8,7 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use sha1::Sha1;
+use aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY;
 
 use crate::error::RuntimeError;
 use crate::types::{RuntimeInstallProgress, RuntimeInstallStep};
@@ -83,18 +83,22 @@ pub(crate) fn verify_with_progress(
     let mut last_report = Instant::now()
         .checked_sub(Duration::from_secs(1))
         .unwrap_or_else(Instant::now);
-    let actual = crate::digest::digest_reader::<Sha1>(std::fs::File::open(path)?, |read| {
-        read_total = read_total.saturating_add(read as u64);
-        if last_report.elapsed() >= Duration::from_millis(100) {
-            let portion = (read_total as f32 / size as f32).clamp(0.0, 1.0);
-            progress(RuntimeInstallProgress::new(
-                RuntimeInstallStep::Verifying,
-                Some(0.72 + portion * 0.05),
-                "Verifying runtime",
-            ));
-            last_report = Instant::now();
-        }
-    })?;
+    let actual = crate::digest::digest_reader(
+        &SHA1_FOR_LEGACY_USE_ONLY,
+        std::fs::File::open(path)?,
+        |read| {
+            read_total = read_total.saturating_add(read as u64);
+            if last_report.elapsed() >= Duration::from_millis(100) {
+                let portion = (read_total as f32 / size as f32).clamp(0.0, 1.0);
+                progress(RuntimeInstallProgress::new(
+                    RuntimeInstallStep::Verifying,
+                    Some(0.72 + portion * 0.05),
+                    "Verifying runtime",
+                ));
+                last_report = Instant::now();
+            }
+        },
+    )?;
     if !actual.eq_ignore_ascii_case(expected) {
         return Err(integrity_failed());
     }

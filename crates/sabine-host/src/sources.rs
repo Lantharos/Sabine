@@ -92,12 +92,7 @@ fn script_header(source: &str, constant: &str, script: &str) -> String {
 }
 
 pub(crate) fn host_source_fingerprint() -> String {
-    let mut hash = 0xcbf29ce484222325u64;
-    for (name, body) in HOST_FILES {
-        hash_bytes(&mut hash, name.as_bytes());
-        hash_bytes(&mut hash, &[0xff]);
-        hash_bytes(&mut hash, body);
-    }
+    let mut hash = HOST_FILES_HASH;
     for (_, _, _, script) in SCRIPTS {
         hash_bytes(&mut hash, script.as_bytes());
     }

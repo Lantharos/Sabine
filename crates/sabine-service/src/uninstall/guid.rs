@@ -1,8 +1,8 @@
 /// A stable GUID for `value`, so a Windows installer and Sabine agree on the
 /// codes of an app's package without storing them anywhere.
 pub fn installer_guid(value: &str) -> String {
-    use sha2::{Digest, Sha256};
-    let mut bytes: [u8; 16] = Sha256::digest(value.as_bytes())[..16]
+    use aws_lc_rs::digest::{SHA256, digest};
+    let mut bytes: [u8; 16] = digest(&SHA256, value.as_bytes()).as_ref()[..16]
         .try_into()
         .expect("SHA-256 prefix has a fixed length");
     bytes[6] = (bytes[6] & 0x0f) | 0x50;

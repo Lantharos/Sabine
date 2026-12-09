@@ -69,6 +69,25 @@ endif()
 if(NOT OS_WINDOWS)
   SET_EXECUTABLE_TARGET_PROPERTIES(sabine-host)
 endif()
+if(OS_LINUX)
+  target_compile_options(sabine-host PRIVATE
+    $<$<CONFIG:Release>:-ffunction-sections -fdata-sections -fvisibility=hidden>
+  )
+  target_link_options(sabine-host PRIVATE
+    $<$<CONFIG:Release>:-Wl,--gc-sections -Wl,-s>
+  )
+elseif(OS_MAC)
+  target_compile_options(sabine-host PRIVATE
+    $<$<CONFIG:Release>:-fvisibility=hidden>
+  )
+  target_link_options(sabine-host PRIVATE
+    $<$<CONFIG:Release>:-Wl,-dead_strip>
+  )
+elseif(OS_WINDOWS)
+  target_link_options(sabine-host PRIVATE
+    $<$<CONFIG:Release>:/OPT:REF /OPT:ICF>
+  )
+endif()
 target_include_directories(sabine-host PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}"
   "${CEF_ROOT}"

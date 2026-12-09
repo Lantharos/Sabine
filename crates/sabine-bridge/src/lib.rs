@@ -9,11 +9,13 @@
 //! - `sabine` — drives the C++ CEF OSR host and re-exports these types.
 //! - Apps depend on `sabine` (which re-exports the bridge surface).
 
+#[cfg(feature = "bindings")]
 mod bindings;
 mod bridge;
 mod commands;
 mod guest;
 
+#[cfg(feature = "bindings")]
 pub use bindings::{BridgeBindings, BridgeEvent, Bytes, TypedRequest, WithBody};
 pub use bridge::{
     BridgeCommand, BridgeCommandDescriptor, BridgeError, BridgeFuture, BridgeHandlers,

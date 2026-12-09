@@ -1,4 +1,4 @@
-use sha2::{Digest, Sha256};
+use aws_lc_rs::digest::{Algorithm, Context, SHA256};
 use std::{
     fs::{File, Metadata},
     io::{self, Read},
@@ -8,13 +8,18 @@ use std::{
 
 /// A short identifier for cache directories that every Sabine build computes
 /// identically, independent of the Rust toolchain that compiled it.
-#[derive(Default)]
-pub struct Fingerprint(Sha256);
+pub struct Fingerprint(Context);
+
+impl Default for Fingerprint {
+    fn default() -> Self {
+        Self(Context::new(&SHA256))
+    }
+}
 
 impl Fingerprint {
     pub fn path(mut self, path: &Path) -> Self {
         self.0.update(path.as_os_str().as_encoded_bytes());
-        self.0.update([0]);
+        self.0.update(&[0]);
         self
     }
 
@@ -28,14 +33,14 @@ impl Fingerprint {
             .modified()?
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default();
-        self.0.update(metadata.len().to_le_bytes());
-        self.0.update(modified.as_secs().to_le_bytes());
-        self.0.update(modified.subsec_nanos().to_le_bytes());
+        self.0.update(&metadata.len().to_le_bytes());
+        self.0.update(&modified.as_secs().to_le_bytes());
+        self.0.update(&modified.subsec_nanos().to_le_bytes());
         Ok(self)
     }
 
     pub fn finish(self) -> String {
-        hex(&self.0.finalize()[..8])
+        hex(&self.0.finish().as_ref()[..8])
     }
 }
 
@@ -47,21 +52,27 @@ pub fn random_hex(bytes: usize) -> io::Result<String> {
 }
 
 /// Lowercase hexadecimal, as release manifests and CEF's build index write digests.
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+pub fn hex(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
 }
 
 /// The hexadecimal digest of everything `reader` yields.
-pub(crate) fn digest_reader<D: Digest>(
+pub(crate) fn digest_reader(
+    algorithm: &'static Algorithm,
     mut reader: impl Read,
     mut on_read: impl FnMut(usize),
 ) -> io::Result<String> {
-    let mut digest = D::new();
+    let mut digest = Context::new(algorithm);
     let mut buffer = [0_u8; 64 * 1024];
     loop {
         let read = reader.read(&mut buffer)?;
         if read == 0 {
-            return Ok(hex(&digest.finalize()));
+            return Ok(hex(digest.finish().as_ref()));
         }
         digest.update(&buffer[..read]);
         on_read(read);
@@ -69,5 +80,5 @@ pub(crate) fn digest_reader<D: Digest>(
 }
 
 pub fn sha256_file(path: &Path) -> io::Result<String> {
-    digest_reader::<Sha256>(File::open(path)?, |_| {})
+    digest_reader(&SHA256, File::open(path)?, |_| {})
 }

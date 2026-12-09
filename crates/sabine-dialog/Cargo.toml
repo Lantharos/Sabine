@@ -14,9 +14,8 @@ authors.workspace = true
 [dependencies]
 sabine-runtime.workspace = true
 sabine-platform.workspace = true
-bytemuck.workspace = true
 serde_json.workspace = true
-glyphon.workspace = true
+cosmic-text.workspace = true
 image.workspace = true
 winit.workspace = true
 softbuffer.workspace = true

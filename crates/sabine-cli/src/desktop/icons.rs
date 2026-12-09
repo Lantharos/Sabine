@@ -123,31 +123,42 @@ pub fn embed_windows_icon(executable: &Path, ico: &Path) -> Result<(), String> {
 }
 
 pub fn stage_macos_icon(app_id: &str, icon_set: &Path, destination: &Path) -> Result<(), String> {
-    use icns::{IconFamily, IconType, PixelFormat};
-    let mut family = IconFamily::new();
-    let types = [
-        (16, IconType::RGB24_16x16),
-        (32, IconType::RGB24_32x32),
-        (32, IconType::RGBA32_16x16_2x),
-        (64, IconType::RGBA32_32x32_2x),
-        (128, IconType::RGBA32_128x128),
-        (256, IconType::RGBA32_128x128_2x),
-        (256, IconType::RGBA32_256x256),
-        (512, IconType::RGBA32_256x256_2x),
-        (512, IconType::RGBA32_512x512),
-        (1024, IconType::RGBA32_512x512_2x),
+    let entries: &[(u32, [u8; 4])] = &[
+        (16, *b"icp4"),
+        (32, *b"icp5"),
+        (32, *b"ic11"),
+        (64, *b"ic12"),
+        (128, *b"ic07"),
+        (256, *b"ic13"),
+        (256, *b"ic08"),
+        (512, *b"ic14"),
+        (512, *b"ic09"),
+        (1024, *b"ic10"),
     ];
-    for (size, kind) in types {
-        let source = icon_set.join(format!("{size}x{size}/apps/{app_id}.png"));
-        let image = load_raster(&source)?.into_rgba8();
-        let image = icns::Image::from_data(PixelFormat::RGBA, size, size, image.into_raw())
-            .map_err(|error| error.to_string())?;
-        family
-            .add_icon_with_type(&image, kind)
-            .map_err(|error| error.to_string())?;
+    let mut cached = std::collections::BTreeMap::<u32, Vec<u8>>::new();
+    for &(size, _) in entries {
+        if let std::collections::btree_map::Entry::Vacant(slot) = cached.entry(size) {
+            let source = icon_set.join(format!("{size}x{size}/apps/{app_id}.png"));
+            let bytes = fs::read(&source).map_err(|error| error.to_string())?;
+            slot.insert(bytes);
+        }
     }
-    let mut data = Vec::new();
-    family.write(&mut data).map_err(|error| error.to_string())?;
+    let total_len: usize = 8 + entries
+        .iter()
+        .map(|(size, _)| 8 + cached[size].len())
+        .sum::<usize>();
+    let total_len =
+        u32::try_from(total_len).map_err(|_| "macOS icon exceeds ICNS size limit".to_string())?;
+    let mut data = Vec::with_capacity(total_len as usize);
+    data.extend_from_slice(b"icns");
+    data.extend_from_slice(&total_len.to_be_bytes());
+    for &(size, tag) in entries {
+        let png = &cached[&size];
+        let chunk_len = (8 + png.len()) as u32;
+        data.extend_from_slice(&tag);
+        data.extend_from_slice(&chunk_len.to_be_bytes());
+        data.extend_from_slice(png);
+    }
     copy_bytes(&data, destination)
 }
 
@@ -254,6 +265,9 @@ pub fn load_raster(path: &Path) -> Result<DynamicImage, String> {
 }
 
 fn square_icon(image: &DynamicImage, size: u32) -> DynamicImage {
+    if image.width() == size && image.height() == size {
+        return image.clone();
+    }
     let image = image
         .resize(size, size, imageops::FilterType::Lanczos3)
         .into_rgba8();

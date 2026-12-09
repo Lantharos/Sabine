@@ -26,7 +26,7 @@ dunce.workspace = true
 editpe.workspace = true
 sabine-host.workspace = true
 sabine-runtime.workspace = true
-sabine-service.workspace = true
+sabine-service = { workspace = true, default-features = false }
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -35,7 +35,6 @@ getrandom.workspace = true
 image.workspace = true
 notify.workspace = true
 resvg.workspace = true
-icns.workspace = true
 toml.workspace = true
 toml_edit.workspace = true
 self-replace.workspace = true

@@ -40,12 +40,16 @@ struct AccelPaintMeta {
 void BuildAccelPayload(const std::string& guest_id,
                        const AccelPaintMeta& meta,
                        std::vector<char>* payload);
+#if !defined(__APPLE__)
 std::vector<char> BuildAccelRetirePayload(
     const std::vector<uint64_t>& resource_ids);
+#endif
+#if defined(__linux__)
 std::vector<char> BuildDmabufAnnouncePayload(uint64_t resource_id,
                                              uint64_t modifier,
                                              uint32_t stride,
                                              uint32_t offset);
+#endif
 
 }  // namespace sabine_osr
 

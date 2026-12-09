@@ -1,5 +1,6 @@
-use glyphon::cosmic_text::Align;
-use glyphon::{Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, SwashCache, Wrap};
+use cosmic_text::{
+    Align, Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, SwashCache, Wrap,
+};
 
 #[derive(Debug)]
 pub(crate) struct RasterText {
@@ -21,7 +22,7 @@ impl RasterText {
 
     pub(crate) fn draw_wrapped(
         &mut self,
-        pixels: &mut [u8],
+        pixels: &mut [u32],
         surface: (u32, u32),
         bounds: (i32, i32, u32, u32),
         text: &str,
@@ -58,29 +59,46 @@ impl RasterText {
 }
 
 pub(crate) fn blend_rect(
-    pixels: &mut [u8],
+    pixels: &mut [u32],
     surface: (u32, u32),
     rect: (i32, i32, u32, u32),
     color: [u8; 4],
 ) {
+    let source_alpha = u32::from(color[3]);
+    if source_alpha == 0 {
+        return;
+    }
     let (width, height) = surface;
     let (x, y, rect_width, rect_height) = rect;
     let x0 = x.max(0) as u32;
     let y0 = y.max(0) as u32;
-    let x1 = x.saturating_add_unsigned(rect_width).max(0) as u32;
-    let y1 = y.saturating_add_unsigned(rect_height).max(0) as u32;
-    let source_alpha = u32::from(color[3]);
-    for py in y0..y1.min(height) {
-        for px in x0..x1.min(width) {
-            let offset = ((py * width + px) * 4) as usize;
-            let pixel = &mut pixels[offset..offset + 4];
-            for (channel, source) in [color[2], color[1], color[0]].into_iter().enumerate() {
-                let destination = u32::from(pixel[channel]);
-                pixel[channel] = ((u32::from(source) * source_alpha
-                    + destination * (255 - source_alpha))
-                    / 255) as u8;
-            }
-            pixel[3] = 255;
+    let x1 = (x.saturating_add_unsigned(rect_width).max(0) as u32).min(width);
+    let y1 = (y.saturating_add_unsigned(rect_height).max(0) as u32).min(height);
+    if x0 >= x1 || y0 >= y1 {
+        return;
+    }
+    if source_alpha == 255 {
+        let word = (u32::from(color[0]) << 16) | (u32::from(color[1]) << 8) | u32::from(color[2]);
+        for py in y0..y1 {
+            let start = (py * width + x0) as usize;
+            let end = (py * width + x1) as usize;
+            pixels[start..end].fill(word);
+        }
+        return;
+    }
+    let inv_alpha = 255 - source_alpha;
+    let sr = u32::from(color[0]) * source_alpha;
+    let sg = u32::from(color[1]) * source_alpha;
+    let sb = u32::from(color[2]) * source_alpha;
+    for py in y0..y1 {
+        let row = (py * width) as usize;
+        for px in x0..x1 {
+            let pixel = &mut pixels[row + px as usize];
+            let under = *pixel;
+            let r = (sr + ((under >> 16) & 0xFF) * inv_alpha) / 255;
+            let g = (sg + ((under >> 8) & 0xFF) * inv_alpha) / 255;
+            let b = (sb + (under & 0xFF) * inv_alpha) / 255;
+            *pixel = (r << 16) | (g << 8) | b;
         }
     }
 }

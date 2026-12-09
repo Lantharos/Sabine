@@ -1,6 +1,6 @@
+use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::signature::{ED25519, ML_DSA_65, UnparsedPublicKey};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use sha2::{Digest, Sha256};
 
 const ED25519_PUBLIC: usize = 32;
 const PUBLIC: usize = ED25519_PUBLIC + 1952;
@@ -22,10 +22,7 @@ impl HybridKey {
 
     /// The key's id: the first 16 hex digits of the SHA-256 of its public key.
     pub fn id(&self) -> String {
-        Sha256::digest(self.0)[..8]
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect()
+        sabine_runtime::hex(&digest(&SHA256, &self.0).as_ref()[..8])
     }
 
     /// Whether `signature`, in base64, is this key's over `body`.

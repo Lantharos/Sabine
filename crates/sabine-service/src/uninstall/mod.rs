@@ -5,6 +5,7 @@
 
 mod apps;
 mod guid;
+#[cfg(feature = "dialog")]
 mod prompt;
 #[cfg(target_os = "windows")]
 mod running;
@@ -12,6 +13,7 @@ mod running;
 mod windows;
 
 pub use guid::installer_guid;
+#[cfg(feature = "dialog")]
 pub use prompt::uninstall_with_prompt;
 
 use crate::{SabineService, ServiceError, ServiceResult};

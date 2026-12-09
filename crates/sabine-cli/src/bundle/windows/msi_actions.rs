@@ -7,6 +7,18 @@ pub(in crate::bundle) fn stage(root: &Path, architecture: &str) -> Result<PathBu
     let directory = root.join("msi-actions");
     fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
     let dll = directory.join("sabine-msi.dll");
+    #[cfg(windows)]
+    if matches!(
+        (architecture, std::env::consts::ARCH),
+        ("x64", "x86_64") | ("ARM64", "aarch64")
+    ) {
+        fs::write(
+            &dll,
+            include_bytes!(concat!(env!("OUT_DIR"), "/sabine-msi.dll")),
+        )
+        .map_err(|error| error.to_string())?;
+        return Ok(dll);
+    }
     fs::write(
         directory.join("actions.cc"),
         include_str!("../../../native/msi_actions.cc"),
@@ -26,18 +38,6 @@ set_target_properties(sabine-msi PROPERTIES
 "#,
     )
     .map_err(|error| error.to_string())?;
-    #[cfg(windows)]
-    if matches!(
-        (architecture, std::env::consts::ARCH),
-        ("x64", "x86_64") | ("ARM64", "aarch64")
-    ) {
-        fs::write(
-            &dll,
-            include_bytes!(concat!(env!("OUT_DIR"), "/sabine-msi.dll")),
-        )
-        .map_err(|error| error.to_string())?;
-        return Ok(dll);
-    }
     if cfg!(windows) {
         let build = directory.join("build");
         let commands: [Vec<std::ffi::OsString>; 2] = [
