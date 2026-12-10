@@ -146,7 +146,11 @@ void SabineOsrHandler::HandleControlLine(
       parts[0] == "mouse_move" || parts[0] == "mouse_click" ||
       parts[0] == "mouse_wheel" || parts[0] == "mouse_navigation" ||
       parts[0] == "touch";
-  if (pointer_event) {
+  const bool over_page_popup =
+      popup_shown_ &&
+      popup_rect_.Contains(static_cast<int>(std::floor(pointer_x)),
+                           static_cast<int>(std::floor(pointer_y)));
+  if (pointer_event && !over_page_popup) {
     pointer_guest = guests_.TopmostAt(pointer_x, pointer_y);
     if (pointer_guest && pointer_guest->browser) {
       target_browser = pointer_guest->browser;

@@ -361,6 +361,9 @@ class SabineOsrHandler : public CefClient,
   int last_main_paint_width_ = 0;
   int last_main_paint_height_ = 0;
   CefRect popup_rect_;
+  // Whether the page's own popup, such as an open <select>, is showing. It
+  // draws above the guests, so the pointer reaches it before any guest.
+  bool popup_shown_ = false;
   int screen_origin_x_ = 0;
   int screen_origin_y_ = 0;
   double page_zoom_ = 1.0;

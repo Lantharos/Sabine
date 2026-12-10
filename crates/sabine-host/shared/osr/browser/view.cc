@@ -139,6 +139,7 @@ void SabineOsrHandler::OnPopupShow(CefRefPtr<CefBrowser> browser, bool show) {
     }
     return;
   }
+  popup_shown_ = show;
   if (!show) {
     transport_.Send(kPopupHidden, 0, 0, 0, 0, nullptr, 0);
   }
