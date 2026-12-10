@@ -90,13 +90,15 @@ impl SharedLaunch {
             .collect::<Vec<_>>();
         let mut environment = vec![
             format!("LD_LIBRARY_PATH={}", binary_dir.display()),
-            format!("AMD_DEBUG={}", crate::launch::browser::chromium_amd_debug()),
             format!(
                 "{}={}",
                 crate::launch::browser::DISPLAY_DIR_ENV,
                 socket_directory.display()
             ),
         ];
+        if let Some(amd_debug) = crate::launch::browser::chromium_amd_debug(runtime_dir) {
+            environment.push(format!("AMD_DEBUG={amd_debug}"));
+        }
         if let Ok(display) = std::env::var("WAYLAND_DISPLAY") {
             environment.push(format!("WAYLAND_DISPLAY={display}"));
         }

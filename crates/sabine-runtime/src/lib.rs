@@ -23,6 +23,12 @@ pub const MIN_CEF_MAJOR: u32 = 154;
 #[cfg(target_os = "linux")]
 pub const MIN_LINUX_SHARED_TEXTURE_CEF: [u32; 3] = [156, 0, 3];
 
+/// Older runtimes reject AMD DCC auxiliary pixmap planes on Linux
+/// (chromiumembedded/cef#4354), so Sabine passes `AMD_DEBUG=nodcc` until the
+/// runtime carries the backport.
+#[cfg(target_os = "linux")]
+pub const MIN_LINUX_AMD_DCC_CEF: [u32; 3] = [160, 0, 0];
+
 pub use digest::{Fingerprint, hex, random_hex, sha256_file};
 #[cfg(windows)]
 pub use discovery::paths::program_files;

@@ -108,7 +108,7 @@ Sabine follows the platform's own variables for folders, sessions and launches.
 | `APPIMAGE`, `APPDIR` | App, Linux | Set by the AppImage runtime. Sabine registers URL handlers, native messaging hosts and updates against the AppImage file instead of its temporary mount. |
 | `ZYPAK_BIN` | App, Linux | Inside a Flatpak-style sandbox, where Zypak lives. Sabine starts Chromium through it. |
 | `CHROME_DEVEL_SANDBOX` | Host, Linux | Read by Chromium: a root-owned setuid sandbox helper, for kernels without user namespaces. |
-| `AMD_DEBUG` | App, Linux | Passed to Chromium with `nodcc` added: Chromium can't share the buffers Mesa's AMD driver gives it with delta color compression, and no frame would reach the window. Your other options are kept. |
+| `AMD_DEBUG` | App, Linux | On CEF runtimes before 160, passed to Chromium with `nodcc` added so Mesa's AMD driver does not attach auxiliary delta color compression planes that older runtimes reject. On CEF 160 and later, passed through unchanged. |
 | `LD_LIBRARY_PATH` | App, Linux | Kept for Chromium, with the runtime's library folder in front. |
 | `HOME` | Everything, Linux and macOS | The base of the default folders above. |
 | `LOCALAPPDATA` | App, Service, Windows | Sabine's data folder, `%LOCALAPPDATA%\Sabine`, and browser profiles. |

@@ -34,8 +34,9 @@ const LINUX_GTK_VERSION: &str = "--gtk-version=3";
 #[cfg(target_os = "linux")]
 const LINUX_WEBGPU: [&str; 2] = ["--enable-unsafe-webgpu", "--use-webgpu-adapter=opengles"];
 
-/// Mesa's radeonsi gives the buffers Chromium hands each frame over in a layout with delta color
-/// compression, which Chromium can't use, so on AMD graphics no frame ever reaches the window.
+/// Older CEF runtimes reject the auxiliary delta color compression planes
+/// Mesa's radeonsi attaches to shared buffers (chromiumembedded/cef#4354), so
+/// on AMD graphics no frame ever reaches the window without `nodcc`.
 #[cfg(target_os = "linux")]
 const LINUX_AMD_DEBUG_NO_DCC: &str = "nodcc";
 
@@ -219,10 +220,18 @@ pub(crate) fn crash_environment(
     environment
 }
 
-/// `AMD_DEBUG` for Chromium, keeping whatever the app was started with.
+/// `AMD_DEBUG` for Chromium: adds `nodcc` only on runtimes before CEF 160
+/// (chromiumembedded/cef#4354), otherwise preserving whatever the app was
+/// started with.
 #[cfg(target_os = "linux")]
-pub(crate) fn chromium_amd_debug() -> String {
-    amd_debug_without_dcc(std::env::var("AMD_DEBUG").ok().as_deref())
+pub(crate) fn chromium_amd_debug(runtime_dir: &std::path::Path) -> Option<String> {
+    let existing = std::env::var("AMD_DEBUG").ok();
+    if sabine_runtime::runtime_version_at_least(runtime_dir, &sabine_runtime::MIN_LINUX_AMD_DCC_CEF)
+    {
+        existing.filter(|value| !value.trim().is_empty())
+    } else {
+        Some(amd_debug_without_dcc(existing.as_deref()))
+    }
 }
 
 #[cfg(target_os = "linux")]
