@@ -199,10 +199,12 @@ std::optional<Peer> VerifyPeer(int connection,
   const std::string directory = "/proc/" + std::to_string(credentials.pid);
   const Descriptor process(
       open(directory.c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC));
+  if (process.get() < 0) {
+    return std::nullopt;
+  }
   const std::string executable = LinkAt(process.get(), "exe");
   const std::string cgroup = UnifiedCgroup(ReadAt(process.get(), "cgroup"));
-  if (process.get() < 0 || executable.empty() ||
-      PidOf(pidfd.get()) != credentials.pid) {
+  if (executable.empty() || PidOf(pidfd.get()) != credentials.pid) {
     return std::nullopt;
   }
   const std::string registered =

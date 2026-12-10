@@ -39,6 +39,7 @@ constexpr char kAppIdSwitch[] = "sabine-app-id";
 constexpr char kProtocol[] = "SABINE-RUNTIME 1";
 constexpr int kListenFd = 3;
 constexpr size_t kRequestLimit = 1 << 20;
+constexpr int kMaxConcurrentConnections = 16;
 constexpr int kLingerMs = 30000;
 constexpr auto kCreateTimeout = std::chrono::seconds(15);
 constexpr timeval kReadTimeout = {5, 0};
@@ -151,8 +152,9 @@ bool ReadRequest(int connection, std::vector<std::string>* lines) {
              sizeof(kReadTimeout));
   std::string request;
   char buffer[16384];
-  while (request.size() < kRequestLimit &&
-         request.find("\n\n") == std::string::npos) {
+  size_t end = std::string::npos;
+  size_t searched = 0;
+  while (request.size() < kRequestLimit && end == std::string::npos) {
     ssize_t length = 0;
     do {
       length = recv(connection, buffer, sizeof(buffer), 0);
@@ -161,8 +163,11 @@ bool ReadRequest(int connection, std::vector<std::string>* lines) {
       return false;
     }
     request.append(buffer, static_cast<size_t>(length));
+    end = request.find("\n\n", searched);
+    if (end == std::string::npos && request.size() > 1) {
+      searched = request.size() - 1;
+    }
   }
-  const size_t end = request.find("\n\n");
   if (end == std::string::npos) {
     return false;
   }
@@ -261,15 +266,22 @@ void Listen() {
         close(connection);
         return;
       }
+      if (runtime.serving >= kMaxConcurrentConnections) {
+        close(connection);
+        continue;
+      }
       ++runtime.serving;
     }
-    Respond(connection);
-    close(connection);
-    {
-      std::lock_guard<std::mutex> lock(runtime.mutex);
-      --runtime.serving;
-    }
-    WindowsClosed();
+    std::thread([connection] {
+      Respond(connection);
+      close(connection);
+      {
+        Runtime& runtime = State();
+        std::lock_guard<std::mutex> lock(runtime.mutex);
+        --runtime.serving;
+      }
+      WindowsClosed();
+    }).detach();
   }
 }
 

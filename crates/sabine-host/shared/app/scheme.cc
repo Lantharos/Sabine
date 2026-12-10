@@ -37,7 +37,10 @@ std::optional<fs::path> ResolveAppFile(const fs::path& root,
     return std::nullopt;
   }
   if (fs::is_directory(file, error)) {
-    file /= "index.html";
+    file = fs::weakly_canonical(file / "index.html", error);
+    if (error || !Contains(root, file)) {
+      return std::nullopt;
+    }
   }
   if (!fs::is_regular_file(file, error)) {
     return std::nullopt;
@@ -171,6 +174,50 @@ class FileHandler : public CefResourceHandler {
   IMPLEMENT_REFCOUNTING(FileHandler);
 };
 
+std::string UrlOrigin(const std::string& url) {
+  CefURLParts parts;
+  if (!CefParseURL(url, parts)) {
+    return std::string();
+  }
+  const std::string scheme = CefString(&parts.scheme);
+  std::string origin = CefString(&parts.origin);
+  if ((scheme != "http" && scheme != "https" && scheme != kScheme) ||
+      origin.empty()) {
+    return std::string();
+  }
+  if (origin.back() == '/') {
+    origin.pop_back();
+  }
+  return origin;
+}
+
+bool FrameMatchesReader(CefRefPtr<CefFrame> frame,
+                        CefRefPtr<CefRequest> request,
+                        const std::string& reader) {
+  if (reader.empty()) {
+    return false;
+  }
+  CefRefPtr<CefFrame> current = frame;
+  while (current) {
+    const std::string url = current->GetURL().ToString();
+    if (!url.empty() && url != "about:blank") {
+      return UrlOrigin(url) == reader;
+    }
+    current = current->GetParent();
+  }
+  if (request) {
+    const std::string origin = request->GetHeaderByName("Origin").ToString();
+    if (!origin.empty()) {
+      return UrlOrigin(origin) == reader;
+    }
+    const std::string referrer = request->GetReferrerURL().ToString();
+    if (!referrer.empty()) {
+      return UrlOrigin(referrer) == reader;
+    }
+  }
+  return false;
+}
+
 class FileSchemeHandlerFactory : public CefSchemeHandlerFactory {
  public:
   FileSchemeHandlerFactory(std::optional<fs::path> root, std::string reader)
@@ -180,6 +227,9 @@ class FileSchemeHandlerFactory : public CefSchemeHandlerFactory {
                                        CefRefPtr<CefFrame> frame,
                                        const CefString& scheme_name,
                                        CefRefPtr<CefRequest> request) override {
+    if (!root_ && !FrameMatchesReader(frame, request, reader_)) {
+      return nullptr;
+    }
     return new FileHandler(root_, reader_);
   }
 

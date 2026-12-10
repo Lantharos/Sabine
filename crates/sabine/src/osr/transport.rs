@@ -97,7 +97,7 @@ pub(crate) fn authenticate(stream: &mut IpcStream, expected: &str) -> io::Result
         }
         received.push(byte[0]);
     }
-    if received == expected.as_bytes() {
+    if constant_time_eq(&received, expected.as_bytes()) {
         Ok(Authentication::Accepted)
     } else if received == HEALTH_PROBE {
         Ok(Authentication::Probe)
@@ -107,6 +107,17 @@ pub(crate) fn authenticate(stream: &mut IpcStream, expected: &str) -> io::Result
             "OSR authentication failed",
         ))
     }
+}
+
+fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut diff = 0_u8;
+    for (&a, &b) in left.iter().zip(right) {
+        diff |= a ^ b;
+    }
+    std::hint::black_box(diff) == 0
 }
 
 impl IpcEndpoint {

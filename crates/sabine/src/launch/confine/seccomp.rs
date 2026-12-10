@@ -17,7 +17,7 @@ const NATIVE: u32 = 0xc000_00b7;
 /// Calls no app needs that reach past its own processes: the kernel
 /// keyrings shared with your session, the kernel log, other processes'
 /// memory and memory placement, and accounting.
-const REFUSED: [libc::c_long; 13] = [
+const REFUSED: [libc::c_long; 16] = [
     libc::SYS_syslog,
     libc::SYS_acct,
     libc::SYS_quotactl,
@@ -31,6 +31,9 @@ const REFUSED: [libc::c_long; 13] = [
     libc::SYS_migrate_pages,
     libc::SYS_perf_event_open,
     libc::SYS_ptrace,
+    libc::SYS_process_vm_readv,
+    libc::SYS_process_vm_writev,
+    libc::SYS_userfaultfd,
 ];
 
 /// Terminal requests that type into, or take over, the terminal the app was
@@ -108,4 +111,26 @@ pub(super) fn apply() -> std::io::Result<()> {
         return Err(std::io::Error::last_os_error());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn filter_blocks_cross_process_memory_syscalls() {
+        let filter = program();
+        assert!(filter.len() < u16::MAX as usize);
+        for syscall in [
+            libc::SYS_ptrace,
+            libc::SYS_process_vm_readv,
+            libc::SYS_process_vm_writev,
+            libc::SYS_userfaultfd,
+        ] {
+            assert!(
+                filter.iter().any(|inst| inst.k == syscall as u32),
+                "seccomp filter missing syscall {syscall}"
+            );
+        }
+    }
 }
