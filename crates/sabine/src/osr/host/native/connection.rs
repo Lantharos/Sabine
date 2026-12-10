@@ -75,7 +75,7 @@ pub(super) fn start_parent_bridge_reader(
                 proxy.wake_up();
                 continue;
             }
-            if relay.forward(frame.to_bytes()) {
+            if relay.forward(frame) {
                 if sender.send(OsrHostEvent::FrozenPageMessaged).is_err() {
                     break;
                 }

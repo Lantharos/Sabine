@@ -129,13 +129,10 @@ impl OsrNativeHost {
                         proxy.wake_up();
                     }
                     let payload = notification_event_to_json(&event);
-                    relay.forward(Frame::encode(
-                        &format!(
-                            "SABINE_BRIDGE_EVENT\t\"{}\"\t{payload}",
-                            page_event_name(&event)
-                        ),
-                        None,
-                    ));
+                    relay.forward(Frame::line(format!(
+                        "SABINE_BRIDGE_EVENT\t\"{}\"\t{payload}",
+                        page_event_name(&event)
+                    )));
                     let mut output = std::io::stdout().lock();
                     let _ = writeln!(output, "{NOTIFICATION_EVENT_LINE}\t{payload}");
                     let _ = output.flush();

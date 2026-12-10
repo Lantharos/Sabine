@@ -207,13 +207,27 @@ fn shared_slot_is_mapped_once_and_released_after_use() {
     assert_eq!(second.rects[0].bytes(), &[9, 9, 9, 255]);
     drop(second);
 
-    let expected = "paint_release\t3\t1\npaint_release\t3\t1\n";
-    let mut released = vec![0_u8; expected.len()];
-    connection
-        .controls
-        .read_exact(&mut released)
-        .expect("release lines");
-    assert_eq!(String::from_utf8(released).unwrap(), expected);
+    let mut read_control = || {
+        let mut header = [0_u8; 12];
+        connection
+            .controls
+            .read_exact(&mut header)
+            .expect("control header");
+        assert_eq!(&header[0..4], b"SBC1");
+        let line_len = u32::from_le_bytes(header[4..8].try_into().unwrap()) as usize;
+        assert_eq!(
+            u32::from_le_bytes(header[8..12].try_into().unwrap()),
+            u32::MAX
+        );
+        let mut line = vec![0_u8; line_len];
+        connection
+            .controls
+            .read_exact(&mut line)
+            .expect("control line");
+        String::from_utf8(line).unwrap()
+    };
+    assert_eq!(read_control(), "paint_release\t3\t1");
+    assert_eq!(read_control(), "paint_release\t3\t1");
 }
 
 #[cfg(target_os = "linux")]

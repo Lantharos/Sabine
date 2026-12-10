@@ -40,16 +40,11 @@ pub(in crate::osr::host) fn bridge_response_line(
     format!("SABINE_BRIDGE_RESPONSE\t{browser_id}\t{request_id}\t{status}\t{payload}\n")
 }
 
-/// A successful answer carrying bytes, which the page receives beside
-/// `payload`.
-pub(in crate::osr::host) fn bridge_bytes_response(
+/// A successful answer whose bytes ride beside `payload`.
+pub(in crate::osr::host) fn bridge_bytes_response_line(
     browser_id: &str,
     request_id: &str,
     payload: &serde_json::Value,
-    body: &[u8],
-) -> Vec<u8> {
-    Frame::encode(
-        &format!("SABINE_BRIDGE_RESPONSE\t{browser_id}\t{request_id}\tok\t{payload}"),
-        Some(body),
-    )
+) -> String {
+    format!("SABINE_BRIDGE_RESPONSE\t{browser_id}\t{request_id}\tok\t{payload}")
 }

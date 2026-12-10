@@ -1,7 +1,7 @@
 #include "osr/transport/transport.h"
 
 #include <cstdio>
-#include <cstdlib>
+#include <cstring>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -18,11 +18,23 @@ namespace {
 
 constexpr size_t kMaxPendingBytes = 64 * 1024 * 1024;
 constexpr size_t kReadSize = 64 * 1024;
+constexpr size_t kRetainedPendingBytes = kReadSize * 4;
+constexpr char kControlMagic[4] = {'S', 'B', 'C', '1'};
+constexpr size_t kControlHeaderLen = 12;
+constexpr uint32_t kNoBody = 0xFFFFFFFFu;
 constexpr char kResizePrefix[] = "resize\t";
 constexpr char kMouseMovePrefix[] = "mouse_move\t";
 
 bool StartsWith(const std::string& line, const char* prefix) {
   return line.rfind(prefix, 0) == 0;
+}
+
+uint32_t ReadU32Le(const char* data) {
+  const auto* bytes = reinterpret_cast<const unsigned char*>(data);
+  return static_cast<uint32_t>(bytes[0]) |
+         (static_cast<uint32_t>(bytes[1]) << 8) |
+         (static_cast<uint32_t>(bytes[2]) << 16) |
+         (static_cast<uint32_t>(bytes[3]) << 24);
 }
 
 }  // namespace
@@ -58,7 +70,6 @@ void Transport::ReaderStopped() {
 void Transport::ReadControls() {
   std::string pending;
   size_t start = 0;
-  size_t searched = 0;
   CefRefPtr<LatestControl> move;
   std::vector<char> buffer(kReadSize);
   const auto fail = [this](const char* reason) {
@@ -72,48 +83,52 @@ void Transport::ReadControls() {
       return;
     }
     pending.append(buffer.data(), static_cast<size_t>(received));
-    size_t newline;
-    while ((newline = pending.find('\n', start + searched)) !=
-           std::string::npos) {
-      size_t line_start = start;
-      size_t consumed = newline + 1;
-      std::optional<std::string> body;
-      if (pending.compare(start, sizeof(sabine_bytes::kPrefix) - 1,
-                          sabine_bytes::kPrefix) == 0) {
-        const size_t length_start = start + sizeof(sabine_bytes::kPrefix) - 1;
-        const size_t tab = pending.find('\t', length_start);
-        char* end = nullptr;
-        const unsigned long long length =
-            std::strtoull(pending.c_str() + length_start, &end, 10);
-        if (tab >= newline || end == pending.c_str() + length_start ||
-            end != pending.c_str() + tab ||
-            length > sabine_bytes::kMaxBodyBytes) {
-          fail("a message carried malformed bytes");
-          return;
-        }
-        if (pending.size() - consumed < length) {
-          searched = newline - start;
-          break;
-        }
-        body.emplace(pending, consumed, length);
-        line_start = tab + 1;
-        consumed += length;
+    while (pending.size() - start >= kControlHeaderLen) {
+      const char* header = pending.data() + start;
+      if (std::memcmp(header, kControlMagic, sizeof(kControlMagic)) != 0) {
+        fail("invalid control frame magic");
+        return;
       }
-      std::string line(pending, line_start, newline - line_start);
-      start = consumed;
-      searched = 0;
+      const uint32_t line_len = ReadU32Le(header + 4);
+      const uint32_t body_len = ReadU32Le(header + 8);
+      const bool has_body = body_len != kNoBody;
+      const size_t body_bytes = has_body ? static_cast<size_t>(body_len) : 0;
+      if (has_body && body_bytes > sabine_bytes::kMaxBodyBytes) {
+        fail("a message carried more than 32 MiB");
+        return;
+      }
+      if (static_cast<size_t>(line_len) > kMaxPendingBytes ||
+          body_bytes > kMaxPendingBytes - static_cast<size_t>(line_len)) {
+        fail("a message exceeded 64 MiB");
+        return;
+      }
+      const size_t frame_len =
+          kControlHeaderLen + static_cast<size_t>(line_len) + body_bytes;
+      if (pending.size() - start < frame_len) {
+        if (start == 0 && pending.capacity() < frame_len) {
+          pending.reserve(frame_len);
+        }
+        break;
+      }
+      std::string line(pending, start + kControlHeaderLen, line_len);
+      std::optional<std::string> body;
+      if (has_body) {
+        body.emplace(pending, start + kControlHeaderLen + line_len, body_bytes);
+      }
+      start += frame_len;
       if (!DispatchControl(std::move(line), std::move(body), &move)) {
         return;
       }
     }
-    if (newline == std::string::npos) {
-      searched = pending.size() - start;
-    }
-    pending.erase(0, start);
-    start = 0;
-    if (pending.size() >= kMaxPendingBytes) {
-      fail("a message exceeded 64 MiB");
-      return;
+    if (start == pending.size()) {
+      pending.clear();
+      start = 0;
+      if (pending.capacity() > kRetainedPendingBytes) {
+        std::string().swap(pending);
+      }
+    } else if (start > 0) {
+      pending.erase(0, start);
+      start = 0;
     }
   }
 }

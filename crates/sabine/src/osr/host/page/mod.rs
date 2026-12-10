@@ -37,18 +37,15 @@ pub(super) struct BridgeRequest<'a> {
 
 impl<'a> BridgeRequest<'a> {
     fn parse(line: &'a str) -> Option<Self> {
-        let parts = line.splitn(6, '\t').collect::<Vec<_>>();
-        let [
-            "SABINE_BRIDGE_REQUEST",
-            browser_id,
-            request_id,
-            _,
-            command,
-            payload,
-        ] = parts[..]
-        else {
+        let mut parts = line.splitn(6, '\t');
+        if parts.next()? != "SABINE_BRIDGE_REQUEST" {
             return None;
-        };
+        }
+        let browser_id = parts.next()?;
+        let request_id = parts.next()?;
+        let _ = parts.next()?;
+        let command = parts.next()?;
+        let payload = parts.next()?;
         Some(Self {
             browser_id,
             request_id,

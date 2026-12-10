@@ -6,7 +6,7 @@ use super::BridgeRequest;
 #[cfg(not(target_os = "linux"))]
 use crate::clipboard::SystemClipboard;
 use crate::clipboard::{ClipboardContent, MAX_READ_BYTES, Selection};
-use crate::osr::host::events::{bridge_bytes_response, bridge_response_line};
+use crate::osr::host::events::{bridge_bytes_response_line, bridge_response_line};
 use crate::osr::host::native::OsrNativeHost;
 
 #[derive(Deserialize)]
@@ -111,12 +111,10 @@ impl OsrNativeHost {
                     return;
                 };
                 let sent = match content.and_then(|content| packed(&content)) {
-                    Ok((items, body)) => writer.send_bytes(bridge_bytes_response(
-                        &browser_id,
-                        &request_id,
-                        &items,
-                        &body,
-                    )),
+                    Ok((items, body)) => writer.send_bytes(
+                        bridge_bytes_response_line(&browser_id, &request_id, &items),
+                        body,
+                    ),
                     Err(error) => {
                         writer.send(bridge_response_line(&browser_id, &request_id, Err(error)))
                     }

@@ -1,11 +1,15 @@
 use std::{
     collections::VecDeque,
-    fmt::Write as _,
     io::{self, Write},
     sync::{Condvar, Mutex, MutexGuard},
 };
 
 use super::Wheel;
+use crate::bridge::frame::{Frame, MAX_BODY_BYTES};
+
+const CONTROL_MAGIC: [u8; 4] = *b"SBC1";
+const CONTROL_HEADER_LEN: usize = 12;
+const NO_BODY: u32 = u32::MAX;
 
 const MAX_QUEUED_CONTROLS: usize = 256;
 const MAX_QUEUED_BYTES: usize = 64 * 1024 * 1024;
@@ -14,6 +18,12 @@ const MAX_RELAYED_BYTES: usize = MAX_QUEUED_BYTES / 2;
 /// Messages at least this long go to the browser as they are, instead of
 /// being copied into the batch the writer sends.
 const UNBATCHED_BYTES: usize = 64 * 1024;
+const RETAINED_BATCH_BYTES: usize = UNBATCHED_BYTES * 4;
+
+pub(super) enum Release {
+    Accel(u64),
+    Paint { slot: u32, generation: u32 },
+}
 
 pub(super) struct ControlQueue {
     state: Mutex<ControlQueueState>,
@@ -25,7 +35,7 @@ struct ControlQueueState {
     messages: VecDeque<ControlMessage>,
     /// The frame slots the window let go of, which the browser takes back
     /// whatever else waits. They never count against the queue's limits.
-    releases: String,
+    releases: Vec<Release>,
     closed: bool,
     bytes: usize,
     error: Option<String>,
@@ -46,7 +56,7 @@ enum ControlMessage {
         line: String,
         coalescing_key: Option<ControlCoalescingKey>,
     },
-    Relayed(Vec<u8>),
+    Relayed(Frame),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -60,27 +70,79 @@ enum ControlCoalescingKey {
 #[derive(Default)]
 pub(super) struct Batch {
     messages: VecDeque<ControlMessage>,
-    releases: String,
+    releases: Vec<Release>,
     bytes: Vec<u8>,
 }
 
 impl Batch {
     pub(super) fn write_to(&mut self, stream: &mut impl Write) -> io::Result<()> {
         self.bytes.clear();
-        self.bytes.extend_from_slice(self.releases.as_bytes());
-        self.releases.clear();
+        for release in self.releases.drain(..) {
+            let mut line = [0_u8; 64];
+            let len = {
+                let mut cursor = io::Cursor::new(&mut line[..]);
+                match release {
+                    Release::Accel(token) => write!(cursor, "accel_release\t{token}"),
+                    Release::Paint { slot, generation } => {
+                        write!(cursor, "paint_release\t{slot}\t{generation}")
+                    }
+                }
+                .expect("release line fits in stack buffer");
+                cursor.position() as usize
+            };
+            write_frame(&mut self.bytes, stream, &line[..len], None)?;
+        }
         for message in self.messages.drain(..) {
-            let bytes = message.bytes();
-            if bytes.len() < UNBATCHED_BYTES {
-                self.bytes.extend_from_slice(bytes);
-                continue;
-            }
+            let (line, body) = message.parts();
+            write_frame(&mut self.bytes, stream, line, body)?;
+        }
+        if !self.bytes.is_empty() {
             stream.write_all(&self.bytes)?;
             self.bytes.clear();
-            stream.write_all(bytes)?;
         }
-        stream.write_all(&self.bytes)
+        if self.bytes.capacity() > RETAINED_BATCH_BYTES {
+            self.bytes.shrink_to(UNBATCHED_BYTES);
+        }
+        Ok(())
     }
+}
+
+fn encode_header(line_len: usize, body_len: Option<usize>) -> [u8; CONTROL_HEADER_LEN] {
+    let mut header = [0_u8; CONTROL_HEADER_LEN];
+    header[0..4].copy_from_slice(&CONTROL_MAGIC);
+    header[4..8].copy_from_slice(&(line_len as u32).to_le_bytes());
+    header[8..12].copy_from_slice(&body_len.map_or(NO_BODY, |len| len as u32).to_le_bytes());
+    header
+}
+
+fn write_frame(
+    buf: &mut Vec<u8>,
+    stream: &mut impl Write,
+    line: &[u8],
+    body: Option<&[u8]>,
+) -> io::Result<()> {
+    let line = line.strip_suffix(b"\n").unwrap_or(line);
+    let body_len = body.map(<[u8]>::len);
+    let header = encode_header(line.len(), body_len);
+    let frame_len = CONTROL_HEADER_LEN + line.len() + body_len.unwrap_or(0);
+    if frame_len < UNBATCHED_BYTES {
+        buf.extend_from_slice(&header);
+        buf.extend_from_slice(line);
+        if let Some(body) = body {
+            buf.extend_from_slice(body);
+        }
+        return Ok(());
+    }
+    buf.extend_from_slice(&header);
+    buf.extend_from_slice(line);
+    stream.write_all(buf)?;
+    buf.clear();
+    if let Some(body) = body
+        && !body.is_empty()
+    {
+        stream.write_all(body)?;
+    }
+    Ok(())
 }
 
 impl ControlQueue {
@@ -88,7 +150,7 @@ impl ControlQueue {
         Self {
             state: Mutex::new(ControlQueueState {
                 messages: VecDeque::new(),
-                releases: String::new(),
+                releases: Vec::new(),
                 closed: false,
                 bytes: 0,
                 error: None,
@@ -98,14 +160,22 @@ impl ControlQueue {
         }
     }
 
-    pub(super) fn push_relayed(&self, frame: Vec<u8>) -> Result<(), String> {
+    pub(super) fn push_relayed(&self, frame: Frame) -> Result<(), String> {
+        let body_len = frame.body.as_ref().map_or(0, Vec::len);
+        if body_len > MAX_BODY_BYTES {
+            return Err("control message body exceeds 32 MiB".to_string());
+        }
+        let len = frame.line.len().saturating_add(body_len);
+        if len > MAX_QUEUED_BYTES {
+            return Err("control message exceeds 64 MiB".to_string());
+        }
         let mut state = self.lock_open_state()?;
         while state.messages.len() >= MAX_RELAYED_CONTROLS
-            || (state.bytes > 0 && state.bytes + frame.len() > MAX_RELAYED_BYTES)
+            || (state.bytes > 0 && state.bytes + len > MAX_RELAYED_BYTES)
         {
             state = self.wait_for_space(state)?;
         }
-        state.bytes += frame.len();
+        state.bytes += len;
         state.messages.push_back(ControlMessage::Relayed(frame));
         drop(state);
         self.ready.notify_one();
@@ -154,14 +224,14 @@ impl ControlQueue {
         Ok(())
     }
 
-    pub(super) fn push_release(&self, release: std::fmt::Arguments<'_>) {
+    pub(super) fn push_release(&self, release: Release) {
         let Ok(mut state) = self.state.lock() else {
             return;
         };
         if state.closed {
             return;
         }
-        let _ = state.releases.write_fmt(release);
+        state.releases.push(release);
         drop(state);
         self.ready.notify_one();
     }
@@ -322,17 +392,18 @@ impl ControlQueueState {
 
 impl ControlMessage {
     fn len(&self) -> usize {
-        self.bytes().len()
+        let (line, body) = self.parts();
+        line.len() + body.map_or(0, <[u8]>::len)
     }
 
-    fn bytes(&self) -> &[u8] {
+    fn parts(&self) -> (&[u8], Option<&[u8]>) {
         match self {
             Self::Motion(line)
             | Self::Wheel { line, .. }
             | Self::TouchMove { line, .. }
             | Self::PenMove(line)
-            | Self::Ordered { line, .. } => line.as_bytes(),
-            Self::Relayed(frame) => frame,
+            | Self::Ordered { line, .. } => (line.as_bytes(), None),
+            Self::Relayed(frame) => (frame.line.as_bytes(), frame.body.as_deref()),
         }
     }
 
@@ -370,5 +441,80 @@ fn control_coalescing_key(line: &str) -> Option<ControlCoalescingKey> {
         "lifecycle" => Some(ControlCoalescingKey::Lifecycle),
         "resize" => Some(ControlCoalescingKey::Resize),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn decode_all(mut bytes: &[u8]) -> Vec<(String, Option<Vec<u8>>)> {
+        let mut out = Vec::new();
+        while !bytes.is_empty() {
+            assert!(bytes.len() >= CONTROL_HEADER_LEN);
+            assert_eq!(&bytes[0..4], &CONTROL_MAGIC);
+            let line_len = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+            let body_len = u32::from_le_bytes(bytes[8..12].try_into().unwrap());
+            bytes = &bytes[CONTROL_HEADER_LEN..];
+            let line = std::str::from_utf8(&bytes[..line_len]).unwrap().to_string();
+            bytes = &bytes[line_len..];
+            let body = if body_len == NO_BODY {
+                None
+            } else {
+                let len = body_len as usize;
+                let data = bytes[..len].to_vec();
+                bytes = &bytes[len..];
+                Some(data)
+            };
+            out.push((line, body));
+        }
+        out
+    }
+
+    #[test]
+    fn batch_writes_releases_lines_and_binary_bodies_as_sbc1_frames() {
+        let queue = ControlQueue::new();
+        queue.push_release(Release::Accel(7));
+        queue.push_release(Release::Paint {
+            slot: 2,
+            generation: 9,
+        });
+        queue.push_ordered("focus\t0\n".to_string()).unwrap();
+        queue.push_ordered("focus\t1\n".to_string()).unwrap();
+        queue
+            .push_relayed(Frame {
+                line: "SABINE_BRIDGE_EVENT\t\"empty\"\tnull".to_string(),
+                body: Some(Vec::new()),
+            })
+            .unwrap();
+        let big = vec![0xAB; UNBATCHED_BYTES + 128];
+        queue
+            .push_relayed(Frame {
+                line: "SABINE_BRIDGE_RESPONSE\t1\t2\tok\t{}".to_string(),
+                body: Some(big.clone()),
+            })
+            .unwrap();
+
+        let mut batch = Batch::default();
+        assert!(queue.take(&mut batch));
+        let mut wire = Vec::new();
+        batch.write_to(&mut wire).unwrap();
+
+        assert_eq!(
+            decode_all(&wire),
+            vec![
+                ("accel_release\t7".to_string(), None),
+                ("paint_release\t2\t9".to_string(), None),
+                ("focus\t1".to_string(), None),
+                (
+                    "SABINE_BRIDGE_EVENT\t\"empty\"\tnull".to_string(),
+                    Some(Vec::new())
+                ),
+                (
+                    "SABINE_BRIDGE_RESPONSE\t1\t2\tok\t{}".to_string(),
+                    Some(big)
+                ),
+            ]
+        );
     }
 }

@@ -10,7 +10,8 @@ use std::{
 };
 
 use super::transport::IpcStream;
-use queue::{Batch, ControlQueue};
+use crate::bridge::frame::Frame;
+use queue::{Batch, ControlQueue, Release};
 
 pub(crate) struct ControlWriter {
     queue: Arc<ControlQueue>,
@@ -38,7 +39,7 @@ impl ControlRelay {
 
     /// Forwards a message to the page, and returns whether the page is
     /// frozen and has to thaw to take it.
-    pub(crate) fn forward(&self, frame: Vec<u8>) -> bool {
+    pub(crate) fn forward(&self, frame: Frame) -> bool {
         let writer = self.writer.lock().ok().and_then(|current| current.clone());
         if let Some(writer) = writer {
             let _ = writer.finish_send(writer.queue.push_relayed(frame));
@@ -130,8 +131,11 @@ impl ControlWriter {
 
     /// Sends a message carrying bytes, waiting while the browser is behind,
     /// so it never runs on the window's thread.
-    pub(super) fn send_bytes(&self, frame: Vec<u8>) -> Result<(), String> {
-        self.finish_send(self.queue.push_relayed(frame))
+    pub(super) fn send_bytes(&self, line: String, body: Vec<u8>) -> Result<(), String> {
+        self.finish_send(self.queue.push_relayed(Frame {
+            line,
+            body: Some(body),
+        }))
     }
 
     pub(super) fn send_motion(&self, line: String) -> Result<(), String> {
@@ -156,14 +160,12 @@ impl ControlWriter {
 
     /// Gives the browser back the slot of an accelerated frame.
     pub(crate) fn release_accel(&self, token: u64) {
-        self.queue
-            .push_release(format_args!("accel_release\t{token}\n"));
+        self.queue.push_release(Release::Accel(token));
     }
 
     /// Gives the browser back a shared memory slot it painted into.
     pub(crate) fn release_paint(&self, slot: u32, generation: u32) {
-        self.queue
-            .push_release(format_args!("paint_release\t{slot}\t{generation}\n"));
+        self.queue.push_release(Release::Paint { slot, generation });
     }
 
     fn finish_send(&self, result: Result<(), String>) -> Result<(), String> {
