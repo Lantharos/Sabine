@@ -48,6 +48,18 @@ impl FrameBytes {
 pub(crate) enum OsrMessage {
     PaintBatch(OsrPaintBatch),
     AccelFrame(OsrAccelFrame),
+    /// A main-page frame presented directly into the browser host's
+    /// DirectComposition swapchain on Windows.
+    #[cfg(windows)]
+    MainDirect {
+        width: u32,
+        height: u32,
+        surface: Option<crate::osr::accel::SharedHandle>,
+    },
+    /// The browser host could not present directly into a DirectComposition
+    /// swapchain and fell back to shared textures.
+    #[cfg(windows)]
+    MainDirectFailed,
     /// The browser host let go of these shared textures, so their imports
     /// can go too.
     AccelRetired(Vec<u64>),

@@ -107,6 +107,20 @@ void SabineOsrHandler::OnAcceleratedPaint(CefRefPtr<CefBrowser> browser,
     browser->GetHost()->Invalidate(PET_VIEW);
     return;
   }
+#if defined(OS_WIN)
+  if (!guest && type == PET_VIEW && accelerated_.direct_present()) {
+    const AcceleratedPaint::DirectPresented direct = accelerated_.PresentDirect(
+        browser, info, *visible, transparent_background_);
+    if (direct == AcceleratedPaint::DirectPresented::kPresented) {
+      accelerated_.Shown();
+      CompleteResizeFrame(visible->width, visible->height);
+      return;
+    }
+    if (direct == AcceleratedPaint::DirectPresented::kDropped) {
+      return;
+    }
+  }
+#endif
   const AcceleratedPaint::Presented presented =
       accelerated_.Present(browser, type, dirtyRects, info, *target, *visible);
   if (presented == AcceleratedPaint::Presented::kDropped) {

@@ -122,6 +122,17 @@ void SabineOsrHandler::HandleControlLine(
         static_cast<uint32_t>(std::strtoul(parts[2].c_str(), nullptr, 10)));
     return;
   }
+#if defined(OS_WIN)
+  if (parts.size() >= 2 && parts[0] == "direct_present") {
+    const bool enabled = parts[1] == "1";
+    const bool rebind = parts.size() >= 3 && parts[2] == "rebind";
+    accelerated_.SetDirectPresent(enabled, rebind);
+    if (browser_) {
+      browser_->GetHost()->Invalidate(PET_VIEW);
+    }
+    return;
+  }
+#endif
   if (parts.empty() || !browser_) {
     return;
   }
@@ -170,6 +181,9 @@ void SabineOsrHandler::HandleControlLine(
     return;
   }
   if (parts[0] == "repaint") {
+#if defined(OS_WIN)
+    accelerated_.NotifyDirectOnNextFrame();
+#endif
     RepaintAll();
     return;
   }
@@ -208,6 +222,9 @@ void SabineOsrHandler::HandleControlLine(
     return;
   }
   if (parts[0] == "resize" && parts.size() >= 4) {
+#if defined(OS_WIN)
+    accelerated_.NotifyDirectOnNextFrame();
+#endif
     const int width = std::max(1, std::atoi(parts[1].c_str()));
     const int height = std::max(1, std::atoi(parts[2].c_str()));
     const float scale = std::max(0.25f, std::strtof(parts[3].c_str(), nullptr));

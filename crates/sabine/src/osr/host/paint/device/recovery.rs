@@ -50,6 +50,8 @@ impl OsrNativeHost {
         }
         self.gpu_recoveries.push_back(now);
         sabine_runtime::report_error("gpu", format!("Recreating the graphics device: {reason}"));
+        #[cfg(windows)]
+        self.reset_windows_direct();
         self.renderer = None;
         self.gpu_reconnect = Some(GpuReconnect {
             since: now,

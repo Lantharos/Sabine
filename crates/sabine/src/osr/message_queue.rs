@@ -125,6 +125,39 @@ impl MessageQueue {
                 }
                 RetainedMessage::new(OsrMessage::AccelFrame(incoming))
             }
+            #[cfg(windows)]
+            OsrMessage::MainDirect {
+                width,
+                height,
+                surface,
+            } => {
+                let queued = state
+                    .messages
+                    .iter_mut()
+                    .rev()
+                    .take_while(|queued| is_frame(&queued.message))
+                    .find_map(|queued| match &mut queued.message {
+                        OsrMessage::MainDirect {
+                            width,
+                            height,
+                            surface,
+                        } => Some((width, height, surface)),
+                        _ => None,
+                    });
+                if let Some((queued_width, queued_height, queued_surface)) = queued {
+                    *queued_width = width;
+                    *queued_height = height;
+                    if surface.is_some() {
+                        *queued_surface = surface;
+                    }
+                    return Queued::woken(queue_wake(&mut state));
+                }
+                RetainedMessage::new(OsrMessage::MainDirect {
+                    width,
+                    height,
+                    surface,
+                })
+            }
             message => RetainedMessage::new(message),
         };
         let bytes = message.bytes;
@@ -179,6 +212,10 @@ impl MessageQueue {
 }
 
 fn is_frame(message: &OsrMessage) -> bool {
+    #[cfg(windows)]
+    if matches!(message, OsrMessage::MainDirect { .. }) {
+        return true;
+    }
     matches!(
         message,
         OsrMessage::PaintBatch(_) | OsrMessage::AccelFrame(_)

@@ -2,6 +2,8 @@ mod connection;
 mod control;
 #[cfg(target_os = "linux")]
 mod direct;
+#[cfg(windows)]
+mod direct_windows;
 mod geometry;
 mod launch;
 #[cfg(target_os = "linux")]
@@ -63,6 +65,8 @@ pub(super) struct OsrNativeHost {
     pub(super) gpu_starts: Vec<std::thread::JoinHandle<()>>,
     #[cfg(target_os = "linux")]
     pub(super) direct: Option<direct::DirectPresenter>,
+    #[cfg(windows)]
+    pub(super) direct_windows: direct_windows::WindowsDirect,
     /// The pages of closed windows, kept until winit has destroyed the window
     /// itself, so the compositor's close animation still shows them.
     #[cfg(target_os = "linux")]
@@ -267,6 +271,8 @@ impl OsrNativeHost {
             gpu_starts: Vec::new(),
             #[cfg(target_os = "linux")]
             direct: None,
+            #[cfg(windows)]
+            direct_windows: direct_windows::WindowsDirect::default(),
             #[cfg(target_os = "linux")]
             closing_pages: Vec::new(),
             #[cfg(target_os = "linux")]

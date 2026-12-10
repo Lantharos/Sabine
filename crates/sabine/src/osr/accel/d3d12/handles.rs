@@ -19,7 +19,7 @@ unsafe impl Sync for SharedHandle {}
 
 impl SharedHandle {
     /// Takes ownership of a handle the browser host opened in this process.
-    fn adopt(value: u64) -> Self {
+    pub(crate) fn adopt(value: u64) -> Self {
         Self(HANDLE(value as *mut std::ffi::c_void))
     }
 

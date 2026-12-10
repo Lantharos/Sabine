@@ -58,8 +58,14 @@ pub(super) const KIND_PERMISSION_WITHDRAWN: u32 = 55;
 pub(super) const KIND_JS_DIALOG: u32 = 56;
 pub(super) const KIND_JS_DIALOG_CLOSED: u32 = 57;
 pub(super) const KIND_MENU_ACCELERATOR: u32 = 58;
+#[cfg(windows)]
+pub(super) const KIND_MAIN_DIRECT: u32 = 59;
 
 pub(super) fn is_paint_kind(kind: u32) -> bool {
+    #[cfg(windows)]
+    if kind == KIND_MAIN_DIRECT {
+        return true;
+    }
     matches!(
         kind,
         KIND_MAIN_ACCEL

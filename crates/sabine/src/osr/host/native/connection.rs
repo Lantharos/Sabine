@@ -45,5 +45,7 @@ impl OsrNativeHost {
         {
             self.surface_broker = None;
         }
+        #[cfg(windows)]
+        self.reset_windows_direct();
     }
 }

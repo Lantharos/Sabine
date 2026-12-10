@@ -58,4 +58,12 @@ std::vector<char> BuildDmabufAnnouncePayload(uint64_t resource_id,
 }
 #endif
 
+#if defined(_WIN32)
+std::vector<char> BuildMainDirectPayload(uint64_t surface_handle) {
+  std::vector<char> payload(8, 0);
+  PutU64(&payload, 0, surface_handle);
+  return payload;
+}
+#endif
+
 }  // namespace sabine_osr

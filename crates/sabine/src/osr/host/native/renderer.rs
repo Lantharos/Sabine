@@ -146,6 +146,8 @@ impl OsrNativeHost {
             self.relaunch_browser();
         }
         self.launch_child();
+        #[cfg(windows)]
+        self.sync_windows_direct();
         if kept_frames && self.main_surface.is_some() {
             self.present_rendered_surface("first_paint");
         } else {

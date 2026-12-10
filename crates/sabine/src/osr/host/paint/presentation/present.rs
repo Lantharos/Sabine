@@ -64,6 +64,10 @@ impl OsrNativeHost {
         if !self.hand_over_direct_presentation() {
             return false;
         }
+        #[cfg(windows)]
+        if !self.hand_over_windows_direct() {
+            return false;
+        }
         if std::mem::take(&mut self.effect_regions_dirty) {
             self.update_effect_regions();
         }
@@ -88,6 +92,8 @@ impl OsrNativeHost {
             sabine_runtime::report_error("render", format!("drawing the window failed: {error}"));
             return false;
         }
+        #[cfg(windows)]
+        self.apply_windows_direct_visual();
         self.note_main_frame_presented();
         if !self.page_in_subsurface() {
             self.note_window_frame();
@@ -96,7 +102,7 @@ impl OsrNativeHost {
         true
     }
 
-    fn note_main_frame_presented(&mut self) {
+    pub(in crate::osr::host) fn note_main_frame_presented(&mut self) {
         if !self.main_frame_presented && self.main_surface_ready() && self.loading.is_none() {
             self.main_frame_presented = true;
             crate::osr::host::trace_host(&self.config, "browser.first_paint");
@@ -190,7 +196,14 @@ impl OsrNativeHost {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
+impl OsrNativeHost {
+    fn page_in_subsurface(&self) -> bool {
+        self.direct_windows.shows_page()
+    }
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
 impl OsrNativeHost {
     fn page_in_subsurface(&self) -> bool {
         false

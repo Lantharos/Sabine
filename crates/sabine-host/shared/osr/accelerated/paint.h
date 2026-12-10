@@ -56,6 +56,17 @@ class AcceleratedPaint {
   void Enable(bool enabled) { enabled_ = enabled; }
   bool enabled() const { return enabled_; }
   bool failed() const { return failed_; }
+#if defined(OS_WIN)
+  enum class DirectPresented { kPresented, kDropped, kFallback };
+
+  void SetDirectPresent(bool enabled, bool rebind);
+  void NotifyDirectOnNextFrame() { direct_notify_needed_ = true; }
+  bool direct_present() const { return direct_present_ && !direct_failed_; }
+  DirectPresented PresentDirect(CefRefPtr<CefBrowser> browser,
+                                const CefAcceleratedPaintInfo& info,
+                                const CefRect& visible,
+                                bool transparent);
+#endif
 #if defined(OS_MAC)
   void UseSurfaceService(const std::string& service_name);
 #endif
@@ -171,6 +182,15 @@ class AcceleratedPaint {
   std::map<AcceleratedSurfaceKey, UnsettledFrame> unsettled_frames_;
   bool settle_pending_ = false;
   bool repaint_all_pending_ = false;
+#endif
+#if defined(OS_WIN)
+  bool direct_present_ = false;
+  bool direct_failed_ = false;
+  bool direct_notify_needed_ = true;
+  bool direct_resumed_accel_ = false;
+  uint64_t announced_direct_surface_id_ = 0;
+  int last_direct_width_ = 0;
+  int last_direct_height_ = 0;
 #endif
   AcceleratedDrop drop_;
 };

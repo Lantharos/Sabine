@@ -147,6 +147,7 @@ impl OsrNativeHost {
         }
         #[cfg(target_os = "windows")]
         {
+            self.attach_windows_direct(window.as_ref());
             self.taskbar.attach(&window);
             self.watch_cloaking(window.as_ref());
         }
@@ -292,6 +293,7 @@ impl OsrNativeHost {
         self.renderer_starting = false;
         #[cfg(windows)]
         {
+            self.detach_windows_direct();
             self.menus.detach_window();
             self.touch_keyboard.forget_window();
             self.forget_cloaking();

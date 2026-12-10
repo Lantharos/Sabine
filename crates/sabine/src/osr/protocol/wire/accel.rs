@@ -131,6 +131,30 @@ fn dmabuf_fits(dmabuf: &crate::osr::accel::Dmabuf) -> bool {
         && u64::from(dmabuf.offset) + stride * u64::from(dmabuf.height) <= size
 }
 
+#[cfg(windows)]
+pub(super) fn parse_main_direct(
+    width: u32,
+    height: u32,
+    payload: &[u8],
+) -> io::Result<crate::osr::protocol::OsrMessage> {
+    if payload.len() != 8 {
+        return Err(invalid("invalid direct presentation payload length"));
+    }
+    let handle = read_u64(&payload[0..8]);
+    if width == 0 && height == 0 && handle == 0 {
+        return Ok(crate::osr::protocol::OsrMessage::MainDirectFailed);
+    }
+    if width == 0 || height == 0 {
+        return Err(invalid("invalid direct presentation dimensions"));
+    }
+    let surface = (handle != 0).then(|| crate::osr::accel::SharedHandle::adopt(handle));
+    Ok(crate::osr::protocol::OsrMessage::MainDirect {
+        width,
+        height,
+        surface,
+    })
+}
+
 fn invalid(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }

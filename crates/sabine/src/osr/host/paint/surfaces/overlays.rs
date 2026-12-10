@@ -38,7 +38,7 @@ impl Overlays {
             .filter_map(|id| Some((id, *self.surfaces.get(id)?)))
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     pub(in crate::osr::host) fn is_empty(&self) -> bool {
         self.surfaces.is_empty()
     }

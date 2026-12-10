@@ -6,7 +6,7 @@ mod dmabuf;
 mod iosurface;
 
 #[cfg(windows)]
-pub(crate) use d3d12::{SharedHandles, adapter_luid};
+pub(crate) use d3d12::{SharedHandle, SharedHandles, adapter_luid};
 #[cfg(target_os = "linux")]
 pub(crate) use dmabuf::{Dmabuf, Dmabufs};
 #[cfg(target_os = "macos")]

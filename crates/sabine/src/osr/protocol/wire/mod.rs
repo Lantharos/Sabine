@@ -22,6 +22,8 @@ use std::sync::Arc;
 use accel::parse_accel_frame;
 #[cfg(target_os = "linux")]
 use accel::parse_dmabuf_announcement;
+#[cfg(windows)]
+use accel::parse_main_direct;
 #[cfg(any(windows, target_os = "linux"))]
 use accel::parse_retired_resources;
 use header::{read_header, read_i32, read_u32};
@@ -210,6 +212,8 @@ impl WireReader {
                 self.resources.attach(&mut frame, meta);
                 OsrMessage::AccelFrame(frame)
             }
+            #[cfg(windows)]
+            KIND_MAIN_DIRECT => parse_main_direct(width, height, &self.scratch)?,
             #[cfg(any(windows, target_os = "linux"))]
             KIND_ACCEL_RETIRE => {
                 let resource_ids = parse_retired_resources(&self.scratch)?;

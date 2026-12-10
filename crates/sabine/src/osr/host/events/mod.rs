@@ -194,6 +194,8 @@ impl OsrNativeHost {
         } else {
             "focus\t0\n"
         });
+        #[cfg(windows)]
+        self.sync_windows_direct();
     }
 
     fn browser_disconnected(&mut self) {

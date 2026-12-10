@@ -6,11 +6,103 @@
 
 #include <windows.h>
 
+#include "common/trace.h"
 #include "osr/accelerated/protocol.h"
 #include "osr/accelerated/share.h"
 #include "osr/accelerated/windows/d3d11_copy.h"
 
 namespace sabine_osr {
+
+void AcceleratedPaint::SetDirectPresent(bool enabled, bool rebind) {
+  if (!enabled) {
+    if (direct_present_) {
+      direct_present_ = false;
+      direct_resumed_accel_ = true;
+    }
+    return;
+  }
+  if (direct_failed_) {
+    const std::vector<char> payload = BuildMainDirectPayload(0);
+    transport_.Send(kMainDirect, 0, 0, 0, 0, payload.data(),
+                    static_cast<uint32_t>(payload.size()));
+    return;
+  }
+  direct_present_ = true;
+  direct_notify_needed_ = true;
+  if (rebind) {
+    announced_direct_surface_id_ = 0;
+  }
+}
+
+AcceleratedPaint::DirectPresented AcceleratedPaint::PresentDirect(
+    CefRefPtr<CefBrowser> browser,
+    const CefAcceleratedPaintInfo& info,
+    const CefRect& visible,
+    bool transparent) {
+  const int browser_id = browser->GetIdentifier();
+  const AcceleratedSurfaceKey surface{browser_id, false};
+  copied_captures_.erase(surface);
+
+  DirectD3d11Frame frame{};
+  const DirectPresentStatus status = PresentDirectD3d11Frame(
+      browser_id, info.shared_texture_handle, visible.x, visible.y,
+      static_cast<uint32_t>(visible.width),
+      static_cast<uint32_t>(visible.height), transparent, &frame);
+  RetireEverywhere(frame.retired_resource_ids);
+  if (status == DirectPresentStatus::kDropped) {
+    dropped_.Add(surface);
+    return DirectPresented::kDropped;
+  }
+  if (status == DirectPresentStatus::kUnsupported) {
+    direct_failed_ = true;
+    direct_present_ = false;
+    direct_resumed_accel_ = true;
+    const std::vector<char> payload = BuildMainDirectPayload(0);
+    transport_.Send(kMainDirect, 0, 0, 0, 0, payload.data(),
+                    static_cast<uint32_t>(payload.size()));
+    return DirectPresented::kFallback;
+  }
+
+  const bool need_announce = frame.surface_id != announced_direct_surface_id_;
+  const bool need_notify =
+      need_announce || direct_notify_needed_ || transport_.ResizeInFlight() ||
+      visible.width != last_direct_width_ ||
+      visible.height != last_direct_height_ || TraceEnabled();
+  if (need_notify) {
+    uint64_t remote_handle = 0;
+    if (need_announce) {
+      remote_handle =
+          transport_.parent_process().Duplicate(frame.surface_handle);
+      if (remote_handle == 0) {
+        direct_failed_ = true;
+        direct_present_ = false;
+        direct_resumed_accel_ = true;
+        const std::vector<char> payload = BuildMainDirectPayload(0);
+        transport_.Send(kMainDirect, 0, 0, 0, 0, payload.data(),
+                        static_cast<uint32_t>(payload.size()));
+        return DirectPresented::kFallback;
+      }
+    }
+    const std::vector<char> payload = BuildMainDirectPayload(remote_handle);
+    const bool sent =
+        transport_.Send(kMainDirect, static_cast<uint32_t>(visible.width),
+                        static_cast<uint32_t>(visible.height), 0, 0,
+                        payload.data(), static_cast<uint32_t>(payload.size()));
+    if (!sent) {
+      if (remote_handle != 0) {
+        transport_.parent_process().Close(remote_handle);
+      }
+      return DirectPresented::kDropped;
+    }
+    if (need_announce) {
+      announced_direct_surface_id_ = frame.surface_id;
+    }
+    last_direct_width_ = visible.width;
+    last_direct_height_ = visible.height;
+    direct_notify_needed_ = false;
+  }
+  return DirectPresented::kPresented;
+}
 
 bool AcceleratedPaint::Copy(const AcceleratedSurfaceKey& surface,
                             const DamageRegion& damage,

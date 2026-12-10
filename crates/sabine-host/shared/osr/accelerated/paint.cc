@@ -67,6 +67,12 @@ void AcceleratedPaint::RetireBrowser(int browser_id) {
 #if defined(OS_LINUX)
   unsettled_frames_.erase({browser_id, false});
 #endif
+#if defined(OS_WIN)
+  announced_direct_surface_id_ = 0;
+  last_direct_width_ = 0;
+  last_direct_height_ = 0;
+  direct_notify_needed_ = true;
+#endif
   RetireSurfaces(browser_id);
   copied_captures_.erase({browser_id, false});
   copied_captures_.erase({browser_id, true});
@@ -133,7 +139,15 @@ AcceleratedPaint::Presented AcceleratedPaint::Present(
   const AcceleratedSurfaceKey surface{browser->GetIdentifier(),
                                       type == PET_POPUP};
   DamageRegion damage;
-  if (FollowsCopiedCapture(surface, info.extra)) {
+#if defined(OS_WIN)
+  const bool force_whole = target.kind == kMainAccel && direct_resumed_accel_;
+  if (force_whole) {
+    direct_resumed_accel_ = false;
+  }
+#else
+  constexpr bool force_whole = false;
+#endif
+  if (!force_whole && FollowsCopiedCapture(surface, info.extra)) {
     for (const CefRect& rect : dirty_rects) {
       damage.Unite(PixelRegion{rect.x, rect.y, rect.width, rect.height});
     }

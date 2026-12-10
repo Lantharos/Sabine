@@ -10,21 +10,25 @@ use std::sync::{Arc, Mutex, Weak};
 
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::Win32::{
-    Foundation::HWND,
+    Foundation::{HANDLE, HWND},
     Graphics::DirectComposition::{
-        DCompositionCreateDevice2, IDCompositionDevice, IDCompositionTarget, IDCompositionVisual,
+        DCompositionCreateDevice2, IDCompositionDevice, IDCompositionRectangleClip,
+        IDCompositionTarget, IDCompositionVisual,
     },
 };
-use windows::core::Interface;
+use windows::core::{IUnknown, Interface};
 use winit::window::Window;
 
-/// A window's composition tree: media visuals beneath the page's swapchain.
+/// A window's composition tree: media visuals beneath the page's swapchain,
+/// and the direct browser swapchain visual above it when active.
 pub(crate) struct Composition {
     window: isize,
     device: IDCompositionDevice,
     _target: IDCompositionTarget,
     media: IDCompositionVisual,
     page: IDCompositionVisual,
+    direct: IDCompositionVisual,
+    direct_clip: IDCompositionRectangleClip,
 }
 
 // SAFETY: DirectComposition is free-threaded; every method may be called from
@@ -64,8 +68,12 @@ impl Composition {
             let root = device.CreateVisual()?;
             let media = device.CreateVisual()?;
             let page = device.CreateVisual()?;
+            let direct = device.CreateVisual()?;
+            let direct_clip = device.CreateRectangleClip()?;
+            direct.SetClip(&direct_clip)?;
             root.AddVisual(&media, false, None)?;
             root.AddVisual(&page, true, &media)?;
+            root.AddVisual(&direct, true, &page)?;
             target.SetRoot(&root)?;
             device.Commit()?;
             Ok(Self {
@@ -74,6 +82,8 @@ impl Composition {
                 _target: target,
                 media,
                 page,
+                direct,
+                direct_clip,
             })
         }
     }
@@ -90,6 +100,39 @@ impl Composition {
     /// The visual the renderer presents the page into.
     pub(crate) fn page(&self) -> *mut std::ffi::c_void {
         self.page.as_raw()
+    }
+
+    /// Imports a duplicated DirectComposition surface handle from the browser host.
+    pub(crate) fn import_surface(&self, handle: HANDLE) -> windows::core::Result<IUnknown> {
+        unsafe { self.device.CreateSurfaceFromHandle(handle) }
+    }
+
+    /// Shows `surface` in the direct visual above `page`, clipped to
+    /// `(width, height)` physical pixels. Caller must commit to apply.
+    pub(crate) fn show_direct(
+        &self,
+        surface: &IUnknown,
+        width: u32,
+        height: u32,
+    ) -> windows::core::Result<()> {
+        self.clip_direct(width, height)?;
+        unsafe { self.direct.SetContent(surface) }
+    }
+
+    /// Updates the direct visual's clip rectangle in physical pixels.
+    /// Caller must commit to apply.
+    pub(crate) fn clip_direct(&self, width: u32, height: u32) -> windows::core::Result<()> {
+        unsafe {
+            self.direct_clip.SetLeft2(0.0)?;
+            self.direct_clip.SetTop2(0.0)?;
+            self.direct_clip.SetRight2(width as f32)?;
+            self.direct_clip.SetBottom2(height as f32)
+        }
+    }
+
+    /// Clears the direct visual so `page` shows through. Caller must commit to apply.
+    pub(crate) fn hide_direct(&self) -> windows::core::Result<()> {
+        unsafe { self.direct.SetContent(None) }
     }
 
     pub(crate) fn commit(&self) {

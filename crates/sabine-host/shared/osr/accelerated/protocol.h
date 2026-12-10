@@ -13,6 +13,7 @@ constexpr uint32_t kGuestAccel = 26;
 constexpr uint32_t kAccelRetire = 39;
 constexpr uint32_t kAccelDmabuf = 45;
 constexpr uint32_t kAccelUnavailable = 46;
+constexpr uint32_t kMainDirect = 59;
 
 namespace sabine_osr {
 
@@ -49,6 +50,9 @@ std::vector<char> BuildDmabufAnnouncePayload(uint64_t resource_id,
                                              uint64_t modifier,
                                              uint32_t stride,
                                              uint32_t offset);
+#endif
+#if defined(_WIN32)
+std::vector<char> BuildMainDirectPayload(uint64_t surface_handle);
 #endif
 
 }  // namespace sabine_osr

@@ -285,6 +285,8 @@ impl OsrNativeHost {
         self.connection_deadline = None;
         self.main_surface = None;
         self.overlays.clear();
+        #[cfg(windows)]
+        self.reset_windows_direct();
         for renderer in [&mut self.renderer, &mut self.parked_renderer]
             .into_iter()
             .flatten()

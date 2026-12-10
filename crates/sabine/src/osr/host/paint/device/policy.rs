@@ -29,6 +29,8 @@ impl OsrNativeHost {
             return;
         }
         self.software_paint = true;
+        #[cfg(windows)]
+        self.reset_windows_direct();
         sabine_runtime::report_error(
             "gpu",
             format!("Painting without shared GPU frames: {reason}"),

@@ -109,7 +109,7 @@ impl OsrNativeHost {
                 self.paint_in_software("the window could not import the browser's frames");
             }
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", windows))]
         if installed.is_ok() && *image == ImageId::Main {
             self.note_main_frame_drawable();
         }

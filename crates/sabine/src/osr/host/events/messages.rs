@@ -42,6 +42,24 @@ impl OsrNativeHost {
                     self.release_accel_slot(frame.slot_token);
                 }
             }
+            #[cfg(windows)]
+            OsrMessage::MainDirect {
+                width,
+                height,
+                surface,
+            } => {
+                if self.accepts_paint() {
+                    self.note_page_frame();
+                    repaint.absorb(
+                        self.apply_paint(|host| host.update_main_direct(width, height, surface)),
+                    );
+                }
+            }
+            #[cfg(windows)]
+            OsrMessage::MainDirectFailed => {
+                self.direct_presentation_unavailable();
+                repaint.redraw = true;
+            }
             OsrMessage::AccelRetired(resource_ids) => {
                 for renderer in self
                     .renderer
