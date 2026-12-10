@@ -20,7 +20,7 @@ pub use desktop::{
 };
 pub use display::{Display, DisplayRect, DisplayWatcher, displays};
 #[cfg(target_os = "linux")]
-pub use linux::portal;
+pub use linux::{portal, session_bus, session_bus_builder, set_session_bus_address};
 pub use shortcut_inhibit::ShortcutInhibitor;
 #[cfg(target_os = "windows")]
 pub use shortcut_inhibit::SystemKey;

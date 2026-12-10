@@ -75,9 +75,9 @@ pulse.rules = [
 }
 
 /// Starts the app's playback-only sound server in its own runtime folder and
-/// points the app and everything it starts at it. Without `pipewire-pulse`
-/// the app plays no sound.
-pub(super) fn playback(folder: &Path) -> Option<PlaybackServer> {
+/// returns the environment override for child processes. Without
+/// `pipewire-pulse` the app plays no sound.
+pub(super) fn playback(folder: &Path) -> (Option<PlaybackServer>, (&'static str, String)) {
     let (server, address) = match start(folder) {
         Ok((server, socket)) => (Some(server), format!("unix:{}", socket.display())),
         Err(error) => {
@@ -88,10 +88,7 @@ pub(super) fn playback(folder: &Path) -> Option<PlaybackServer> {
             (None, NO_SERVER.to_string())
         }
     };
-    // SAFETY: the threads running before the app starts its windows read the
-    // environment through the standard library, which serializes with this.
-    unsafe { std::env::set_var(ADDRESS, address) };
-    server
+    (server, (ADDRESS, address))
 }
 
 fn start(folder: &Path) -> io::Result<(PlaybackServer, PathBuf)> {

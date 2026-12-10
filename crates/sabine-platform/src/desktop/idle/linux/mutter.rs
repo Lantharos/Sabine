@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use tokio::task::JoinHandle;
-use zbus::{Connection, Proxy, proxy::SignalStream};
+use zbus::{Proxy, proxy::SignalStream};
 
 use super::super::{IdleEvents, IdleState};
 
@@ -19,7 +19,7 @@ pub(crate) struct Watch {
 
 impl Watch {
     pub(crate) async fn start(threshold: Duration, events: IdleEvents) -> Result<Self, String> {
-        let bus = Connection::session()
+        let bus = crate::session_bus()
             .await
             .map_err(|error| error.to_string())?;
         let monitor = Proxy::new(&bus, SERVICE, PATH, SERVICE)

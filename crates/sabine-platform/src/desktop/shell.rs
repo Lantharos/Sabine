@@ -96,7 +96,7 @@ mod platform {
 
     impl<'a> OpenUri<'a> {
         async fn connect(requester: &'a Requester) -> zbus::Result<Self> {
-            let connection = Connection::session().await?;
+            let connection = crate::session_bus().await?;
             if let Some(app_id) = &requester.app_id {
                 let _ = portal::register_host_app(&connection, app_id).await;
             }

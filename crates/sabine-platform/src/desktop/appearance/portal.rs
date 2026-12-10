@@ -43,7 +43,7 @@ impl AppearanceWatcher {
         let state = Arc::new(Mutex::new(PortalAppearance::default()));
         let watched = Arc::clone(&state);
         let watch = crate::async_runtime().spawn(async move {
-            let Ok(connection) = Connection::session().await else {
+            let Ok(connection) = crate::session_bus().await else {
                 return;
             };
             let _ = watch(&connection, &watched, &wake).await;

@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use sabine_platform::{AppBadge, AppProgress};
 use tokio::sync::mpsc;
-use zbus::{Variant, connection, interface, object_server::SignalEmitter};
+use zbus::{Variant, interface, object_server::SignalEmitter};
 
 enum Change {
     Badge(Option<AppBadge>),
@@ -112,7 +112,7 @@ async fn serve(
     };
     let shown = Arc::clone(&entry.shown);
     let app_uri = entry.app_uri.clone();
-    let connection = connection::Builder::session()
+    let connection = sabine_platform::session_bus_builder()
         .serve_at(path.as_str(), entry)
         .build()
         .await?;

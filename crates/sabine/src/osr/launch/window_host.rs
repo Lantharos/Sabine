@@ -73,7 +73,7 @@ pub(crate) fn launch_process(
         #[cfg(target_os = "linux")]
         closing_windows: Vec::new(),
         #[cfg(target_os = "linux")]
-        _confinement: confinement,
+        confinement,
     };
     if !config.app_menu.is_empty() {
         process.bridge_emitter.set_app_menu(&config.app_menu);
@@ -186,6 +186,8 @@ fn spawn_window(
         url,
         activation_token,
         restoring,
+        #[cfg(target_os = "linux")]
+        process.confinement.as_ref(),
     )?;
     let dispatch = spawn_bridge_dispatch(
         &mut child,
@@ -218,6 +220,7 @@ fn spawn_osr_host_child(
     url: &str,
     activation_token: Option<String>,
     restoring: Option<String>,
+    #[cfg(target_os = "linux")] confinement: Option<&crate::launch::confine::Confinement>,
 ) -> SabineResult<std::process::Child> {
     let app_id = require_app_id(config)?;
     let mut body = serde_json::json!({
@@ -288,13 +291,18 @@ fn spawn_osr_host_child(
         .env_remove("DESKTOP_STARTUP_ID")
         .stderr(Stdio::piped());
     #[cfg(target_os = "linux")]
-    command
-        .env_remove(crate::window::restore::RESTORE_WINDOWS)
-        .envs(crate::launch::sound::app_environment(
-            app_id,
-            config.app_name.as_deref().unwrap_or(app_id),
-            config.sound_role,
-        ));
+    {
+        command
+            .env_remove(crate::window::restore::RESTORE_WINDOWS)
+            .envs(crate::launch::sound::app_environment(
+                app_id,
+                config.app_name.as_deref().unwrap_or(app_id),
+                config.sound_role,
+            ));
+        if let Some(confinement) = confinement {
+            confinement.apply_env(&mut command);
+        }
+    }
     prepare_bridge_command(&mut command);
     let mut child = spawn_child(command).map_err(|error| SabineError::CreationFailed {
         message: format!("failed to launch Sabine OSR host: {error}"),

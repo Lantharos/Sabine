@@ -64,7 +64,7 @@ async fn run_session(
     host: &ShortcutHost,
     events: &EventQueue,
 ) -> PortalResult<()> {
-    let connection = Connection::session().await?;
+    let connection = sabine_platform::session_bus().await?;
     ensure_shortcut_host_entry(&host.app_id, &host.name)?;
     portal::register_host_app(&connection, &host.app_id).await?;
     let shortcuts = portal::proxy(&connection, GLOBAL_SHORTCUTS).await?;

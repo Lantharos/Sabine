@@ -7,7 +7,7 @@ mod portal;
 
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
-use zbus::{Connection, fdo::DBusProxy, names::BusName};
+use zbus::{fdo::DBusProxy, names::BusName};
 
 use super::{Notification, NotificationEvent, NotificationEvents};
 use freedesktop::Freedesktop;
@@ -78,7 +78,7 @@ impl Service {
     /// Only a running notification server counts, so a desktop that merely
     /// lists one as activatable does not start it.
     async fn connect(app_id: &str) -> Result<Self, String> {
-        let connection = Connection::session()
+        let connection = crate::session_bus()
             .await
             .map_err(|error| error.to_string())?;
         let running = DBusProxy::new(&connection)

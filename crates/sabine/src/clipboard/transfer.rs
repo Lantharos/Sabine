@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use tokio::sync::OnceCell;
 use zbus::Variant;
-use zbus::{Connection, Fd, Proxy};
+use zbus::{Fd, Proxy};
 
 /// The type toolkits read the key from, and the name GTK 4.6 used for it.
 pub(crate) const TYPES: [&str; 2] = [
@@ -46,7 +46,7 @@ async fn portal() -> Option<&'static Proxy<'static>> {
     static PORTAL: OnceCell<Proxy<'static>> = OnceCell::const_new();
     PORTAL
         .get_or_try_init(|| async {
-            let connection = Connection::session().await?;
+            let connection = sabine_platform::session_bus().await?;
             Proxy::new(&connection, DOCUMENTS, DOCUMENTS_PATH, FILE_TRANSFER).await
         })
         .await

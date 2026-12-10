@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use futures_util::StreamExt;
 use sabine_platform::{TrayIcon, TrayMenuItem};
 use tokio::sync::mpsc;
-use zbus::{Connection, connection, fdo::DBusProxy, object_server::SignalEmitter};
+use zbus::{Connection, fdo::DBusProxy, object_server::SignalEmitter};
 
 use super::icon::{self, IconSource};
 use crate::desktop::{EventQueue, sanitize_id};
@@ -94,7 +94,7 @@ async fn serve(
         shown: Arc::clone(&shown),
         events: events.clone(),
     };
-    let connection = connection::Builder::session()
+    let connection = sabine_platform::session_bus_builder()
         .serve_at(ITEM_PATH, item)
         .serve_at(MENU_PATH, Menu::new(icon.id, events, &icon.menu))
         .build()

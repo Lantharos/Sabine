@@ -12,7 +12,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
-use zbus::{Connection, Fd, OwnedVariant, Proxy};
+use zbus::{Fd, OwnedVariant, Proxy};
 
 const DOCUMENTS: &str = "org.freedesktop.portal.Documents";
 const DOCUMENTS_PATH: &str = "/org/freedesktop/portal/documents";
@@ -74,7 +74,7 @@ struct Portal {
 
 impl Portal {
     async fn open() -> Result<Self, String> {
-        let connection = Connection::session().await.map_err(failed)?;
+        let connection = sabine_platform::session_bus().await.map_err(failed)?;
         let proxy = Proxy::new(&connection, DOCUMENTS, DOCUMENTS_PATH, DOCUMENTS)
             .await
             .map_err(failed)?;

@@ -48,7 +48,7 @@ impl Drop for Blocker {
 
 async fn session() -> zbus::Result<&'static Connection> {
     static SESSION: OnceCell<Connection> = OnceCell::const_new();
-    SESSION.get_or_try_init(Connection::session).await
+    SESSION.get_or_try_init(crate::session_bus).await
 }
 
 async fn inhibit_session(display: bool, reason: &str) -> zbus::Result<OwnedObjectPath> {

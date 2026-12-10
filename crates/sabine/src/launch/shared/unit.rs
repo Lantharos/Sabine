@@ -4,7 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use zbus::{Connection, Variant};
+use zbus::Variant;
 
 const SYSTEMD: &str = "org.freedesktop.systemd1";
 const SYSTEMD_PATH: &str = "/org/freedesktop/systemd1";
@@ -30,7 +30,7 @@ impl RuntimeUnit {
     /// Starts the runtime's socket and service as transient units, unless an
     /// earlier launch already did.
     pub(super) async fn start(&self) -> Result<(), String> {
-        let connection = Connection::session()
+        let connection = sabine_platform::session_bus()
             .await
             .map_err(|error| error.to_string())?;
         let mut command = vec![self.program.as_os_str().as_bytes().to_vec()];

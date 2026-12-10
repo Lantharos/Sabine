@@ -98,11 +98,21 @@ fn own_runtime_folder(app_id: &str) -> SabineResult<PathBuf> {
         })
 }
 
-/// What a confined app runs on while it lives: its filtered session bus and
-/// the sound server it plays through, which both end with the app.
+/// What a confined app runs on while it lives: its filtered session bus,
+/// playback-only sound server, and the environment overrides passed to every
+/// child process it spawns.
 pub(crate) struct Confinement {
     _bus: Option<SessionBus>,
     _sound: Option<PlaybackServer>,
+    env: Vec<(&'static str, String)>,
+}
+
+impl Confinement {
+    pub(crate) fn apply_env(&self, command: &mut std::process::Command) {
+        for (key, value) in &self.env {
+            command.env(key, value);
+        }
+    }
 }
 
 /// Confines the app to what its `[sandbox]` declares, when [`applies`] says
@@ -132,10 +142,14 @@ pub(crate) fn apply(
     }
     let app_id = crate::osr::launch::require_app_id(config)?;
     let own_folder = own_runtime_folder(app_id)?;
-    let bus = bus::filter(talk, own, &own_folder);
-    let sound = (!*microphone)
-        .then(|| sound::playback(&own_folder))
-        .flatten();
+    let (bus, mut env) = bus::filter(talk, own, &own_folder);
+    let sound = if !*microphone {
+        let (server, pulse_env) = sound::playback(&own_folder);
+        env.push(pulse_env);
+        server
+    } else {
+        None
+    };
     let program = std::env::current_exe()
         .ok()
         .and_then(|program| program.parent().map(Path::to_path_buf));
@@ -187,5 +201,6 @@ pub(crate) fn apply(
     Ok(Some(Confinement {
         _bus: bus,
         _sound: sound,
+        env,
     }))
 }

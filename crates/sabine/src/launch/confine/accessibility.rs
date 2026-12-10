@@ -42,10 +42,9 @@ pub(super) fn filtered(socket: &Path) -> Option<Vec<OsString>> {
     Some(arguments)
 }
 
-/// Points the app and everything it starts at its filtered accessibility bus.
-pub(super) fn point_at(socket: &Path) {
-    // SAFETY: as for the session bus, set before the app starts its windows.
-    unsafe { std::env::set_var(ADDRESS, format!("unix:path={}", socket.display())) };
+/// Environment override pointing child processes at the filtered accessibility bus.
+pub(super) fn env_entry(socket: &Path) -> (&'static str, String) {
+    (ADDRESS, format!("unix:path={}", socket.display()))
 }
 
 fn address() -> Option<String> {

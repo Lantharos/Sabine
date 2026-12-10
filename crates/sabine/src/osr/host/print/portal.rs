@@ -66,7 +66,7 @@ impl Prepared {
 
 impl Session {
     pub(super) async fn open(requester: &Requester) -> Result<Self, String> {
-        let connection = Connection::session().await.map_err(unavailable)?;
+        let connection = sabine_platform::session_bus().await.map_err(unavailable)?;
         if let Some(app_id) = &requester.app_id {
             portal::register_host_app(&connection, app_id)
                 .await

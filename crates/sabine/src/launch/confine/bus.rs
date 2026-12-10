@@ -55,13 +55,18 @@ pub(crate) struct SessionBus {
 }
 
 /// Starts the app's filtered session and accessibility buses in its own
-/// runtime folder and points the app and everything it starts at them.
+/// runtime folder and returns the environment overrides for child processes.
 /// Without `xdg-dbus-proxy`, the app and its children reach neither.
-pub(super) fn filter(talk: &[String], own: &[String], folder: &Path) -> Option<SessionBus> {
+pub(super) fn filter(
+    talk: &[String],
+    own: &[String],
+    folder: &Path,
+) -> (Option<SessionBus>, Vec<(&'static str, String)>) {
+    let mut env = Vec::with_capacity(2);
     let (bus, address) = match start(talk, own, folder) {
         Ok((bus, socket, accessibility)) => {
             if let Some(accessibility) = accessibility {
-                accessibility::point_at(&accessibility);
+                env.push(accessibility::env_entry(&accessibility));
             }
             (Some(bus), format!("unix:path={}", socket.display()))
         }
@@ -73,10 +78,9 @@ pub(super) fn filter(talk: &[String], own: &[String], folder: &Path) -> Option<S
             (None, NO_BUS.to_string())
         }
     };
-    // SAFETY: the threads running before the app starts its windows read the
-    // environment through the standard library, which serializes with this.
-    unsafe { std::env::set_var(ADDRESS, address) };
-    bus
+    sabine_platform::set_session_bus_address(address.clone());
+    env.push((ADDRESS, address));
+    (bus, env)
 }
 
 fn start(

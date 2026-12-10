@@ -103,7 +103,7 @@ pub struct SabineProcess {
     /// The filtered session bus and sound server of an app Sabine confines,
     /// which end with the app.
     #[cfg(target_os = "linux")]
-    pub(crate) _confinement: Option<crate::launch::confine::Confinement>,
+    pub(crate) confinement: Option<crate::launch::confine::Confinement>,
 }
 
 /// Identifier for a window opened via [`SabineProcess::open_window`].

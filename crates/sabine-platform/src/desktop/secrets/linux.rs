@@ -102,7 +102,7 @@ struct Keyring {
 
 impl Keyring {
     async fn open() -> Result<Self, String> {
-        let connection = Connection::session().await.map_err(unavailable)?;
+        let connection = crate::session_bus().await.map_err(unavailable)?;
         let service = Proxy::new(&connection, SERVICE, PATH, SERVICE_INTERFACE)
             .await
             .map_err(unavailable)?;
