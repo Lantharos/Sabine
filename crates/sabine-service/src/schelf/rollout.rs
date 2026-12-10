@@ -40,10 +40,9 @@ mod tests {
 
     #[test]
     fn an_installation_keeps_its_bucket() {
-        let directory = std::env::temp_dir().join(format!("sabine-rollout-{}", std::process::id()));
-        let first = bucket(&directory);
+        let directory = tempfile::tempdir().unwrap();
+        let first = bucket(directory.path());
         assert!(first < 100);
-        assert_eq!(bucket(&directory), first);
-        std::fs::remove_dir_all(directory).unwrap();
+        assert_eq!(bucket(directory.path()), first);
     }
 }

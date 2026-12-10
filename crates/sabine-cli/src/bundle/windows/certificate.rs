@@ -197,5 +197,5 @@ fn delete_key(provider_name: &HSTRING, container: &HSTRING) -> windows::core::Re
 }
 
 fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02X}")).collect()
+    sabine_runtime::hex(bytes).to_ascii_uppercase()
 }

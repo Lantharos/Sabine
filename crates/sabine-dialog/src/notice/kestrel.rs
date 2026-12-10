@@ -1,8 +1,6 @@
 //! Notices Kestrel draws as alerts of their own, in place of Sabine's
 //! window.
 
-use std::sync::mpsc;
-
 use sabine_platform::{KestrelAlert, KestrelAlertRole};
 
 use super::Notice;
@@ -31,18 +29,10 @@ pub(super) fn ask(notice: &Notice) -> Option<Option<usize>> {
         if chosen.is_none() || chosen != notice.logs_button {
             return Some(chosen);
         }
-        if let Err(error) = open_logs() {
+        if let Err(error) = diagnostics::open_logs_blocking() {
             message = error;
         }
     }
-}
-
-fn open_logs() -> Result<(), String> {
-    let (sender, opened) = mpsc::channel();
-    diagnostics::open_logs(move |result| {
-        let _ = sender.send(result);
-    })?;
-    opened.recv().map_err(|error| error.to_string())?
 }
 
 fn kestrel_role(role: Role) -> KestrelAlertRole {

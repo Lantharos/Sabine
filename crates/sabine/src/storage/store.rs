@@ -286,9 +286,7 @@ fn start_flusher(store: Weak<Inner>) -> crossbeam_channel::Sender<()> {
     changes
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|error| error.into_inner())
-}
+use crate::lock;
 
 #[cfg(test)]
 mod tests {

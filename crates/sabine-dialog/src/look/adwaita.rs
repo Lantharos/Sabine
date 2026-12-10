@@ -5,7 +5,7 @@ const FAMILY: &str = "Adwaita Sans";
 
 /// GNOME's alert dialog, which other desktops without a look of their own
 /// share.
-pub(super) fn style(scheme: &Scheme) -> Style {
+pub(super) fn style(scheme: Scheme) -> Style {
     let accent = scheme.accent.unwrap_or(GNOME_BLUE);
     let (ink, fill, red) = if scheme.dark {
         ([255, 255, 255], [0x36, 0x36, 0x3a], [0xff, 0x93, 0x8c])

@@ -64,10 +64,9 @@ impl Pasteboard for GeneralPasteboard {
         let pasteboard = NSPasteboard::generalPasteboard();
         pasteboard.clearContents();
         if let Some((_, uris)) = content.items().find(|(mime, _)| *mime == URI_LIST) {
-            let urls = String::from_utf8_lossy(uris)
-                .lines()
-                .filter(|line| !line.starts_with('#') && !line.trim().is_empty())
-                .filter_map(|line| NSURL::URLWithString(&NSString::from_str(line.trim())))
+            let text = String::from_utf8_lossy(uris);
+            let urls = super::content::uri_list_lines(&text)
+                .filter_map(|line| NSURL::URLWithString(&NSString::from_str(line)))
                 .map(ProtocolObject::<dyn NSPasteboardWriting>::from_retained)
                 .collect::<Vec<Retained<_>>>();
             if !urls.is_empty() && !pasteboard.writeObjects(&NSArray::from_retained_slice(&urls)) {

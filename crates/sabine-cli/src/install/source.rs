@@ -254,12 +254,12 @@ pub(crate) fn read_registered_app(id: &str) -> Result<SourceApp, String> {
     })
 }
 
-pub(crate) fn apps_root() -> Result<PathBuf, String> {
-    Ok(sabine_runtime::sabine_data_dir().join("apps"))
+pub(crate) fn apps_root() -> PathBuf {
+    sabine_runtime::sabine_data_dir().join("apps")
 }
 
 pub(crate) fn app_dir(id: &str) -> Result<PathBuf, String> {
-    Ok(apps_root()?.join(id))
+    Ok(apps_root().join(id))
 }
 
 #[cfg(target_os = "linux")]

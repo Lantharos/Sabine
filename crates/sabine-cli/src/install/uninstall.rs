@@ -67,12 +67,14 @@ pub fn run(target: Option<String>, system: bool, purge: bool) -> Result<ExitCode
         .forget_app(&id, &install)
         .map_err(|error| error.to_string())?;
     if bundle_install && !purge {
+        let app_bundle;
         let payload = if cfg!(target_os = "macos") {
-            install.join(format!("{id}.app"))
+            app_bundle = install.join(format!("{id}.app"));
+            app_bundle.as_path()
         } else {
-            install.clone()
+            install.as_path()
         };
-        sabine_service::remove_app_payload(&payload, &id).map_err(|error| error.to_string())?;
+        sabine_service::remove_app_payload(payload, &id).map_err(|error| error.to_string())?;
     } else if purge {
         remove_path(&install)?;
     }

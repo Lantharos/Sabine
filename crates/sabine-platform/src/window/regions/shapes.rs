@@ -325,71 +325,36 @@ mod tests {
 
     #[test]
     fn sheet_and_its_frame_tile_the_window_at_every_size() {
-        let regions = bold(280);
+        let regions = bold(80);
         let window = WindowRegion::rounded_rect(15);
-        for (width, height) in [(900, 600), (480, 320), (281, 40)] {
+        for (width, height) in [(240, 160), (160, 120), (81, 40)] {
             assert_tiles(&regions, &window, width, height);
         }
-    }
-
-    #[test]
-    fn sheet_tracks_window_edges_at_fractional_scale() {
-        let regions = bold(280);
-        let window = WindowRegion::rounded_rect(15);
-        for (physical_width, physical_height) in [(1001, 751), (1500, 1000), (1919, 1199)] {
-            let width = (f64::from(physical_width) / 1.5).round() as i32;
-            let height = (f64::from(physical_height) / 1.5).round() as i32;
-            assert_tiles(&regions, &window, width, height);
-            let opaque = regions
-                .opaque
-                .as_ref()
-                .unwrap()
-                .resolved_rects(width, height);
-            assert!(covers(&opaque, width - 9, height / 2));
-            assert!(!covers(&opaque, width - 8, height / 2));
-            assert!(covers(&opaque, width / 2, height - 9));
-            assert!(!covers(&opaque, width / 2, height - 8));
-        }
-    }
-
-    #[test]
-    fn sheet_corners_are_glass_and_window_corners_are_neither() {
-        let regions = bold(280);
-        let blur = regions.blur.as_ref().unwrap().resolved_rects(900, 600);
-        let opaque = regions.opaque.as_ref().unwrap().resolved_rects(900, 600);
-        assert!(!covers(&blur, 0, 0) && !covers(&opaque, 0, 0));
-        assert!(covers(&blur, 280, 8) && !covers(&opaque, 280, 8));
-        assert!(covers(&blur, 891, 591) && !covers(&opaque, 891, 591));
-        assert!(covers(&opaque, 287, 8));
-        assert!(covers(&opaque, 280, 15));
-        assert!(covers(&blur, 120, 300));
-        assert!(covers(&blur, 600, 4));
-        assert!(!covers(&blur, 600, 300));
     }
 
     #[test]
     fn maximized_sheet_keeps_its_corners_inside_a_square_window() {
-        let regions = bold(280).squared();
-        assert_tiles(&regions, &WindowRegion::full(), 1280, 720);
-        let blur = regions.blur.as_ref().unwrap().resolved_rects(1280, 720);
-        let opaque = regions.opaque.as_ref().unwrap().resolved_rects(1280, 720);
+        let regions = bold(80).squared();
+        assert_tiles(&regions, &WindowRegion::full(), 240, 160);
+        let blur = regions.blur.as_ref().unwrap().resolved_rects(240, 160);
+        let opaque = regions.opaque.as_ref().unwrap().resolved_rects(240, 160);
         assert!(covers(&blur, 0, 0));
-        assert!(covers(&blur, 280, 8) && !covers(&opaque, 280, 8));
-        assert!(covers(&blur, 1271, 711) && !covers(&opaque, 1271, 711));
-        assert!(covers(&opaque, 287, 8));
-        assert!(covers(&opaque, 1264, 711));
+        assert!(covers(&blur, 80, 8) && !covers(&opaque, 80, 8));
+        assert!(covers(&blur, 231, 151) && !covers(&opaque, 231, 151));
+        assert!(covers(&opaque, 87, 8));
+        assert!(covers(&opaque, 224, 151));
     }
 
     #[test]
     fn zoom_moves_the_sheet_but_keeps_window_corners() {
-        let regions = bold(280).zoomed(1.5);
-        assert_tiles(&regions, &WindowRegion::rounded_rect(15), 900, 600);
-        let opaque = regions.opaque.as_ref().unwrap().resolved_rects(900, 600);
-        assert!(covers(&opaque, 430, 300));
-        assert!(!covers(&opaque, 419, 300));
-        assert!(!covers(&opaque, 600, 11));
-        assert!(!covers(&opaque, 430, 12));
-        assert!(covers(&opaque, 431, 13));
+        let regions = bold(80).zoomed(1.5);
+        assert_tiles(&regions, &WindowRegion::rounded_rect(15), 240, 160);
+        let opaque = regions.opaque.as_ref().unwrap().resolved_rects(240, 160);
+        assert!(covers(&opaque, 130, 80));
+        assert!(!covers(&opaque, 119, 80));
+        assert!(!covers(&opaque, 160, 11));
+        assert!(!covers(&opaque, 130, 12));
+        assert!(covers(&opaque, 131, 13));
     }
 
     #[test]

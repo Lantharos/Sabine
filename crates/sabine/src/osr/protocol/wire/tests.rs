@@ -111,10 +111,10 @@ fn slot_memory(pixels: &[u8]) -> OwnedFd {
     }
     #[cfg(not(target_os = "linux"))]
     {
-        let path = std::env::temp_dir().join(format!("sabine-wire-slot-{}", std::process::id()));
-        std::fs::write(&path, pixels).expect("slot contents");
-        let file = std::fs::File::open(&path).expect("slot file");
-        std::fs::remove_file(&path).expect("unlink slot");
+        use std::io::Seek;
+        let mut file = tempfile::tempfile().expect("slot file");
+        file.write_all(pixels).expect("slot contents");
+        file.rewind().expect("rewind slot");
         file.into()
     }
 }

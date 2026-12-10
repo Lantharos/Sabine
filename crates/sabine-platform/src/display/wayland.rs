@@ -47,7 +47,7 @@ impl DisplayWatcher {
                 thread: None,
             };
         };
-        let wake_stop = Some((connection.clone(), queue.handle()));
+        let wake_stop = Some((connection, queue.handle()));
         let thread_stopped = Arc::clone(&stopped);
         let thread = thread::Builder::new()
             .name("sabine-displays".into())

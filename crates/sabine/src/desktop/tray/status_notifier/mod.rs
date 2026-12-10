@@ -5,7 +5,7 @@ mod item;
 mod menu;
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 
 use futures_util::StreamExt;
 use sabine_platform::{TrayIcon, TrayMenuItem};
@@ -179,6 +179,4 @@ async fn pixmap(source: Option<IconSource>) -> Pixmap {
         .unwrap_or_else(|_| icon::load(None).into_pixmap())
 }
 
-fn lock(shown: &Mutex<Shown>) -> MutexGuard<'_, Shown> {
-    shown.lock().unwrap_or_else(|error| error.into_inner())
-}
+use crate::lock;

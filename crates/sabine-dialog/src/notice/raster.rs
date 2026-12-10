@@ -42,14 +42,21 @@ impl Raster {
         }
     }
 
-    fn shape(&mut self, text: &str, font: &Font, scale: f32, width: Option<f32>) -> Buffer {
+    fn shape(
+        &mut self,
+        text: &str,
+        font: &Font,
+        scale: f32,
+        width: Option<f32>,
+        align: Option<Align>,
+    ) -> Buffer {
         let mut buffer = Buffer::new(
             &mut self.fonts,
             Metrics::new(font.size * scale, font.line * scale),
         );
         buffer.set_size(width.map(|width| width * scale), None);
         buffer.set_wrap(Wrap::WordOrGlyph);
-        buffer.set_text(text, &attrs(font), Shaping::Advanced, None);
+        buffer.set_text(text, &attrs(font), Shaping::Advanced, align);
         buffer.shape_until_scroll(&mut self.fonts, false);
         buffer
     }
@@ -57,14 +64,14 @@ impl Raster {
 
 impl Measure for Raster {
     fn width(&mut self, text: &str, font: &Font) -> f32 {
-        self.shape(text, font, 1.0, None)
+        self.shape(text, font, 1.0, None, None)
             .layout_runs()
             .map(|run| run.line_w)
             .fold(0.0, f32::max)
     }
 
     fn height(&mut self, text: &str, font: &Font, width: f32) -> f32 {
-        self.shape(text, font, 1.0, Some(width))
+        self.shape(text, font, 1.0, Some(width), None)
             .layout_runs()
             .count() as f32
             * font.line
@@ -86,19 +93,24 @@ impl Frame<'_> {
         color: Rgba,
         scroll: f32,
     ) -> f32 {
-        let mut buffer = self.raster.shape(text, font, self.scale, Some(rect.width));
+        let mut buffer = self
+            .raster
+            .shape(text, font, self.scale, Some(rect.width), None);
         let content = buffer
             .layout_runs()
             .map(|run| run.line_top + run.line_height)
             .fold(0.0, f32::max)
             / self.scale;
         let max_scroll = (content - rect.height).max(0.0);
-        buffer.set_scroll(Scroll::new(0, scroll.min(max_scroll) * self.scale, 0.0));
-        buffer.set_size(
-            Some(rect.width * self.scale),
-            Some(rect.height * self.scale),
-        );
-        buffer.shape_until_scroll(&mut self.raster.fonts, false);
+        let clamped_scroll = scroll.min(max_scroll);
+        if clamped_scroll > 0.0 {
+            buffer.set_scroll(Scroll::new(0, clamped_scroll * self.scale, 0.0));
+            buffer.set_size(
+                Some(rect.width * self.scale),
+                Some(rect.height * self.scale),
+            );
+            buffer.shape_until_scroll(&mut self.raster.fonts, false);
+        }
         self.draw_buffer(&mut buffer, rect, color);
         max_scroll
     }
@@ -139,21 +151,55 @@ impl Frame<'_> {
 
 impl Canvas for Frame<'_> {
     fn rect(&mut self, rect: Rect, radius: f32, color: Rgba) {
+        if color[3] == 0 {
+            return;
+        }
         let (left, top, right, bottom) = self.physical(rect);
+        let x0 = left.max(0);
+        let y0 = top.max(0);
+        let x1 = right.min(self.size.0 as i32);
+        let y1 = bottom.min(self.size.1 as i32);
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
         let radius = (radius * self.scale)
             .min((right - left) as f32 * 0.5)
             .min((bottom - top) as f32 * 0.5);
+        if radius <= 0.0 {
+            if color[3] == 255 {
+                let fill = word(color);
+                for y in y0..y1 {
+                    let row = (y as u32 * self.size.0) as usize;
+                    self.pixels[row + x0 as usize..row + x1 as usize].fill(fill);
+                }
+            } else {
+                let rgb = [color[0], color[1], color[2]];
+                for y in y0..y1 {
+                    for x in x0..x1 {
+                        blend(self.pixels, self.size, x, y, rgb, color[3]);
+                    }
+                }
+            }
+            return;
+        }
         let rgb = [color[0], color[1], color[2]];
-        for y in top.max(0)..bottom.min(self.size.1 as i32) {
+        let bounds = (left as f32, top as f32, right as f32, bottom as f32);
+        let opaque = color[3] == 255;
+        let fill = word(color);
+        let inset_top = (bounds.1 + radius).ceil() as i32;
+        let inset_bottom = (bounds.3 - radius).floor() as i32;
+        for y in y0..y1 {
+            if opaque && y >= inset_top && y < inset_bottom {
+                let row = (y as u32 * self.size.0) as usize;
+                self.pixels[row + x0 as usize..row + x1 as usize].fill(fill);
+                continue;
+            }
             let center_y = y as f32 + 0.5;
-            for x in left.max(0)..right.min(self.size.0 as i32) {
-                let coverage = corner_coverage(
-                    x as f32 + 0.5,
-                    center_y,
-                    (left as f32, top as f32, right as f32, bottom as f32),
-                    radius,
-                );
-                if coverage > 0.0 {
+            for x in x0..x1 {
+                let coverage = corner_coverage(x as f32 + 0.5, center_y, bounds, radius);
+                if coverage >= 1.0 && opaque {
+                    self.pixels[(y as u32 * self.size.0 + x as u32) as usize] = fill;
+                } else if coverage > 0.0 {
                     let alpha = (f32::from(color[3]) * coverage).round() as u8;
                     blend(self.pixels, self.size, x, y, rgb, alpha);
                 }
@@ -182,13 +228,10 @@ impl Canvas for Frame<'_> {
     }
 
     fn text(&mut self, rect: Rect, text: &str, font: &Font, color: Rgba, centered: bool) {
-        let mut buffer = self.raster.shape(text, font, self.scale, Some(rect.width));
-        if centered {
-            for line in &mut buffer.lines {
-                line.set_align(Some(Align::Center));
-            }
-            buffer.shape_until_scroll(&mut self.raster.fonts, false);
-        }
+        let align = centered.then_some(Align::Center);
+        let mut buffer = self
+            .raster
+            .shape(text, font, self.scale, Some(rect.width), align);
         self.draw_buffer(&mut buffer, rect, color);
     }
 }

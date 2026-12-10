@@ -1,7 +1,5 @@
 //! Sabine's prompts and notices as the system's own alerts.
 
-use std::sync::mpsc;
-
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
@@ -132,7 +130,7 @@ define_class!(
     impl LogsOpener {
         #[unsafe(method(openLogs:))]
         fn open_logs(&self, _sender: &AnyObject) {
-            if let Err(error) = open_logs() {
+            if let Err(error) = diagnostics::open_logs_blocking() {
                 let opening = self.ivars();
                 let message = format!("{}\n\n{error}", opening.message);
                 opening
@@ -153,12 +151,4 @@ impl LogsOpener {
         let this = Self::alloc(main_thread).set_ivars(Opening { alert, message });
         unsafe { msg_send![super(this), init] }
     }
-}
-
-fn open_logs() -> Result<(), String> {
-    let (sender, opened) = mpsc::channel();
-    diagnostics::open_logs(move |result| {
-        let _ = sender.send(result);
-    })?;
-    opened.recv().map_err(|error| error.to_string())?
 }

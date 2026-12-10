@@ -1,4 +1,5 @@
 use std::{
+    fmt::Write as _,
     fs::File,
     io::{Read, Seek, SeekFrom},
     path::PathBuf,
@@ -72,15 +73,25 @@ fn activity(failure: &str) -> String {
     }
     for (time, component, message) in &entries[start..] {
         let seconds = time % 86400;
-        text.push_str(&format!(
+        let _ = write!(
+            text,
             "\n\n{:02}:{:02}:{:02} UTC · {component}\n{}",
             seconds / 3600,
             seconds / 60 % 60,
             seconds % 60,
             message.trim()
-        ));
+        );
     }
     text
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) fn open_logs_blocking() -> Result<(), String> {
+    let (sender, opened) = std::sync::mpsc::channel();
+    open_logs(move |result| {
+        let _ = sender.send(result);
+    })?;
+    opened.recv().map_err(|error| error.to_string())?
 }
 
 pub(crate) fn open_logs(

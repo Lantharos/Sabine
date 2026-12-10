@@ -29,12 +29,7 @@ pub(crate) fn carries(mime: &str) -> bool {
 
 /// The files among `text/uri-list` lines.
 pub(crate) fn files_in(uri_list: &[u8]) -> Vec<PathBuf> {
-    String::from_utf8_lossy(uri_list)
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.starts_with('#'))
-        .filter_map(|line| url::Url::parse(line).ok()?.to_file_path().ok())
-        .collect()
+    super::content::uri_list_files(uri_list)
 }
 
 fn handle(path: &Path) -> std::io::Result<File> {

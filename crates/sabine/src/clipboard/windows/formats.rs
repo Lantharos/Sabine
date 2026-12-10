@@ -169,11 +169,7 @@ fn html_fragment(bytes: &[u8]) -> Option<Vec<u8>> {
 
 /// A DROPFILES block of the `file:` URIs in a URI list.
 fn file_list(uri_list: &[u8]) -> Option<Vec<u8>> {
-    let paths = String::from_utf8_lossy(uri_list)
-        .lines()
-        .filter(|line| !line.starts_with('#'))
-        .filter_map(|line| url::Url::parse(line.trim()).ok()?.to_file_path().ok())
-        .collect::<Vec<_>>();
+    let paths = crate::clipboard::content::uri_list_files(uri_list);
     if paths.is_empty() {
         return None;
     }

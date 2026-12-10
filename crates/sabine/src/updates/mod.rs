@@ -215,9 +215,7 @@ impl AppUpdates {
     }
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|error| error.into_inner())
-}
+use crate::lock;
 
 fn updater(config: &SabineWindowConfig) -> Option<AppUpdater> {
     if config.dev_mode() {

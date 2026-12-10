@@ -391,14 +391,14 @@ impl OsrNativeHost {
         self.send_control(format!(
             "SABINE_BRIDGE_EVENT\t\"{}\"\t{}\n",
             sabine_bridge::APPEARANCE_EVENT,
-            appearance_json(&appearance, backdrop)
+            appearance_json(appearance, backdrop)
         ));
         if desktop_changed {
             if let Some(window) = &self.window {
                 window.request_redraw();
             }
             let mut output = std::io::stdout().lock();
-            let _ = writeln!(output, "{}", crate::window::appearance_line(&appearance));
+            let _ = writeln!(output, "{}", crate::window::appearance_line(appearance));
             let _ = output.flush();
         }
     }
@@ -420,7 +420,7 @@ impl OsrNativeHost {
         self.published_appearance
             .or_else(|| self.current_appearance())
             .map_or(serde_json::Value::Null, |(appearance, backdrop)| {
-                appearance_json(&appearance, backdrop)
+                appearance_json(appearance, backdrop)
             })
     }
 
@@ -496,7 +496,7 @@ impl OsrNativeHost {
 }
 
 fn appearance_json(
-    appearance: &sabine_platform::Appearance,
+    appearance: sabine_platform::Appearance,
     backdrop: sabine_platform::BackdropMaterial,
 ) -> serde_json::Value {
     serde_json::json!({

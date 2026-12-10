@@ -5,7 +5,7 @@ const TEXT: &str = "Segoe UI Variable Text";
 const DISPLAY: &str = "Segoe UI Variable Display";
 
 /// Windows 11's content dialog.
-pub(super) fn style(scheme: &Scheme) -> Style {
+pub(super) fn style(scheme: Scheme) -> Style {
     let accent = scheme.accent.unwrap_or(WINDOWS_BLUE);
     let (ink, fill, footer, accent, on_accent) = if scheme.dark {
         (

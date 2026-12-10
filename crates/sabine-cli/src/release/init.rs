@@ -214,13 +214,13 @@ mod tests {
     #[test]
     fn switching_an_http_source_to_github_drops_its_url() {
         let mut document: toml_edit::DocumentMut =
-            "[updates]\nprovider = \"http\"\nurl = \"https://example.com/tern\"\npolicy = \"notify\"\n"
+            "[updates]\nprovider = \"http\"\nurl = \"https://example.com/tern\"\npolicy = \"manual\"\n"
                 .parse()
                 .unwrap();
         configure_updates(&mut document, "example/tern", "key");
         let updates = &document["updates"];
         assert!(updates.get("url").is_none());
         assert_eq!(updates["provider"].as_str(), Some("github"));
-        assert_eq!(updates["policy"].as_str(), Some("notify"));
+        assert_eq!(updates["policy"].as_str(), Some("manual"));
     }
 }

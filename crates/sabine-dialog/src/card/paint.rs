@@ -116,7 +116,11 @@ pub fn paint(
         canvas.rect(rect, style.radius.min(12.0), style.well);
     }
     for (index, rect) in layout.buttons.iter().copied().enumerate() {
-        let paint = match content.roles[index] {
+        let (Some(&role), Some(label)) = (content.roles.get(index), content.buttons.get(index))
+        else {
+            continue;
+        };
+        let paint = match role {
             Role::Destructive => &style.buttons.destructive,
             Role::Default => &style.buttons.suggested,
             Role::Normal | Role::Cancel => &style.buttons.normal,
@@ -127,7 +131,7 @@ pub fn paint(
             pressed: interaction.pressed == part && interaction.hovered == part,
             focused: interaction.focus_visible && interaction.focus == part,
         };
-        button(canvas, style, rect, &content.buttons[index], paint, state);
+        button(canvas, style, rect, label, paint, state);
     }
 }
 

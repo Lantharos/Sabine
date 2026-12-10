@@ -12,7 +12,7 @@ use crate::{AppEnvironment, BridgeError, BridgeResponse, SabineWindow};
 
 const FILE: &str = "app";
 const EXTENSION: &str = "log";
-const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
+const MAX_FILE_BYTES: u64 = if cfg!(test) { 1024 } else { 4 * 1024 * 1024 };
 /// The log file and the ones before it that the app keeps.
 const KEPT_FILES: usize = 3;
 /// Sent by the browser for each console message of the app's pages.
@@ -213,21 +213,21 @@ mod tests {
 
     #[test]
     fn starts_over_keeping_the_files_before() {
-        let folder = std::env::temp_dir().join(format!("sabine-log-{}", std::process::id()));
-        let mut log = LogFile::open(folder.clone()).unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path();
+        let mut log = LogFile::open(folder.to_path_buf()).unwrap();
         let line = vec![b'x'; (MAX_FILE_BYTES / 2) as usize];
         for _ in 0..8 {
             log.write(&line);
         }
         log.file.flush().unwrap();
         for number in 0..KEPT_FILES {
-            assert!(numbered(&folder, number).is_file());
+            assert!(numbered(folder, number).is_file());
         }
-        assert!(!numbered(&folder, KEPT_FILES).exists());
+        assert!(!numbered(folder, KEPT_FILES).exists());
         assert_eq!(
-            std::fs::metadata(numbered(&folder, 0)).unwrap().len(),
+            std::fs::metadata(numbered(folder, 0)).unwrap().len(),
             MAX_FILE_BYTES
         );
-        std::fs::remove_dir_all(folder).unwrap();
     }
 }

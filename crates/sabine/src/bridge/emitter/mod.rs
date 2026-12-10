@@ -14,7 +14,7 @@ pub(crate) use dialogs::{DIALOG_ANSWER_LINE, dialog_answer};
 pub use dialogs::{DialogAnswer, DialogInput, DialogReply, MessageDialog};
 pub(crate) use menus::APP_MENU_LINE;
 
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 
 use sabine_bridge::{BridgeEvent, Bytes};
 use sabine_platform::{Display, WindowRegions};
@@ -272,6 +272,4 @@ fn event_line_raw(name: &str, payload_json: &str) -> String {
     format!("SABINE_BRIDGE_EVENT\t{encoded_name}\t{payload_json}")
 }
 
-pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|error| error.into_inner())
-}
+pub(super) use crate::lock;

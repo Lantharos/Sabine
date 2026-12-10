@@ -82,15 +82,11 @@ mod tests {
 
     use super::*;
 
-    fn service() -> SabineService {
-        let root = std::env::temp_dir().join(format!(
-            "sabine-service-test-{}-{}",
-            std::process::id(),
-            types::unix_timestamp()
-        ));
-        let mut service = SabineService::new(&root);
-        service.system_root = root.join("system");
-        service
+    fn service() -> (tempfile::TempDir, SabineService) {
+        let temp = tempfile::tempdir().unwrap();
+        let mut service = SabineService::new(temp.path());
+        service.system_root = temp.path().join("system");
+        (temp, service)
     }
 
     fn manifest() -> AppManifest {
@@ -116,7 +112,7 @@ mod tests {
 
     #[test]
     fn registry_round_trips_apps() {
-        let service = service();
+        let (_temp, service) = service();
         let registered = service.register(manifest()).unwrap();
         assert_eq!(registered.manifest.id, "net.lantharos.notes");
         assert_eq!(service.apps().unwrap().len(), 1);
@@ -129,7 +125,7 @@ mod tests {
 
     #[test]
     fn registry_rejects_insecure_update_urls() {
-        let service = service();
+        let (_temp, service) = service();
         let mut app = manifest();
         app.update.as_mut().unwrap().source = AppUpdateSource::Http {
             url: "http://example.test/app.json".to_string(),

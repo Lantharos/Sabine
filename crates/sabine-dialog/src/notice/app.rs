@@ -34,6 +34,7 @@ pub(super) struct NoticeWindow {
     window: Option<Arc<dyn Window>>,
     context: Option<Context<Arc<dyn Window>>>,
     surface: Option<Surface<Arc<dyn Window>, Arc<dyn Window>>>,
+    surface_size: Option<(NonZeroU32, NonZeroU32)>,
     layout: Option<CardLayout>,
     interaction: Interaction,
     modifiers: ModifiersState,
@@ -70,6 +71,7 @@ impl NoticeWindow {
             window: None,
             context: None,
             surface: None,
+            surface_size: None,
             layout: None,
             interaction,
             modifiers: ModifiersState::empty(),
@@ -140,9 +142,12 @@ impl NoticeWindow {
         let Some(surface) = self.surface.as_mut() else {
             return Ok(());
         };
-        surface
-            .resize(width, height)
-            .map_err(|error| error.to_string())?;
+        if self.surface_size != Some((width, height)) {
+            surface
+                .resize(width, height)
+                .map_err(|error| error.to_string())?;
+            self.surface_size = Some((width, height));
+        }
         let mut buffer = surface.buffer_mut().map_err(|error| error.to_string())?;
         let content = content(&self.notice, self.details_open);
         let mut frame = self

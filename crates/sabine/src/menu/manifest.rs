@@ -4,20 +4,21 @@ use super::{MenuItem, MenuRole};
 
 /// The app menu that `[[menu]]` in `Sabine.toml` describes.
 pub(crate) fn from_manifest(entries: Vec<MenuEntry>) -> Result<Vec<MenuItem>, String> {
-    let items = entries
-        .into_iter()
-        .map(item_from_manifest)
-        .collect::<Result<Vec<_>, _>>()?;
+    let items = items_from_manifest(entries)?;
     super::check(&items)?;
     Ok(items)
+}
+
+fn items_from_manifest(entries: Vec<MenuEntry>) -> Result<Vec<MenuItem>, String> {
+    entries.into_iter().map(item_from_manifest).collect()
 }
 
 fn item_from_manifest(entry: MenuEntry) -> Result<MenuItem, String> {
     let role = entry
         .role
         .map(|role| {
-            serde_json::from_value::<MenuRole>(serde_json::Value::String(role.clone()))
-                .map_err(|_| format!("{role} is not a menu role"))
+            serde_json::from_value::<MenuRole>(serde_json::Value::String(role))
+                .map_err(|error| format!("invalid menu role: {error}"))
         })
         .transpose()?;
     Ok(MenuItem {
@@ -28,7 +29,7 @@ fn item_from_manifest(entry: MenuEntry) -> Result<MenuItem, String> {
         enabled: entry.enabled.unwrap_or(true),
         checked: entry.checked,
         separator: entry.separator,
-        items: from_manifest(entry.items)?,
+        items: items_from_manifest(entry.items)?,
     })
 }
 

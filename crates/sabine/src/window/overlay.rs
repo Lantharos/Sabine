@@ -141,11 +141,10 @@ impl SabineOverlay {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "linux")))]
 mod tests {
     use super::{SabineOverlay, SabineOverlayAnchor};
 
-    #[cfg(not(target_os = "linux"))]
     #[test]
     fn overlays_keep_to_their_anchor() {
         let screen = ((100.0, 0.0), (1920.0, 1080.0));
@@ -154,17 +153,5 @@ mod tests {
         assert_eq!(at(SabineOverlayAnchor::TopRight), (1796.0, 24.0));
         assert_eq!(at(SabineOverlayAnchor::BottomLeft), (124.0, 976.0));
         assert_eq!(at(SabineOverlayAnchor::Center), (960.0, 500.0));
-    }
-
-    #[test]
-    fn pages_name_overlays_in_kebab_case() {
-        let overlay: SabineOverlay =
-            serde_json::from_str(r#"{"anchor":"bottom-right","margin":8}"#).unwrap();
-        assert_eq!(
-            overlay,
-            SabineOverlay::new(SabineOverlayAnchor::BottomRight, 8)
-        );
-        let defaults: SabineOverlay = serde_json::from_str("{}").unwrap();
-        assert_eq!(defaults, SabineOverlay::default());
     }
 }

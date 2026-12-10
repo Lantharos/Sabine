@@ -43,6 +43,7 @@ impl Look {
     }
 
     pub fn style(self, scheme: &Scheme) -> Style {
+        let scheme = *scheme;
         match self {
             #[cfg(target_os = "windows")]
             Self::Fluent => fluent::style(scheme),

@@ -197,11 +197,7 @@ fn drag_content(content: &ClipboardContent) -> DragContent {
     for (mime, bytes) in content.items() {
         let text = String::from_utf8_lossy(bytes);
         match mime {
-            URI_LIST => drag.add_uris(
-                text.lines()
-                    .map(str::trim)
-                    .filter(|line| !line.is_empty() && !line.starts_with('#')),
-            ),
+            URI_LIST => drag.add_uris(crate::clipboard::content::uri_list_lines(&text)),
             TEXT => drag.text = text.into_owned(),
             HTML => drag.html = text.into_owned(),
             _ => {}

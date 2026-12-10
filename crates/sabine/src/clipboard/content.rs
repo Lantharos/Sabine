@@ -111,6 +111,22 @@ impl ClipboardContent {
     }
 }
 
+/// Non-empty, non-comment URI lines from a `text/uri-list` payload.
+pub(crate) fn uri_list_lines(text: &str) -> impl Iterator<Item = &str> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+}
+
+/// The local file paths carried in a `text/uri-list` payload.
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub(crate) fn uri_list_files(uri_list: &[u8]) -> Vec<std::path::PathBuf> {
+    let text = String::from_utf8_lossy(uri_list);
+    uri_list_lines(&text)
+        .filter_map(|line| url::Url::parse(line).ok()?.to_file_path().ok())
+        .collect()
+}
+
 /// Chooses which offered types to read and the type each is reported as:
 /// plain text under any of its names, and by default HTML, file lists and
 /// one image.

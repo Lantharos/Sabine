@@ -27,10 +27,6 @@ pub struct BridgeRegistry {
 }
 
 impl BridgeRegistry {
-    pub fn register(&mut self, command_name: impl Into<String>) {
-        self.register_descriptor(BridgeCommandDescriptor::new(command_name));
-    }
-
     pub fn register_descriptor(&mut self, command: BridgeCommandDescriptor) {
         if let Some(existing) = self
             .commands
@@ -41,12 +37,6 @@ impl BridgeRegistry {
         } else {
             self.commands.push(command);
         }
-    }
-
-    pub fn descriptor(&self, command_name: &str) -> Option<&BridgeCommandDescriptor> {
-        self.commands
-            .iter()
-            .find(|command| command.name == command_name)
     }
 
     pub fn descriptors(&self) -> &[BridgeCommandDescriptor] {

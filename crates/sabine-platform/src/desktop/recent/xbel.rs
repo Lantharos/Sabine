@@ -3,6 +3,7 @@
 //! back loses nothing GTK apps would keep either.
 
 use std::{
+    fmt::Write as _,
     fs, io,
     path::{Path, PathBuf},
     sync::OnceLock,
@@ -190,10 +191,10 @@ impl Bookmarks {
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xbel version=\"1.0\"\n      xmlns:bookmark=\"{BOOKMARK_NS}\"\n      xmlns:mime=\"{MIME_NS}\"\n>\n"
         );
         if let Some(title) = &self.title {
-            output.push_str(&format!("  <title>{}</title>\n", escape(title)));
+            let _ = writeln!(output, "  <title>{}</title>", escape(title));
         }
         if let Some(description) = &self.description {
-            output.push_str(&format!("  <desc>{}</desc>\n", escape(description)));
+            let _ = writeln!(output, "  <desc>{}</desc>", escape(description));
         }
         for bookmark in &self.bookmarks {
             bookmark.render(&mut output);
@@ -276,48 +277,53 @@ fn elements<'a, 'input>(node: Node<'a, 'input>) -> impl Iterator<Item = Node<'a,
 
 impl Bookmark {
     fn render(&self, output: &mut String) {
-        output.push_str(&format!(
-            "  <bookmark href=\"{}\" added=\"{}\" modified=\"{}\" visited=\"{}\">\n",
+        let _ = writeln!(
+            output,
+            "  <bookmark href=\"{}\" added=\"{}\" modified=\"{}\" visited=\"{}\">",
             escape(&self.href),
             escape(&self.added),
             escape(&self.modified),
             escape(&self.visited)
-        ));
+        );
         if let Some(title) = &self.title {
-            output.push_str(&format!("    <title>{}</title>\n", escape(title)));
+            let _ = writeln!(output, "    <title>{}</title>", escape(title));
         }
         if let Some(description) = &self.description {
-            output.push_str(&format!("    <desc>{}</desc>\n", escape(description)));
+            let _ = writeln!(output, "    <desc>{}</desc>", escape(description));
         }
-        output.push_str(&format!(
-            "    <info>\n      <metadata owner=\"{FREEDESKTOP_OWNER}\">\n"
-        ));
+        let _ = writeln!(
+            output,
+            "    <info>\n      <metadata owner=\"{FREEDESKTOP_OWNER}\">"
+        );
         if let Some(mime_type) = &self.mime_type {
-            output.push_str(&format!(
-                "        <mime:mime-type type=\"{}\"/>\n",
+            let _ = writeln!(
+                output,
+                "        <mime:mime-type type=\"{}\"/>",
                 escape(mime_type)
-            ));
+            );
         }
         if !self.groups.is_empty() {
             output.push_str("        <bookmark:groups>\n");
             for group in &self.groups {
-                output.push_str(&format!(
-                    "          <bookmark:group>{}</bookmark:group>\n",
+                let _ = writeln!(
+                    output,
+                    "          <bookmark:group>{}</bookmark:group>",
                     escape(group)
-                ));
+                );
             }
             output.push_str("        </bookmark:groups>\n");
         }
         if !self.applications.is_empty() {
             output.push_str("        <bookmark:applications>\n");
             for opener in &self.applications {
-                output.push_str(&format!(
-                    "          <bookmark:application name=\"{}\" exec=\"{}\" modified=\"{}\" count=\"{}\"/>\n",
+                let _ = writeln!(
+                    output,
+                    "          <bookmark:application name=\"{}\" exec=\"{}\" modified=\"{}\" count=\"{}\"/>",
                     escape(&opener.name),
                     escape(&opener.exec),
                     escape(&opener.modified),
                     opener.count
-                ));
+                );
             }
             output.push_str("        </bookmark:applications>\n");
         }
@@ -325,9 +331,9 @@ impl Bookmark {
             output.push_str("        <bookmark:private/>\n");
         }
         if let Some((href, mime_type)) = &self.icon {
-            output.push_str(&format!("        <bookmark:icon href=\"{}\"", escape(href)));
+            let _ = write!(output, "        <bookmark:icon href=\"{}\"", escape(href));
             if let Some(mime_type) = mime_type {
-                output.push_str(&format!(" type=\"{}\"", escape(mime_type)));
+                let _ = write!(output, " type=\"{}\"", escape(mime_type));
             }
             output.push_str("/>\n");
         }

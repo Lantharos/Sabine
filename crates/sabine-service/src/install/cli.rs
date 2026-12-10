@@ -104,7 +104,7 @@ mod tests {
         let (user, machine) = (base.path().join("user"), base.path().join("machine"));
         install(&user, "0.80", true);
         install(&machine, "0.79", true);
-        let roots = [user.clone(), machine.clone()];
+        let roots = [user.clone(), machine];
         assert_eq!(
             newest_cli_in(&roots, "0.78"),
             Some(

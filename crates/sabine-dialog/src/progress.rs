@@ -57,8 +57,9 @@ pub fn run_progress_window(
         surface: None,
         title: title.to_string(),
         icon,
-        theme: Theme::follow(proxy.clone()),
+        theme: Theme::follow(proxy),
         last_paint: None,
+        surface_size: None,
     };
     event_loop
         .run_app(Box::new(app))
@@ -111,6 +112,7 @@ struct ProgressApp {
     window: Option<Arc<dyn Window>>,
     context: Option<Context<Arc<dyn Window>>>,
     surface: Option<Surface<Arc<dyn Window>, Arc<dyn Window>>>,
+    surface_size: Option<(NonZeroU32, NonZeroU32)>,
     title: String,
     icon: IconHook,
     theme: Theme,
@@ -276,9 +278,12 @@ impl ProgressApp {
         let Ok(height_nz) = NonZeroU32::try_from(height) else {
             return Ok(());
         };
-        surface
-            .resize(width_nz, height_nz)
-            .map_err(|error| error.to_string())?;
+        if self.surface_size != Some((width_nz, height_nz)) {
+            surface
+                .resize(width_nz, height_nz)
+                .map_err(|error| error.to_string())?;
+            self.surface_size = Some((width_nz, height_nz));
+        }
         let palette = self.theme.palette(window.as_ref());
         let mut buffer = surface.buffer_mut().map_err(|error| error.to_string())?;
         buffer.fill(palette.background);
@@ -317,7 +322,7 @@ impl ProgressApp {
                 &mut buffer,
                 (width, height),
                 (pad, bar_y - (22.0 * scale) as i32),
-                &format!("{}%", (value * 100.0).round() as u8),
+                &format!("{}%", (value.clamp(0.0, 1.0) * 100.0).round() as u8),
                 palette.muted,
                 scale,
             );

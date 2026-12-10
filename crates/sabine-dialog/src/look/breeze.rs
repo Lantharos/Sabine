@@ -4,7 +4,7 @@ const BREEZE_BLUE: [u8; 3] = [0x3d, 0xae, 0xe9];
 const FAMILY: &str = "Noto Sans";
 
 /// KDE Plasma's message boxes, in Breeze.
-pub(super) fn style(scheme: &Scheme) -> Style {
+pub(super) fn style(scheme: Scheme) -> Style {
     let accent = scheme.accent.unwrap_or(BREEZE_BLUE);
     let (ink, fill, button, edge, red) = if scheme.dark {
         (

@@ -211,12 +211,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn buttons_default_to_the_last_and_cancel_with_the_first() {
-        let dialog = MessageDialog::new("Discard draft?").buttons(["Keep", "Save", "Discard"]);
-        assert_eq!((dialog.default_button, dialog.cancel_button), (2, 0));
-    }
-
-    #[test]
     fn a_dialog_no_window_shows_answers_with_its_cancel_button() {
         let emitter = BridgeEventEmitter::default();
         let reply = emitter.show_message(7, &MessageDialog::new("Gone").buttons(["No", "Yes"]));

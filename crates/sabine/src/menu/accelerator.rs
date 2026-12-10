@@ -49,13 +49,29 @@ impl Accelerator {
             key: key_name(key).ok_or_else(invalid)?,
         };
         for modifier in parts {
-            match modifier.to_ascii_lowercase().as_str() {
-                "primary" if cfg!(target_os = "macos") => accelerator.meta = true,
-                "primary" | "control" | "ctrl" => accelerator.control = true,
-                "meta" | "command" | "cmd" => accelerator.meta = true,
-                "alt" | "option" => accelerator.alt = true,
-                "shift" => accelerator.shift = true,
-                _ => return Err(invalid()),
+            if modifier.eq_ignore_ascii_case("primary") {
+                if cfg!(target_os = "macos") {
+                    accelerator.meta = true;
+                } else {
+                    accelerator.control = true;
+                }
+            } else if modifier.eq_ignore_ascii_case("control")
+                || modifier.eq_ignore_ascii_case("ctrl")
+            {
+                accelerator.control = true;
+            } else if modifier.eq_ignore_ascii_case("meta")
+                || modifier.eq_ignore_ascii_case("command")
+                || modifier.eq_ignore_ascii_case("cmd")
+            {
+                accelerator.meta = true;
+            } else if modifier.eq_ignore_ascii_case("alt")
+                || modifier.eq_ignore_ascii_case("option")
+            {
+                accelerator.alt = true;
+            } else if modifier.eq_ignore_ascii_case("shift") {
+                accelerator.shift = true;
+            } else {
+                return Err(invalid());
             }
         }
         Ok(accelerator)

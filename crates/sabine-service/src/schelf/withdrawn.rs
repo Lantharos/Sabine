@@ -50,12 +50,8 @@ mod tests {
 
     #[test]
     fn an_app_gone_from_the_store_is_asked_about_weekly_until_it_returns() {
-        let root = std::env::temp_dir().join(format!(
-            "sabine-withdrawn-{}-{}",
-            std::process::id(),
-            unix_timestamp()
-        ));
-        let withdrawal = Withdrawal::of(&root, "com.example.notes");
+        let root = tempfile::tempdir().unwrap();
+        let withdrawal = Withdrawal::of(root.path(), "com.example.notes");
         let now = unix_timestamp();
         assert!(withdrawal.due(now));
 
@@ -66,6 +62,5 @@ mod tests {
 
         withdrawal.clear().unwrap();
         assert!(withdrawal.due(now));
-        std::fs::remove_dir_all(root).unwrap();
     }
 }

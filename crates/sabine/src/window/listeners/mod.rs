@@ -156,7 +156,7 @@ impl AppearanceListener {
 }
 
 /// The line a window host writes when the appearance changes.
-pub(crate) fn appearance_line(appearance: &Appearance) -> String {
+pub(crate) fn appearance_line(appearance: Appearance) -> String {
     format!(
         "{APPEARANCE_LINE}\t{}\t{}",
         u8::from(appearance.dark),
@@ -282,7 +282,7 @@ mod tests {
             })),
             ..WindowListeners::default()
         };
-        assert!(listeners.deliver(7, &appearance_line(&appearance)));
+        assert!(listeners.deliver(7, &appearance_line(appearance)));
         assert_eq!(*delivered.lock().unwrap(), Some(appearance));
     }
 }

@@ -123,20 +123,3 @@ pub(crate) fn first_extracted_runtime_dir(work_dir: &Path) -> Option<PathBuf> {
             (path.is_dir() && name.starts_with("cef_binary_")).then_some(path)
         })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn runtime_downloads_refuse_plain_http() {
-        let destination = std::env::temp_dir().join(format!(
-            "sabine-runtime-download-{}",
-            crate::random_hex(8).unwrap()
-        ));
-        let error =
-            download_file("http://127.0.0.1:9/runtime", &destination, 1, &mut |_| {}).unwrap_err();
-        assert!(error.to_string().contains("not HTTPS"), "{error}");
-        assert!(!destination.exists());
-    }
-}

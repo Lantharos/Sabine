@@ -151,12 +151,9 @@ impl Bound {
             glass.ask(options.backdrop);
         }
         if let Some(blur) = &self.blur {
-            let region = options
-                .regions
-                .blur
-                .clone()
-                .unwrap_or_else(WindowRegion::full);
-            let region = self.create_region(&region, width, height, transparent_holes);
+            let full = WindowRegion::full();
+            let region = options.regions.blur.as_ref().unwrap_or(&full);
+            let region = self.create_region(region, width, height, transparent_holes);
             blur.effect.set_blur_region(Some(&region));
             region.destroy();
         }

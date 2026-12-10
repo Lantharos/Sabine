@@ -62,6 +62,12 @@ pub mod prelude {
     };
 }
 
+/// Locks `mutex`, recovering its inner value if another thread panicked while
+/// holding it.
+pub(crate) fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|error| error.into_inner())
+}
+
 /// Runs an internal Sabine child mode selected by `args`.
 ///
 /// Custom entry points should call this before argument parsers, logging,

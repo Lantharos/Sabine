@@ -4,7 +4,7 @@
 //! entry for what it shows.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 
 use sabine_platform::{AppBadge, AppProgress};
 use tokio::sync::mpsc;
@@ -91,7 +91,7 @@ struct Entry {
 #[interface(name = "com.canonical.Unity.LauncherEntry")]
 impl Entry {
     fn query(&self) -> (String, HashMap<&'static str, Variant<'static>>) {
-        (self.app_uri.clone(), lock(&self.shown).properties())
+        (self.app_uri.clone(), crate::lock(&self.shown).properties())
     }
 
     #[zbus(signal)]
@@ -120,7 +120,7 @@ async fn serve(
     let mut change = Some(first);
     while let Some(next) = change {
         let properties = {
-            let mut shown = lock(&shown);
+            let mut shown = crate::lock(&shown);
             shown.change(next).then(|| shown.properties())
         };
         if let Some(properties) = properties
@@ -134,8 +134,4 @@ async fn serve(
         change = changes.recv().await;
     }
     connection.close().await
-}
-
-fn lock(shown: &Mutex<Shown>) -> MutexGuard<'_, Shown> {
-    shown.lock().unwrap_or_else(|error| error.into_inner())
 }

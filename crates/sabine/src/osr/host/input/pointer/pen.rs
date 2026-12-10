@@ -36,7 +36,7 @@ pub(super) struct PenState {
 }
 
 impl PenState {
-    fn line(&self) -> String {
+    fn line(self) -> String {
         let tool = if self.eraser { "eraser" } else { "pen" };
         let tilt =
             |axis: Option<i8>| axis.map_or("null".to_string(), |degrees| degrees.to_string());
