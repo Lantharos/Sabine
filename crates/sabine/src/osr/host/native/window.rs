@@ -396,6 +396,10 @@ impl OsrNativeHost {
             appearance_json(appearance, backdrop)
         ));
         if desktop_changed {
+            #[cfg(target_os = "linux")]
+            if self.presented && self.renderer.is_none() {
+                self.start_renderer(false);
+            }
             if let Some(window) = &self.window {
                 window.request_redraw();
             }
@@ -427,6 +431,10 @@ impl OsrNativeHost {
     pub(in crate::osr::host) fn set_regions(&mut self, regions: sabine_platform::WindowRegions) {
         self.config.regions = regions;
         self.update_effect_regions();
+        #[cfg(target_os = "linux")]
+        if self.presented && self.renderer.is_none() {
+            self.start_renderer(false);
+        }
         if let Some(window) = &self.window {
             window.request_redraw();
         }

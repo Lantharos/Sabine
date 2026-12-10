@@ -74,10 +74,8 @@ impl OsrNativeHost {
     }
 
     fn lay_out_prompt(&mut self, message: String) -> PermissionPrompt {
-        let mut measure = |text: &str| match self.renderer.as_mut() {
-            Some(renderer) => renderer.measure_text(text, TextFont::system(TEXT_SIZE)),
-            None => text.chars().count() as f32 * TEXT_SIZE * 0.55,
-        };
+        let measure =
+            |text: &str| crate::render::text::measure_text(text, TextFont::system(TEXT_SIZE));
         let message_width = measure(&message);
         let labels = [("Allow", true), ("Don't allow", false)]
             .map(|(label, allows)| (label, allows, measure(label)));

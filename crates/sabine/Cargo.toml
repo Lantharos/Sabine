@@ -27,6 +27,7 @@ sabine-platform.workspace = true
 sabine-service.workspace = true
 sabine-dialog.workspace = true
 bytemuck.workspace = true
+cosmic-text.workspace = true
 crossbeam-channel.workspace = true
 dirs.workspace = true
 dunce.workspace = true

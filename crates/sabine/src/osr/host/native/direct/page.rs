@@ -47,7 +47,7 @@ impl OsrNativeHost {
 
     pub(in crate::osr::host) fn direct_presentation_changed(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        _event_loop: &dyn ActiveEventLoop,
         generation: u64,
         outcome: DirectOutcome,
     ) {
@@ -57,7 +57,8 @@ impl OsrNativeHost {
         match outcome {
             DirectOutcome::Shown => {
                 crate::osr::host::trace_host(&self.config, "direct.shown");
-                self.start_renderer(event_loop, false);
+                // Defer starting wgpu until an overlay, popup, menu, sheet,
+                // resize, media cutout, or fallback actually needs it.
             }
             DirectOutcome::Hidden(transition) => {
                 if self.settle_direct_presentation(transition) {
@@ -79,7 +80,7 @@ impl OsrNativeHost {
                     _ => self.direct = None,
                 }
                 self.send_control("repaint\n");
-                self.start_renderer(event_loop, false);
+                self.start_renderer(false);
                 self.draw_now();
             }
         }
@@ -273,6 +274,9 @@ impl OsrNativeHost {
     /// until the page painted again.
     pub(in crate::osr::host) fn hand_over_direct_presentation(&mut self) -> bool {
         let stays = self.page_stays_direct();
+        if self.renderer.is_none() && (!stays || self.media.holes().next().is_some()) {
+            self.start_renderer(false);
+        }
         let drawing = self.renderer.is_some();
         let Some(direct) = self.direct.as_mut() else {
             return true;
@@ -285,6 +289,9 @@ impl OsrNativeHost {
         }
         if !direct.holds_page() || (stays && !direct.failed() && !self.direct_handover_ready) {
             return true;
+        }
+        if !drawing {
+            return false;
         }
         if std::mem::take(&mut self.direct_handover_ready) {
             direct.hide_with_next_commit();

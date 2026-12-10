@@ -5,8 +5,8 @@ use sabine_dialog::look::{Font, Look, Rgba, Scheme, Style, Weight};
 
 use crate::osr::host::native::OsrNativeHost;
 use crate::render::{
-    DisplayList, GpuRenderer, LineCommand, RectCommand, RoundedRectCommand, TextAlign, TextCommand,
-    TextFont, TextWeight,
+    DisplayList, LineCommand, RectCommand, RoundedRectCommand, TextAlign, TextCommand, TextFont,
+    TextWeight, text,
 };
 use crate::window::style::Color;
 
@@ -38,13 +38,15 @@ pub(super) fn color([red, green, blue, alpha]: Rgba) -> Color {
     Color::rgba8(red, green, blue, alpha)
 }
 
-impl Measure for GpuRenderer {
-    fn width(&mut self, text: &str, font: &Font) -> f32 {
-        self.measure_text(text, text_font(font))
+pub(super) struct TextMeasure;
+
+impl Measure for TextMeasure {
+    fn width(&mut self, value: &str, font: &Font) -> f32 {
+        text::measure_text(value, text_font(font))
     }
 
-    fn height(&mut self, text: &str, font: &Font, width: f32) -> f32 {
-        self.measure_text_height(text, text_font(font), font.line, width)
+    fn height(&mut self, value: &str, font: &Font, width: f32) -> f32 {
+        text::measure_text_height(value, text_font(font), font.line, width)
     }
 }
 

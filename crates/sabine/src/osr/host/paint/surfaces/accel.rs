@@ -78,6 +78,8 @@ impl OsrNativeHost {
         release_slot: SlotRelease,
     ) -> bool {
         let Some(renderer) = self.renderer.as_mut() else {
+            #[cfg(target_os = "linux")]
+            self.start_renderer(false);
             return false;
         };
         let slot = ExternalSlot {

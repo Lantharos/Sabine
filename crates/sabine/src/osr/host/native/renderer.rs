@@ -14,12 +14,12 @@ impl OsrNativeHost {
     /// Starts the window's graphics device. On Linux, when the compositor
     /// can show the page's frames itself, the device starts once the first
     /// one is on screen instead.
-    pub(in crate::osr::host) fn start_rendering(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(in crate::osr::host) fn start_rendering(&mut self, _event_loop: &dyn ActiveEventLoop) {
         #[cfg(target_os = "linux")]
         if self.start_direct_presentation() {
             return;
         }
-        self.start_renderer(event_loop, false);
+        self.start_renderer(false);
     }
 
     /// Starts the window's graphics device for software frames, which the
@@ -29,24 +29,20 @@ impl OsrNativeHost {
     #[cfg(target_os = "linux")]
     pub(in crate::osr::host) fn draw_without_direct_presentation(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        _event_loop: &dyn ActiveEventLoop,
     ) {
         if self.renderer.is_some() || self.renderer_starting {
             return;
         }
         self.direct = None;
-        self.start_renderer(event_loop, false);
+        self.start_renderer(false);
     }
 
     /// Starts the window's graphics device off the event loop, so the
     /// browser's connection, bridge calls and frames keep flowing while the
     /// drivers start. Only what the platform requires of the window's thread
     /// happens here.
-    pub(in crate::osr::host) fn start_renderer(
-        &mut self,
-        _event_loop: &dyn ActiveEventLoop,
-        after_device_loss: bool,
-    ) {
+    pub(in crate::osr::host) fn start_renderer(&mut self, after_device_loss: bool) {
         if self.renderer.is_some() || self.renderer_starting {
             return;
         }

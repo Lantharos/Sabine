@@ -3340,6 +3340,7 @@ dependencies = [
  "base64",
  "block2 0.6.2",
  "bytemuck",
+ "cosmic-text",
  "crossbeam-channel",
  "dirs",
  "dispatch2",

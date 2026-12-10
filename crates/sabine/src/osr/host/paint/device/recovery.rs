@@ -59,7 +59,7 @@ impl OsrNativeHost {
         });
     }
 
-    fn reconnect_gpu(&mut self, event_loop: &dyn ActiveEventLoop) {
+    fn reconnect_gpu(&mut self, _event_loop: &dyn ActiveEventLoop) {
         let Some(reconnect) = self.gpu_reconnect else {
             return;
         };
@@ -70,7 +70,7 @@ impl OsrNativeHost {
             self.gpu_reconnect = None;
             return;
         }
-        self.start_renderer(event_loop, true);
+        self.start_renderer(true);
     }
 
     /// Looks for a graphics device again a little later, while a restarting

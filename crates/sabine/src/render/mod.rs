@@ -1,10 +1,12 @@
 mod bgra;
 #[cfg(windows)]
 mod composition;
+pub(crate) mod cpu;
 mod display_list;
 mod gpu;
 mod pixel_rect;
 mod rect_pipeline;
+pub(crate) mod text;
 
 pub(crate) use bgra::{BgraImage, BgraRect};
 #[cfg(windows)]
@@ -13,9 +15,10 @@ pub use display_list::{
     DisplayCommand, DisplayList, ImageCommand, ImageId, LineCommand, RectCommand,
     RoundedRectCommand, TextAlign, TextCommand, TextFont, TextWeight,
 };
-pub(crate) use gpu::{ExternalSlot, load_fonts};
+pub(crate) use gpu::ExternalSlot;
 pub use gpu::{GpuRenderer, RendererError};
 pub(crate) use pixel_rect::PixelRect;
+pub(crate) use text::load_fonts;
 
 /// Chromium accepts device scale factors down to a quarter; the window host
 /// converts between physical and logical pixels with the same bound so both

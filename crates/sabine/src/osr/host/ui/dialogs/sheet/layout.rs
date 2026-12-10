@@ -4,10 +4,10 @@ use sabine_dialog::card::{CardLayout, Content, Part, Placement};
 use sabine_dialog::look::Style;
 
 use super::OpenSheet;
-use super::canvas::text_font;
+use super::canvas::{TextMeasure, text_font};
 use super::field::TextField;
 use crate::osr::host::native::OsrNativeHost;
-use crate::render::GpuRenderer;
+use crate::render::text;
 
 /// Where a sheet's parts sit for one size of the window, and the part of
 /// its field's text that fits the field.
@@ -43,18 +43,13 @@ pub(super) fn content(open: &OpenSheet) -> Content<'_> {
 }
 
 impl SheetLayout {
-    fn new(
-        open: &OpenSheet,
-        style: &Style,
-        renderer: &mut GpuRenderer,
-        bounds: (f32, f32, f32, bool),
-    ) -> Self {
+    fn new(open: &OpenSheet, style: &Style, bounds: (f32, f32, f32, bool)) -> Self {
         let (width, height, top, _) = bounds;
         let field = open.field.as_ref();
         let card = CardLayout::new(
             &content(open),
             style,
-            renderer,
+            &mut TextMeasure,
             Placement::Over { width, height, top },
         );
         let mut layout = Self {
@@ -65,23 +60,18 @@ impl SheetLayout {
             inset: style.field.inset,
         };
         if let Some(field) = field {
-            layout.fit_field(field, style, renderer);
+            layout.fit_field(field, style);
         }
         layout
     }
 
     /// Measures the field's text again and scrolls it so the caret shows.
-    pub(super) fn fit_field(
-        &mut self,
-        field: &TextField,
-        style: &Style,
-        renderer: &mut GpuRenderer,
-    ) {
+    pub(super) fn fit_field(&mut self, field: &TextField, style: &Style) {
         let Some(rect) = self.card.field else {
             return;
         };
         let shown = field.shown();
-        self.offsets = renderer.measure_text_offsets(&shown, text_font(&style.body));
+        self.offsets = text::measure_text_offsets(&shown, text_font(&style.body));
         let inner = rect.width - self.inset * 2.0;
         let caret = field.caret + field.preedit.len();
         let mut start = self.view.start.min(caret);
@@ -166,8 +156,7 @@ impl OsrNativeHost {
             self.logical_height(),
             self.titlebar_height(),
         );
-        let (Some(open), Some(renderer)) = (self.sheets.open.as_mut(), self.renderer.as_mut())
-        else {
+        let Some(open) = self.sheets.open.as_mut() else {
             return;
         };
         let bounds = (window.0, window.1, window.2, open.details_open);
@@ -179,10 +168,10 @@ impl OsrNativeHost {
             return;
         }
         let view = open.layout.take().map(|layout| layout.view);
-        let mut layout = SheetLayout::new(open, &style, renderer, bounds);
+        let mut layout = SheetLayout::new(open, &style, bounds);
         if let (Some(view), Some(field)) = (view, open.field.as_ref()) {
             layout.view = view;
-            layout.fit_field(field, &style, renderer);
+            layout.fit_field(field, &style);
         }
         open.layout = Some(layout);
         self.place_sheet_ime();
@@ -191,12 +180,11 @@ impl OsrNativeHost {
     /// Measures the field after an edit and keeps its caret in sight.
     pub(super) fn refit_sheet_field(&mut self) {
         let style = self.dialog_style();
-        let (Some(open), Some(renderer)) = (self.sheets.open.as_mut(), self.renderer.as_mut())
-        else {
+        let Some(open) = self.sheets.open.as_mut() else {
             return;
         };
         if let (Some(layout), Some(field)) = (open.layout.as_mut(), open.field.as_ref()) {
-            layout.fit_field(field, &style, renderer);
+            layout.fit_field(field, &style);
         }
         self.place_sheet_ime();
         self.request_sheet_redraw();

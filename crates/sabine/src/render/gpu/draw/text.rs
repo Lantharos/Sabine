@@ -1,15 +1,13 @@
 use crate::render::{DisplayCommand, DisplayList};
 use crate::window::style::Color;
 use glyphon::{
-    Attrs, Buffer, Cache, Family, Metrics, Resolution, Shaping, SwashCache, TextArea, TextAtlas,
-    TextBounds, TextRenderer, Viewport, Weight, Wrap,
+    Buffer, Cache, Metrics, Resolution, Shaping, SwashCache, TextArea, TextAtlas, TextBounds,
+    TextRenderer, Viewport, Wrap,
 };
 
 use crate::render::RendererError;
-use crate::render::{TextAlign, TextCommand, TextFont, TextWeight};
+use crate::render::{TextAlign, TextCommand, text};
 use glyphon::cosmic_text::Align;
-
-use super::fonts::fonts;
 
 pub(in crate::render::gpu) struct TextRendererState {
     swash_cache: SwashCache,
@@ -101,7 +99,7 @@ impl TextRendererState {
             return Ok(());
         }
 
-        let mut font_system = fonts();
+        let mut font_system = text::fonts();
         if any_text_changed {
             let commands = display_list
                 .commands
@@ -125,7 +123,7 @@ impl TextRendererState {
                 buffer.set_wrap(Wrap::WordOrGlyph);
                 buffer.set_text(
                     &command.text,
-                    &attrs(command.family, command.weight),
+                    &text::attrs(command.family, command.weight),
                     Shaping::Advanced,
                     Some(match command.align {
                         TextAlign::Left => Align::Left,
@@ -188,87 +186,11 @@ impl TextRendererState {
             .map_err(|error| RendererError::Text(error.to_string()))
     }
 
-    /// The width `text` takes on one line.
-    pub(in crate::render::gpu) fn measure(&mut self, text: &str, font: TextFont) -> f32 {
-        self.shape(text, font, font.size, None)
-            .layout_runs()
-            .map(|run| run.line_w)
-            .fold(0.0, f32::max)
-    }
-
-    /// The height `text` takes wrapped to `width`.
-    #[cfg(not(target_os = "macos"))]
-    pub(in crate::render::gpu) fn measure_height(
-        &mut self,
-        text: &str,
-        font: TextFont,
-        line_height: f32,
-        width: f32,
-    ) -> f32 {
-        self.shape(text, font, line_height, Some(width))
-            .layout_runs()
-            .count() as f32
-            * line_height
-    }
-
-    /// Where each character of `text` starts on one line, by its byte
-    /// offset, ending with the offset and width of the whole text.
-    #[cfg(not(target_os = "macos"))]
-    pub(in crate::render::gpu) fn measure_offsets(
-        &mut self,
-        text: &str,
-        font: TextFont,
-    ) -> Vec<(usize, f32)> {
-        let buffer = self.shape(text, font, font.size, None);
-        let mut offsets = Vec::with_capacity(text.len() + 1);
-        let mut end = 0.0_f32;
-        for glyph in buffer.layout_runs().flat_map(|run| run.glyphs.iter()) {
-            offsets.push((glyph.start, glyph.x));
-            end = end.max(glyph.x + glyph.w);
-        }
-        offsets.sort_by_key(|(start, _)| *start);
-        offsets.dedup_by_key(|(start, _)| *start);
-        offsets.push((text.len(), end));
-        offsets
-    }
-
-    fn shape(
-        &mut self,
-        text: &str,
-        font: TextFont,
-        line_height: f32,
-        width: Option<f32>,
-    ) -> Buffer {
-        let mut font_system = fonts();
-        let mut buffer = Buffer::new(&mut font_system, Metrics::new(font.size, line_height));
-        buffer.set_size(width, None);
-        buffer.set_wrap(Wrap::WordOrGlyph);
-        buffer.set_text(
-            text,
-            &attrs(font.family, font.weight),
-            Shaping::Advanced,
-            None,
-        );
-        buffer.shape_until_scroll(&mut font_system, false);
-        buffer
-    }
-
     pub(in crate::render::gpu) fn trim(&mut self) {
         if std::mem::take(&mut self.needs_trim) {
             self.atlas.trim();
         }
     }
-}
-
-fn attrs(family: Option<&'static str>, weight: TextWeight) -> Attrs<'static> {
-    Attrs::new()
-        .family(family.map_or(Family::SansSerif, Family::Name))
-        .weight(match weight {
-            TextWeight::Regular => Weight::NORMAL,
-            TextWeight::Semibold => Weight::SEMIBOLD,
-            #[cfg(not(target_os = "macos"))]
-            TextWeight::Bold => Weight::BOLD,
-        })
 }
 
 fn text_areas(text_buffers: &[TextBufferEntry], scale: f32) -> impl Iterator<Item = TextArea<'_>> {

@@ -5,14 +5,13 @@ use winit::window::Window;
 
 use crate::osr::control::SlotRelease;
 use crate::render::rect_pipeline::clear_color;
-use crate::render::{DisplayList, ImageId, TextFont};
+use crate::render::{DisplayList, ImageId};
 
 mod device;
 mod draw;
 mod images;
 mod surface;
 
-pub(crate) use draw::load_fonts;
 pub(crate) use images::ExternalSlot;
 
 use device::{SharedGpu, health, instance, retirement};
@@ -264,37 +263,6 @@ impl GpuRenderer {
     pub(crate) fn lost_device(&self) -> bool {
         let _ = self.device.poll(wgpu::PollType::Poll);
         self.device_loss().is_some()
-    }
-
-    /// The width `text` takes on one line.
-    pub(crate) fn measure_text(&mut self, text: &str, font: TextFont) -> f32 {
-        self.text_state().measure(text, font)
-    }
-
-    /// The height `text` takes wrapped to `width` logical pixels.
-    #[cfg(not(target_os = "macos"))]
-    pub(crate) fn measure_text_height(
-        &mut self,
-        text: &str,
-        font: TextFont,
-        line_height: f32,
-        width: f32,
-    ) -> f32 {
-        self.text_state()
-            .measure_height(text, font, line_height, width)
-    }
-
-    /// Where each character of `text` starts on one line, by byte offset,
-    /// ending with the text's length and width.
-    #[cfg(not(target_os = "macos"))]
-    pub(crate) fn measure_text_offsets(&mut self, text: &str, font: TextFont) -> Vec<(usize, f32)> {
-        self.text_state().measure_offsets(text, font)
-    }
-
-    fn text_state(&mut self) -> &mut TextRendererState {
-        self.text.get_or_insert_with(|| {
-            TextRendererState::new(&self.device, &self.queue, self.surface_config.format)
-        })
     }
 
     fn check_device(&self) -> Result<(), RendererError> {

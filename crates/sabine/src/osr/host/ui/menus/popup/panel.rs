@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use super::items::PanelItem;
-use crate::render::{GpuRenderer, TextFont};
+use crate::render::{TextFont, text};
 
 pub(super) const MENU_PADDING: f32 = 5.0;
 pub(super) const ITEM_HEIGHT: f32 = 26.0;
@@ -36,7 +36,7 @@ pub(super) struct MenuEntry {
 
 impl MenuPanel {
     /// Lays the entries out, at the origin until the panel is placed.
-    pub(super) fn new(items: Vec<PanelItem>, renderer: &mut GpuRenderer) -> Self {
+    pub(super) fn new(items: Vec<PanelItem>) -> Self {
         let mut top = MENU_PADDING;
         let mut label_width = 0.0_f32;
         let mut trailing_width = 0.0_f32;
@@ -53,14 +53,14 @@ impl MenuPanel {
                 let shortcut = item.shortcut.clone();
                 if !item.separator {
                     label_width =
-                        label_width.max(renderer.measure_text(&label, TextFont::system(TEXT_SIZE)));
+                        label_width.max(text::measure_text(&label, TextFont::system(TEXT_SIZE)));
                 }
                 let trailing = shortcut
                     .as_deref()
                     .or((!item.items.is_empty()).then_some(SUBMENU_ARROW));
                 if let Some(trailing) = trailing {
                     trailing_width = trailing_width
-                        .max(renderer.measure_text(trailing, TextFont::system(TEXT_SIZE)));
+                        .max(text::measure_text(trailing, TextFont::system(TEXT_SIZE)));
                 }
                 let entry = MenuEntry {
                     item,

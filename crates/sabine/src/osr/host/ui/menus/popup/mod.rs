@@ -72,10 +72,7 @@ impl OsrNativeHost {
             return false;
         }
         let bounds = self.menu_bounds();
-        let Some(renderer) = self.renderer.as_mut() else {
-            return false;
-        };
-        let mut panel = MenuPanel::new(entries, renderer);
+        let mut panel = MenuPanel::new(entries);
         if !panel.selectable() {
             return false;
         }
@@ -261,14 +258,13 @@ impl OsrNativeHost {
 
     fn open_submenu(&mut self, level: usize, index: usize) {
         let bounds = self.menu_bounds();
-        let (Some(menu), Some(renderer)) = (self.popup_menu.as_mut(), self.renderer.as_mut())
-        else {
+        let Some(menu) = self.popup_menu.as_mut() else {
             return;
         };
         let parent = &menu.panels[level];
         let items = parent.panel.entries[index].item.items.clone();
         let (anchor, flip) = parent.panel.submenu_anchor(index);
-        let mut panel = MenuPanel::new(items, renderer);
+        let mut panel = MenuPanel::new(items);
         let leftward = panel.place(anchor, flip, bounds, parent.leftward);
         menu.panels.push(OpenPanel {
             panel,
