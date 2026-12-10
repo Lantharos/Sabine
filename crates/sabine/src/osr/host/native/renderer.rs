@@ -44,7 +44,7 @@ impl OsrNativeHost {
     /// happens here.
     pub(in crate::osr::host) fn start_renderer(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        _event_loop: &dyn ActiveEventLoop,
         after_device_loss: bool,
     ) {
         if self.renderer.is_some() || self.renderer_starting {
@@ -68,7 +68,7 @@ impl OsrNativeHost {
         let start = match GpuRenderer::prepare(window, after_device_loss) {
             Ok(start) => start,
             Err(error) => {
-                self.renderer_started(event_loop, generation, Err(error));
+                self.renderer_started(generation, Err(error));
                 return;
             }
         };
@@ -94,14 +94,13 @@ impl OsrNativeHost {
             Ok(start) => self.gpu_starts.push(start),
             Err(error) => {
                 self.fail(format!("Could not initialize GPU rendering: {error}"));
-                event_loop.exit();
+                self.mark_closed();
             }
         }
     }
 
     pub(in crate::osr::host) fn renderer_started(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
         generation: u64,
         renderer: Result<GpuRenderer, RendererError>,
     ) {
@@ -117,7 +116,7 @@ impl OsrNativeHost {
             }
             Err(error) => {
                 self.fail(format!("Could not initialize GPU rendering: {error}"));
-                event_loop.exit();
+                self.mark_closed();
                 return;
             }
         };

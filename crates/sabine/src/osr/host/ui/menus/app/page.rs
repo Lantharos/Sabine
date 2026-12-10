@@ -1,5 +1,3 @@
-use std::io::Write;
-
 use sabine_bridge::menu::{
     ACTIVATE_COMMAND, APP_MENU_COMMAND, POPUP_COMMAND, RUN_COMMAND, SET_APP_MENU_COMMAND,
 };
@@ -31,9 +29,7 @@ impl OsrNativeHost {
         let result = match request.command {
             POPUP_COMMAND => return self.open_popup_menu(request),
             SET_APP_MENU_COMMAND => items(request).map(|items| {
-                let mut output = std::io::stdout().lock();
-                let _ = writeln!(output, "{APP_MENU_LINE}\t{}", serde_json::json!(items));
-                let _ = output.flush();
+                self.emit_parent_line(&format!("{APP_MENU_LINE}\t{}", serde_json::json!(items)));
                 self.set_app_menu(items);
             }),
             APP_MENU_COMMAND => {

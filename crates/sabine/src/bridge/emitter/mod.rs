@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex};
 use sabine_bridge::{BridgeEvent, Bytes};
 use sabine_platform::{Display, WindowRegions};
 
-use super::frame::Frame;
+use super::frame::{ALL_WINDOWS, Frame};
 use super::writer::BridgeWriter;
 use crate::host::WindowId;
 use crate::launch::browser::HOST_CONTROL_PREFIX;
@@ -123,13 +123,17 @@ impl BridgeEventEmitter {
     ) {
         let square_corners = lock(&self.square_corners);
         if *square_corners {
-            writer.send(Frame::shared(&square_corners_control(true), None));
+            writer.send(Frame::shared_for_window(
+                window,
+                &square_corners_control(true),
+                None,
+            ));
         }
         #[cfg(target_os = "windows")]
-        let _taskbar = self.send_taskbar(&writer);
+        let _taskbar = self.send_taskbar(window, &writer);
         let app_menu = lock(&self.app_menu);
         if let Some(control) = app_menu.as_deref() {
-            writer.send(Frame::shared(control, None));
+            writer.send(Frame::shared_for_window(window, control, None));
         }
         let mut targets = lock(&self.targets);
         targets.windows.retain(|target| target.window != window);
@@ -139,7 +143,11 @@ impl BridgeEventEmitter {
             .filter(|activity| activity.window.is_none())
         {
             let begin = sabine_bridge::ActivityHostUpdate::Begin(activity);
-            writer.send(Frame::shared(&activity_control(&begin), None));
+            writer.send(Frame::shared_for_window(
+                window,
+                &activity_control(&begin),
+                None,
+            ));
         }
         targets.windows.push(BridgeTarget { window, writer });
     }
@@ -187,15 +195,21 @@ impl BridgeEventEmitter {
             .filter(|target| target.window != window)
             .map(|target| (target.window, target.writer.clone()))
             .collect::<Vec<_>>();
-        if writers.is_empty() {
-            return;
-        }
-        let frame = Frame::shared(line, None);
         for (other, writer) in writers {
-            if !writer.send(Arc::clone(&frame)) {
+            let frame = Frame::shared_for_window(other, line, None);
+            if !writer.send(frame) {
                 self.detach(other);
             }
         }
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(super) fn host_pid(&self, window: WindowId) -> Option<u32> {
+        lock(&self.targets)
+            .windows
+            .iter()
+            .find(|target| target.window == window)
+            .map(|target| target.writer.host_pid())
     }
 
     fn front_control(&self, command: &str, value: &str) -> bool {
@@ -209,22 +223,45 @@ impl BridgeEventEmitter {
         line: String,
         body: Option<&[u8]>,
     ) -> bool {
-        let writers = lock(&self.targets)
-            .windows
-            .iter()
-            .filter(|target| window.is_none_or(|window| window == target.window))
-            .map(|target| (target.window, target.writer.clone()))
-            .collect::<Vec<_>>();
+        if let Some(target_window) = window {
+            let writer = lock(&self.targets)
+                .windows
+                .iter()
+                .find(|target| target.window == target_window)
+                .map(|target| target.writer.clone());
+            let Some(writer) = writer else {
+                return false;
+            };
+            let frame = Frame::shared_for_window(target_window, &line, body);
+            if writer.send(frame) {
+                return true;
+            }
+            self.detach(target_window);
+            return false;
+        }
+        let mut writers: Vec<(BridgeWriter, Vec<WindowId>)> = Vec::new();
+        for target in &lock(&self.targets).windows {
+            if let Some((_, windows)) = writers
+                .iter_mut()
+                .find(|(writer, _)| writer.id() == target.writer.id())
+            {
+                windows.push(target.window);
+            } else {
+                writers.push((target.writer.clone(), vec![target.window]));
+            }
+        }
         if writers.is_empty() {
             return false;
         }
-        let frame = Frame::shared(&line, body);
+        let frame = Frame::shared_for_window(ALL_WINDOWS, &line, body);
         let mut delivered = false;
-        for (window, writer) in writers {
+        for (writer, windows) in writers {
             if writer.send(Arc::clone(&frame)) {
                 delivered = true;
             } else {
-                self.detach(window);
+                for window in windows {
+                    self.detach(window);
+                }
             }
         }
         delivered

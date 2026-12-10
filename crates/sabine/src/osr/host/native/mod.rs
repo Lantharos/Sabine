@@ -10,11 +10,12 @@ mod renderer;
 mod window;
 
 #[cfg(target_os = "linux")]
-pub(super) use direct::{DirectOutcome, PageRoute};
+pub(super) use direct::{DirectOutcome, DirectPresenter, PageRoute};
 
 use std::{
     cell::Cell,
     collections::{BTreeSet, VecDeque},
+    io::Write,
     sync::{Arc, mpsc},
     time::Instant,
 };
@@ -38,9 +39,10 @@ use super::types::{
     ClickMemory, LifecycleState, MouseButtons, OsrHostEvent, PendingResizePaint, SurfaceGeometry,
     TitlebarControl,
 };
-use connection::start_parent_bridge_reader;
 
 pub(super) struct OsrNativeHost {
+    pub(super) window_id: u32,
+    pub(super) closed: bool,
     pub(super) config: OsrHostConfig,
     pub(super) sender: mpsc::SyncSender<OsrHostEvent>,
     pub(super) receiver: mpsc::Receiver<OsrHostEvent>,
@@ -209,17 +211,17 @@ pub(super) struct OsrNativeHost {
 
 impl OsrNativeHost {
     pub(super) fn new(
+        window_id: u32,
         config: OsrHostConfig,
+        relay: ControlRelay,
         sender: mpsc::SyncSender<OsrHostEvent>,
         receiver: mpsc::Receiver<OsrHostEvent>,
         proxy: EventLoopProxy,
     ) -> Self {
-        let relay = ControlRelay::default();
         #[cfg(target_os = "linux")]
         let memory = crate::osr::host::page::window_memory(&config);
         let input_latency = super::input::InputLatency::traced(&config);
         let permissions = super::page::PagePermissions::new(config.app_id.as_deref());
-        start_parent_bridge_reader(sender.clone(), proxy.clone(), relay.clone());
         let surface_size = winit::dpi::PhysicalSize::new(config.width, config.height);
         let visible = config.visible;
         let splash = config.splash;
@@ -240,6 +242,8 @@ impl OsrNativeHost {
         let title = super::lifecycle::controls::WindowTitle::new(Arc::clone(&config.title));
         let displays = super::page::Displays::watch(proxy.clone());
         Self {
+            window_id,
+            closed: false,
             config,
             sender,
             receiver,
@@ -379,6 +383,28 @@ impl OsrNativeHost {
             software_paint,
             accelerated_launch: false,
         }
+    }
+
+    pub(in crate::osr::host) fn emit_parent_line(&self, line: &str) {
+        let mut output = std::io::stdout().lock();
+        let _ = writeln!(
+            output,
+            "{}{}\t{line}",
+            crate::bridge::frame::WINDOW_FRAME_PREFIX,
+            self.window_id
+        );
+        let _ = output.flush();
+    }
+
+    pub(in crate::osr::host) fn emit_parent_frame(&self, frame: &crate::bridge::frame::Frame) {
+        let mut output = std::io::stdout().lock();
+        let _ = crate::bridge::frame::Frame::write_for_window(
+            &mut output,
+            self.window_id,
+            &frame.line,
+            frame.body.as_deref(),
+        );
+        let _ = output.flush();
     }
 
     pub(super) fn window_options(&self) -> WindowOptions {

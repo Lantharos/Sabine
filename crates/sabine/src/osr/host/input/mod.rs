@@ -21,8 +21,9 @@ pub(super) use latency::{InputKind, InputLatency};
 pub(super) use pointer::Tablet;
 pub(super) use pointer::{TouchState, WheelRemainder};
 
+use std::time::Instant;
+
 use winit::{
-    application::ApplicationHandler,
     event::{PointerKind, WindowEvent},
     event_loop::ActiveEventLoop,
     keyboard::{Key, NamedKey},
@@ -31,8 +32,8 @@ use winit::{
 
 use crate::osr::host::native::OsrNativeHost;
 
-impl ApplicationHandler for OsrNativeHost {
-    fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
+impl OsrNativeHost {
+    pub(super) fn initialize(&mut self, event_loop: &dyn ActiveEventLoop) {
         #[cfg(target_os = "linux")]
         if self.display_lost {
             self.regain_display(event_loop);
@@ -57,11 +58,11 @@ impl ApplicationHandler for OsrNativeHost {
     }
 
     #[cfg(target_os = "linux")]
-    fn destroy_surfaces(&mut self, _event_loop: &dyn ActiveEventLoop) {
+    pub(super) fn on_destroy_surfaces(&mut self) {
         self.lose_display();
     }
 
-    fn proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(super) fn on_proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
         self.recover_gpu(event_loop);
         #[cfg(windows)]
         {
@@ -84,7 +85,12 @@ impl ApplicationHandler for OsrNativeHost {
         self.process_osr_events(event_loop);
     }
 
-    fn window_event(&mut self, event_loop: &dyn ActiveEventLoop, id: WindowId, event: WindowEvent) {
+    pub(super) fn on_window_event(
+        &mut self,
+        event_loop: &dyn ActiveEventLoop,
+        id: WindowId,
+        event: WindowEvent,
+    ) {
         self.recover_gpu(event_loop);
         #[cfg(target_os = "linux")]
         if matches!(event, WindowEvent::Destroyed) {
@@ -207,10 +213,11 @@ impl ApplicationHandler for OsrNativeHost {
         }
     }
 
-    fn about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(super) fn on_about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) -> Option<Instant> {
         self.recover_gpu(event_loop);
-        self.drive_deadlines(event_loop);
+        let deadline = self.drive_deadlines(event_loop);
         self.sync_window_state();
         self.refresh_displays(event_loop);
+        deadline
     }
 }

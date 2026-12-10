@@ -1,5 +1,3 @@
-use std::io::Write;
-
 use winit::event_loop::ActiveEventLoop;
 use winit::window::UserAttentionType;
 
@@ -146,14 +144,11 @@ impl OsrNativeHost {
     }
 
     fn report_visibility(&self, state: WindowState) {
-        let mut output = std::io::stdout().lock();
-        let _ = writeln!(
-            output,
+        self.emit_parent_line(&format!(
             "{VISIBILITY_LINE}\t{}\t{}",
             u8::from(state.visible()),
             u8::from(state.suspended)
-        );
-        let _ = output.flush();
+        ));
     }
 }
 

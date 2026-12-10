@@ -114,6 +114,7 @@ impl OsrNativeHost {
         let proxy = self.proxy.clone();
         let app_id = self.config.app_id.clone().unwrap_or_default();
         let app_name = self.config.title.clone();
+        let window_id = self.window_id;
         self.notifier.get_or_insert_with(|| {
             Notifier::new(
                 &app_id,
@@ -134,7 +135,11 @@ impl OsrNativeHost {
                         page_event_name(&event)
                     )));
                     let mut output = std::io::stdout().lock();
-                    let _ = writeln!(output, "{NOTIFICATION_EVENT_LINE}\t{payload}");
+                    let _ = writeln!(
+                        output,
+                        "{}{window_id}\t{NOTIFICATION_EVENT_LINE}\t{payload}",
+                        crate::bridge::frame::WINDOW_FRAME_PREFIX
+                    );
                     let _ = output.flush();
                 }),
             )

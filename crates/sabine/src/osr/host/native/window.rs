@@ -1,4 +1,4 @@
-use std::{io::Write, sync::Arc};
+use std::sync::Arc;
 
 #[cfg(target_os = "macos")]
 use winit::platform::macos::WindowAttributesMacOS;
@@ -115,12 +115,12 @@ impl OsrNativeHost {
                     "window",
                     format!("the overlay could not open: {error}"),
                 );
-                event_loop.exit();
+                self.mark_closed();
                 return;
             }
             Err(error) => {
                 self.fail(format!("Could not create the application window: {error}"));
-                event_loop.exit();
+                self.mark_closed();
                 return;
             }
         };
@@ -397,9 +397,7 @@ impl OsrNativeHost {
             if let Some(window) = &self.window {
                 window.request_redraw();
             }
-            let mut output = std::io::stdout().lock();
-            let _ = writeln!(output, "{}", crate::window::appearance_line(appearance));
-            let _ = output.flush();
+            self.emit_parent_line(&crate::window::appearance_line(appearance));
         }
     }
 

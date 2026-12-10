@@ -1,15 +1,11 @@
-#[cfg(target_os = "linux")]
-use std::io::Write;
-use std::{sync::mpsc, time::Instant};
+use std::time::Instant;
 
-use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
+use winit::event_loop::ActiveEventLoop;
 
 use super::OsrNativeHost;
 #[cfg(target_os = "linux")]
 use crate::bridge::CLOSING_LINE;
-use crate::bridge::frame::Frame;
-use crate::osr::control::ControlRelay;
-use crate::osr::host::types::{CLOSE_GRACE, HostControl, OsrHostEvent};
+use crate::osr::host::types::CLOSE_GRACE;
 
 impl OsrNativeHost {
     pub(in crate::osr::host) fn begin_close(&mut self, event_loop: &dyn ActiveEventLoop) {
@@ -17,7 +13,7 @@ impl OsrNativeHost {
             return;
         }
         #[cfg(target_os = "linux")]
-        report_closing();
+        self.emit_parent_line(CLOSING_LINE);
         self.unmap_window();
         self.send_control("close\n");
         self.closing_deadline = Some(Instant::now() + CLOSE_GRACE);
@@ -26,9 +22,15 @@ impl OsrNativeHost {
         }
     }
 
-    pub(in crate::osr::host) fn force_close(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(in crate::osr::host) fn force_close(&mut self, _event_loop: &dyn ActiveEventLoop) {
+        self.mark_closed();
+    }
+
+    pub(in crate::osr::host) fn mark_closed(&mut self) {
+        self.unmap_window();
         self.drop_connection();
-        event_loop.exit();
+        self.parked_renderer = None;
+        self.closed = true;
     }
 
     pub(in crate::osr::host) fn drop_connection(&mut self) {
@@ -44,49 +46,4 @@ impl OsrNativeHost {
             self.surface_broker = None;
         }
     }
-}
-
-/// Tells the app the window is on its way out, before it leaves the screen.
-#[cfg(target_os = "linux")]
-fn report_closing() {
-    let mut output = std::io::stdout().lock();
-    let _ = writeln!(output, "{CLOSING_LINE}");
-    let _ = output.flush();
-}
-
-/// Reads what the app sends the window. The window closes once the app's end
-/// closes, as it does when the app crashes.
-pub(super) fn start_parent_bridge_reader(
-    sender: mpsc::SyncSender<OsrHostEvent>,
-    proxy: EventLoopProxy,
-    relay: ControlRelay,
-) {
-    std::thread::spawn(move || {
-        let mut input = std::io::stdin().lock();
-        while let Ok(Some(frame)) = Frame::read(&mut input) {
-            if frame.body.is_none()
-                && let Some((command, value)) = crate::bridge::parse_host_control(&frame.line)
-                && let Some(control) =
-                    crate::osr::host::events::host_control_from_parts(command, value)
-            {
-                if sender.send(OsrHostEvent::HostControl(control)).is_err() {
-                    break;
-                }
-                proxy.wake_up();
-                continue;
-            }
-            if relay.forward(frame) {
-                if sender.send(OsrHostEvent::FrozenPageMessaged).is_err() {
-                    break;
-                }
-                proxy.wake_up();
-            }
-        }
-        if sender
-            .send(OsrHostEvent::HostControl(HostControl::Quit))
-            .is_ok()
-        {
-            proxy.wake_up();
-        }
-    });
 }

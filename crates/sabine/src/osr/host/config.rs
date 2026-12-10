@@ -1,3 +1,4 @@
+#[cfg(test)]
 use std::io::BufRead;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -116,13 +117,18 @@ impl OsrHostConfig {
 
     /// Reads the configuration the app sends first on the window host's input,
     /// ahead of the bridge messages that follow it on the same pipe.
+    #[cfg(test)]
     pub(super) fn read(input: &mut impl BufRead) -> Result<Self, String> {
         let mut line = String::new();
         input
             .read_line(&mut line)
             .map_err(|error| error.to_string())?;
+        Self::from_json(&line)
+    }
+
+    pub(super) fn from_json(line: &str) -> Result<Self, String> {
         let value: serde_json::Value =
-            serde_json::from_str(&line).map_err(|error| error.to_string())?;
+            serde_json::from_str(line).map_err(|error| error.to_string())?;
         Ok(Self {
             runtime_dir: path_value(&value, "runtime_dir")?,
             host_binary: path_value(&value, "host_binary")?,

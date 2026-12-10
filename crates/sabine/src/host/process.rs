@@ -11,7 +11,10 @@ use std::{
 use sabine_bridge::{ActivityOptions, ActivityRecord, SabineActivityLease};
 
 use super::SabineProcessHandle;
-use crate::bridge::BridgeEventEmitter;
+use crate::bridge::{
+    BridgeEventEmitter, BridgeWriter, HostWindowRegistry,
+    frame::{Frame, HOST_FORCE_CLOSE_PREFIX, HOST_QUIT_LINE},
+};
 use crate::desktop::DesktopServiceState;
 use crate::host::process_tree::ManagedChild;
 use crate::launch::metrics::{LaunchMetrics, SabineLaunchMetricsSnapshot};
@@ -67,18 +70,30 @@ pub(crate) struct PendingWindow {
 /// The window the app opens with, and opens again when a background app is
 /// activated after its window closed.
 pub(crate) struct PrimaryWindow {
-    pub(crate) child: ManagedChild,
+    pub(crate) id: WindowId,
     pub(crate) ready: crossbeam_channel::Receiver<()>,
     pub(crate) is_ready: bool,
 }
 
+/// The single `--sabine-osr-host` child process hosting every open window of
+/// this app.
+pub(crate) struct SharedWindowHost {
+    pub(crate) child: ManagedChild,
+    pub(crate) writer: BridgeWriter,
+    pub(crate) registry: HostWindowRegistry,
+}
+
 pub struct SabineProcess {
     pub(crate) _runtime_lease: sabine_runtime::RuntimeLease,
+    pub(crate) host: Option<SharedWindowHost>,
+    pub(crate) next_window_id: WindowId,
     pub(crate) primary: Option<PrimaryWindow>,
     pub(crate) primary_status: Option<ExitStatus>,
     pub(crate) background: bool,
-    pub(crate) extra_windows: Vec<ManagedChild>,
+    pub(crate) extra_windows: Vec<WindowId>,
     pub(crate) pending_windows: Vec<PendingWindow>,
+    pub(crate) window_closed_sender: crossbeam_channel::Sender<WindowId>,
+    pub(crate) window_closed_receiver: crossbeam_channel::Receiver<WindowId>,
     pub(crate) child_exit_sender: crossbeam_channel::Sender<u32>,
     pub(crate) child_exit_receiver: crossbeam_channel::Receiver<u32>,
     pub(crate) command_receiver: crossbeam_channel::Receiver<ProcessCommand>,
@@ -106,11 +121,16 @@ pub struct SabineProcess {
     pub(crate) confinement: Option<crate::launch::confine::Confinement>,
 }
 
-/// Identifier for a window opened via [`SabineProcess::open_window`].
-/// Matches the OSR-host child process id.
+/// Identifier for an open OSR window in a [`SabineProcess`].
 pub type WindowId = u32;
 
 impl SabineProcess {
+    pub(crate) fn allocate_window_id(&mut self) -> WindowId {
+        let id = self.next_window_id;
+        self.next_window_id = self.next_window_id.wrapping_add(1).max(1);
+        id
+    }
+
     /// Consumes URLs queued by the initial launch, another instance, or the OS.
     pub fn take_open_urls(&self) -> Vec<String> {
         self.open_urls.take()
@@ -118,7 +138,7 @@ impl SabineProcess {
 
     /// The id of the window the app opened with, while it is open.
     pub fn id(&self) -> Option<WindowId> {
-        self.primary.as_ref().map(|primary| primary.child.id())
+        self.primary.as_ref().map(|primary| primary.id)
     }
 
     pub fn handle(&self) -> SabineProcessHandle {
@@ -197,7 +217,7 @@ impl SabineProcess {
         let Some(primary) = &self.primary else {
             return;
         };
-        let window = primary.child.id();
+        let window = primary.id;
         let ready = primary.ready.clone();
         let commands = self.handle.command_sender.clone();
         thread::spawn(move || {
@@ -212,7 +232,7 @@ impl SabineProcess {
         let matches_primary = self
             .primary
             .as_ref()
-            .is_some_and(|primary| primary.child.id() == window);
+            .is_some_and(|primary| primary.id == window);
         if !matches_primary {
             if self.primary.is_none() {
                 for pending in std::mem::take(&mut self.pending_windows) {
@@ -236,27 +256,37 @@ impl SabineProcess {
     /// Close one OSR window. Returns `false` if the id is unknown. Closing the
     /// last remaining window leaves `wait()` free to return.
     pub fn close_window(&mut self, window_id: WindowId) -> bool {
-        if let Some(mut primary) = self
+        let removed = if self
             .primary
-            .take_if(|primary| primary.child.id() == window_id)
+            .take_if(|primary| primary.id == window_id)
+            .is_some()
         {
-            self.bridge_emitter.detach(window_id);
-            primary.child.terminate();
             self.primary_status = Some(ExitStatus::default());
-            return true;
-        }
-        if let Some(index) = self
+            true
+        } else if let Some(index) = self
             .extra_windows
             .iter()
-            .position(|window| window.id() == window_id)
+            .position(|window| *window == window_id)
         {
-            let mut window = self.extra_windows.remove(index);
-            self.bridge_emitter.detach(window_id);
-            let _ = window.terminate();
+            self.extra_windows.remove(index);
             true
         } else {
             false
+        };
+        if !removed {
+            return false;
         }
+        if let Some(host) = &self.host {
+            host.registry
+                .unregister(window_id, &self.activity, &self.idle, &self.bridge_emitter);
+            host.writer.send(Frame::shared(
+                &format!("{HOST_FORCE_CLOSE_PREFIX}{window_id}"),
+                None,
+            ));
+        } else {
+            self.bridge_emitter.detach(window_id);
+        }
+        true
     }
 
     /// Block until every OSR window has exited, then tear down the bridge. A
@@ -284,6 +314,9 @@ impl SabineProcess {
             listener.deliver();
         }
         self.stop_desktop_event_forwarder();
+        if let Some(mut host) = self.host.take() {
+            let _ = host.child.terminate();
+        }
         self.join_bridge_threads();
         crate::storage::flush_all();
         if self.quitting {
@@ -295,23 +328,32 @@ impl SabineProcess {
     }
 
     pub(crate) fn collect_exited_windows(&mut self) -> std::io::Result<bool> {
-        if let Some(primary) = &mut self.primary
-            && let Some(status) = primary.child.try_wait()?
-        {
-            self.bridge_emitter.detach(primary.child.id());
-            self.primary_status = Some(status);
-            self.primary = None;
+        while let Ok(window_id) = self.window_closed_receiver.try_recv() {
+            if self
+                .primary
+                .take_if(|primary| primary.id == window_id)
+                .is_some()
+            {
+                self.primary_status.get_or_insert_with(ExitStatus::default);
+            }
+            self.extra_windows.retain(|window| *window != window_id);
         }
 
-        let emitter = &self.bridge_emitter;
-        self.extra_windows
-            .retain_mut(|window| match window.try_wait() {
-                Ok(None) => true,
-                Ok(Some(_)) | Err(_) => {
-                    emitter.detach(window.id());
-                    false
-                }
-            });
+        if let Some(host) = &mut self.host
+            && let Some(status) = host.child.try_wait()?
+        {
+            if let Some(primary) = self.primary.take() {
+                self.bridge_emitter.detach(primary.id);
+                self.primary_status = Some(status);
+            } else if self.primary_status.is_none() {
+                self.primary_status = Some(status);
+            }
+            for window_id in self.extra_windows.drain(..) {
+                self.bridge_emitter.detach(window_id);
+            }
+            self.host = None;
+        }
+
         #[cfg(target_os = "linux")]
         {
             let open = self.open_windows().collect::<Vec<_>>();
@@ -352,8 +394,8 @@ impl SabineProcess {
     fn open_windows(&self) -> impl Iterator<Item = WindowId> + '_ {
         self.primary
             .iter()
-            .map(|primary| primary.child.id())
-            .chain(self.extra_windows.iter().map(ManagedChild::id))
+            .map(|primary| primary.id)
+            .chain(self.extra_windows.iter().copied())
     }
 
     /// Whether the app is bound to end: it quits, or every window it has is
@@ -371,6 +413,9 @@ impl SabineProcess {
     fn quit(&mut self) {
         self.quitting = true;
         self.pending_windows.clear();
+        if let Some(host) = &self.host {
+            host.writer.send(Frame::shared(HOST_QUIT_LINE, None));
+        }
         self.bridge_emitter.quit();
     }
 
@@ -472,14 +517,6 @@ impl SabineProcess {
         self.metrics.snapshot()
     }
 
-    fn cleanup_extra_windows(&mut self) {
-        for window in &mut self.extra_windows {
-            self.bridge_emitter.detach(window.id());
-            let _ = window.terminate();
-        }
-        self.extra_windows.clear();
-    }
-
     fn join_bridge_threads(&mut self) {
         for thread in self.bridge_threads.drain(..) {
             let _ = thread.join();
@@ -495,10 +532,15 @@ fn primary_not_ready() -> crate::SabineError {
 
 impl Drop for SabineProcess {
     fn drop(&mut self) {
-        self.cleanup_extra_windows();
+        for window_id in self.extra_windows.drain(..) {
+            self.bridge_emitter.detach(window_id);
+        }
+        if let Some(primary) = self.primary.take() {
+            self.bridge_emitter.detach(primary.id);
+        }
         self.stop_desktop_event_forwarder();
-        if let Some(mut primary) = self.primary.take() {
-            let _ = primary.child.terminate();
+        if let Some(mut host) = self.host.take() {
+            let _ = host.child.terminate();
         }
         self.join_bridge_threads();
         crate::storage::flush_all();

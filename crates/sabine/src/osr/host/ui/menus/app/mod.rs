@@ -8,7 +8,6 @@ mod windows;
 use std::borrow::Cow;
 #[cfg(not(target_os = "linux"))]
 use std::cell::RefCell;
-use std::io::Write;
 #[cfg(not(target_os = "linux"))]
 use std::rc::Rc;
 
@@ -113,9 +112,7 @@ impl OsrNativeHost {
     }
 
     fn report_menu_item(&self, id: &str, kind: MenuKind) {
-        let mut output = std::io::stdout().lock();
-        let _ = writeln!(output, "{}", menu_item_line(id, kind));
-        let _ = output.flush();
+        self.emit_parent_line(&menu_item_line(id, kind));
         if kind == MenuKind::App {
             self.send_control(format!(
                 "SABINE_BRIDGE_EVENT\t\"{SELECT_EVENT}\"\t{}\n",

@@ -44,7 +44,9 @@ impl BridgeEventEmitter {
     /// focus.
     pub fn activate_window(&self, window: WindowId, activation_token: Option<&str>) -> bool {
         #[cfg(target_os = "windows")]
-        crate::desktop::allow_foreground(window);
+        if let Some(pid) = self.host_pid(window) {
+            crate::desktop::allow_foreground(pid);
+        }
         self.host_control(
             Some(window),
             "focus",

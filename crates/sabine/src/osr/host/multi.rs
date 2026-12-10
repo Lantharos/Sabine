@@ -1,0 +1,429 @@
+use std::{
+    collections::HashMap,
+    io::{BufRead, Write},
+    sync::{Arc, Mutex, mpsc},
+    thread::JoinHandle,
+};
+
+use winit::{
+    application::ApplicationHandler,
+    event::WindowEvent,
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy},
+    window::WindowId as WinitWindowId,
+};
+
+use super::config::OsrHostConfig;
+use super::native::OsrNativeHost;
+use super::types::HostControl;
+use crate::bridge::frame::{
+    ALL_WINDOWS, Frame, HOST_FORCE_CLOSE_PREFIX, HOST_OPEN_PREFIX, HOST_QUIT_LINE,
+    WINDOW_CLOSED_PREFIX, WINDOW_FAILED_PREFIX, parse_window_frame,
+};
+use crate::osr::control::ControlRelay;
+
+/// Commands from the parent app process that span the shared window host.
+enum HostProcessEvent {
+    OpenWindow {
+        window_id: u32,
+        config: Box<OsrHostConfig>,
+        relay: ControlRelay,
+    },
+    ForceClose(u32),
+    WindowControl {
+        window_id: u32,
+        control: HostControl,
+    },
+    FrozenPageMessaged(u32),
+    Quit,
+}
+
+/// Hosts every OSR window of an app inside a single `--sabine-osr-host`
+/// process so windows share one winit event loop, display connection,
+/// `wgpu::Instance`, font system, and stdio bridge.
+pub(super) struct MultiWindowHost {
+    windows: Vec<OsrNativeHost>,
+    proxy: EventLoopProxy,
+    events: mpsc::Receiver<HostProcessEvent>,
+    relays: Arc<Mutex<HashMap<u32, ControlRelay>>>,
+    surfaces_ready: bool,
+    pub(super) failure: Option<String>,
+    gpu_starts: Vec<JoinHandle<()>>,
+    #[cfg(target_os = "linux")]
+    closing_pages: Vec<(WinitWindowId, super::native::DirectPresenter)>,
+}
+
+impl MultiWindowHost {
+    pub(super) fn new(first_id: u32, first_config: OsrHostConfig, proxy: EventLoopProxy) -> Self {
+        let relays = Arc::new(Mutex::new(HashMap::new()));
+        let first_relay = ControlRelay::default();
+        if let Ok(mut map) = relays.lock() {
+            map.insert(first_id, first_relay.clone());
+        }
+        let (host_sender, host_receiver) = mpsc::channel();
+        start_parent_reader(host_sender, proxy.clone(), Arc::clone(&relays));
+        let (sender, receiver) = mpsc::sync_channel(8);
+        let first = OsrNativeHost::new(
+            first_id,
+            first_config,
+            first_relay,
+            sender,
+            receiver,
+            proxy.clone(),
+        );
+        Self {
+            windows: vec![first],
+            proxy,
+            events: host_receiver,
+            relays,
+            surfaces_ready: false,
+            failure: None,
+            gpu_starts: Vec::new(),
+            #[cfg(target_os = "linux")]
+            closing_pages: Vec::new(),
+        }
+    }
+
+    pub(super) fn take_gpu_starts(&mut self) -> Vec<JoinHandle<()>> {
+        for window in &mut self.windows {
+            self.gpu_starts.extend(window.take_gpu_starts());
+        }
+        std::mem::take(&mut self.gpu_starts)
+    }
+
+    fn process_host_events(&mut self, event_loop: &dyn ActiveEventLoop) {
+        while let Ok(event) = self.events.try_recv() {
+            match event {
+                HostProcessEvent::OpenWindow {
+                    window_id,
+                    config,
+                    relay,
+                } => {
+                    let (sender, receiver) = mpsc::sync_channel(8);
+                    let mut host = OsrNativeHost::new(
+                        window_id,
+                        *config,
+                        relay,
+                        sender,
+                        receiver,
+                        self.proxy.clone(),
+                    );
+                    if self.surfaces_ready {
+                        host.initialize(event_loop);
+                    }
+                    self.windows.push(host);
+                }
+                HostProcessEvent::ForceClose(window_id) => {
+                    if let Some(window) = self
+                        .windows
+                        .iter_mut()
+                        .find(|window| window.window_id == window_id)
+                    {
+                        window.force_close(event_loop);
+                    }
+                }
+                HostProcessEvent::WindowControl { window_id, control } => {
+                    if window_id == ALL_WINDOWS {
+                        let count = self.windows.len();
+                        let mut controls = Some(control);
+                        for index in 0..count {
+                            let Some(control) = (if index + 1 == count {
+                                controls.take()
+                            } else {
+                                controls.as_ref().and_then(clone_broadcast_control)
+                            }) else {
+                                break;
+                            };
+                            let _ = self.windows[index].apply_host_control(event_loop, control);
+                        }
+                    } else if let Some(window) = self
+                        .windows
+                        .iter_mut()
+                        .find(|window| window.window_id == window_id)
+                    {
+                        let _ = window.apply_host_control(event_loop, control);
+                    }
+                }
+                HostProcessEvent::FrozenPageMessaged(window_id) => {
+                    if let Some(window) = self
+                        .windows
+                        .iter_mut()
+                        .find(|window| window.window_id == window_id)
+                    {
+                        window.thaw("message");
+                    }
+                }
+                HostProcessEvent::Quit => {
+                    for window in &mut self.windows {
+                        let _ = window.apply_host_control(event_loop, HostControl::Quit);
+                    }
+                }
+            }
+        }
+    }
+
+    fn reap_closed(&mut self, event_loop: &dyn ActiveEventLoop) {
+        let mut index = 0;
+        while index < self.windows.len() {
+            if !self.windows[index].closed {
+                index += 1;
+                continue;
+            }
+            let mut window = self.windows.remove(index);
+            let window_id = window.window_id;
+            if let Ok(mut map) = self.relays.lock() {
+                map.remove(&window_id);
+            }
+            self.gpu_starts.extend(window.take_gpu_starts());
+            #[cfg(target_os = "linux")]
+            self.closing_pages.append(&mut window.closing_pages);
+            let failure = window.failure.take();
+            drop(window);
+            let mut output = std::io::stdout().lock();
+            if let Some(error) = failure {
+                let single_line = error.replace(['\r', '\n'], " ");
+                let _ = writeln!(output, "{WINDOW_FAILED_PREFIX}{window_id}\t{single_line}");
+                if self.windows.is_empty() && self.failure.is_none() {
+                    self.failure = Some(error);
+                }
+            }
+            let _ = writeln!(output, "{WINDOW_CLOSED_PREFIX}{window_id}");
+            let _ = output.flush();
+        }
+        if self.windows.is_empty() {
+            event_loop.exit();
+        }
+    }
+}
+
+impl ApplicationHandler for MultiWindowHost {
+    fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
+        self.surfaces_ready = true;
+        for window in &mut self.windows {
+            window.initialize(event_loop);
+        }
+        self.process_host_events(event_loop);
+        self.reap_closed(event_loop);
+    }
+
+    #[cfg(target_os = "linux")]
+    fn destroy_surfaces(&mut self, _event_loop: &dyn ActiveEventLoop) {
+        self.surfaces_ready = false;
+        for window in &mut self.windows {
+            window.on_destroy_surfaces();
+        }
+    }
+
+    fn proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
+        self.process_host_events(event_loop);
+        for window in &mut self.windows {
+            if !window.closed {
+                window.on_proxy_wake_up(event_loop);
+            }
+        }
+        self.reap_closed(event_loop);
+    }
+
+    fn window_event(
+        &mut self,
+        event_loop: &dyn ActiveEventLoop,
+        id: WinitWindowId,
+        event: WindowEvent,
+    ) {
+        #[cfg(target_os = "linux")]
+        if matches!(event, WindowEvent::Destroyed) {
+            self.closing_pages.retain(|(closed, _)| *closed != id);
+            for window in &mut self.windows {
+                window.closing_pages.retain(|(closed, _)| *closed != id);
+            }
+        }
+        if let Some(window) = self
+            .windows
+            .iter_mut()
+            .find(|window| window.window.as_ref().is_some_and(|w| w.id() == id))
+        {
+            window.on_window_event(event_loop, id, event);
+        }
+        self.reap_closed(event_loop);
+    }
+
+    fn about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) {
+        self.process_host_events(event_loop);
+        let mut soonest = None;
+        for window in &mut self.windows {
+            if !window.closed
+                && let Some(deadline) = window.on_about_to_wait(event_loop)
+            {
+                soonest = Some(match soonest {
+                    Some(current) => std::cmp::min(current, deadline),
+                    None => deadline,
+                });
+            }
+        }
+        self.reap_closed(event_loop);
+        if !self.windows.is_empty() {
+            event_loop.set_control_flow(soonest.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
+        }
+    }
+}
+
+/// Reads the initial `SABINE_HOST_OPEN\t<window_id>\t<config_json>` line from
+/// stdin ahead of the bridge messages that follow on the same pipe.
+pub(super) fn read_initial_open(input: &mut impl BufRead) -> Result<(u32, OsrHostConfig), String> {
+    let mut line = String::new();
+    input
+        .read_line(&mut line)
+        .map_err(|error| error.to_string())?;
+    let trimmed = line.trim_end_matches(['\r', '\n']);
+    parse_open_line(trimmed).ok_or_else(|| "OSR host did not receive an initial window".to_string())
+}
+
+fn parse_open_line(line: &str) -> Option<(u32, OsrHostConfig)> {
+    let rest = line.strip_prefix(HOST_OPEN_PREFIX)?;
+    let (id, json) = rest.split_once('\t')?;
+    let window_id = id.parse::<u32>().ok()?;
+    let config = OsrHostConfig::from_json(json).ok()?;
+    Some((window_id, config))
+}
+
+fn start_parent_reader(
+    sender: mpsc::Sender<HostProcessEvent>,
+    proxy: EventLoopProxy,
+    relays: Arc<Mutex<HashMap<u32, ControlRelay>>>,
+) {
+    std::thread::spawn(move || {
+        let mut input = std::io::stdin().lock();
+        while let Ok(Some(frame)) = Frame::read(&mut input) {
+            if frame.body.is_none() {
+                if frame.line == HOST_QUIT_LINE {
+                    let _ = sender.send(HostProcessEvent::Quit);
+                    proxy.wake_up();
+                    continue;
+                }
+                if let Some((window_id, config)) = parse_open_line(&frame.line) {
+                    let relay = ControlRelay::default();
+                    if let Ok(mut map) = relays.lock() {
+                        map.insert(window_id, relay.clone());
+                    }
+                    if sender
+                        .send(HostProcessEvent::OpenWindow {
+                            window_id,
+                            config: Box::new(config),
+                            relay,
+                        })
+                        .is_err()
+                    {
+                        break;
+                    }
+                    proxy.wake_up();
+                    continue;
+                }
+                if let Some(rest) = frame.line.strip_prefix(HOST_FORCE_CLOSE_PREFIX)
+                    && let Ok(window_id) = rest.trim().parse::<u32>()
+                {
+                    if sender
+                        .send(HostProcessEvent::ForceClose(window_id))
+                        .is_err()
+                    {
+                        break;
+                    }
+                    proxy.wake_up();
+                    continue;
+                }
+            }
+            let Some((window_id, inner)) = parse_window_frame(&frame.line) else {
+                continue;
+            };
+            if frame.body.is_none()
+                && let Some((command, value)) = crate::bridge::parse_host_control(inner)
+                && let Some(control) =
+                    crate::osr::host::events::host_control_from_parts(command, value)
+            {
+                if sender
+                    .send(HostProcessEvent::WindowControl { window_id, control })
+                    .is_err()
+                {
+                    break;
+                }
+                proxy.wake_up();
+                continue;
+            }
+            let inner_frame = Frame {
+                line: inner.to_string(),
+                body: frame.body,
+            };
+            if window_id == ALL_WINDOWS {
+                let snapshot: Vec<(u32, ControlRelay)> = relays
+                    .lock()
+                    .map(|map| map.iter().map(|(&id, r)| (id, r.clone())).collect())
+                    .unwrap_or_default();
+                let count = snapshot.len();
+                let mut pending = Some(inner_frame);
+                for (index, (id, relay)) in snapshot.into_iter().enumerate() {
+                    let frame = if index + 1 == count {
+                        pending.take().unwrap()
+                    } else {
+                        let source = pending.as_ref().unwrap();
+                        Frame {
+                            line: source.line.clone(),
+                            body: source.body.clone(),
+                        }
+                    };
+                    if relay.forward(frame) {
+                        if sender
+                            .send(HostProcessEvent::FrozenPageMessaged(id))
+                            .is_err()
+                        {
+                            return;
+                        }
+                        proxy.wake_up();
+                    }
+                }
+            } else {
+                let relay = relays
+                    .lock()
+                    .ok()
+                    .and_then(|map| map.get(&window_id).cloned());
+                if let Some(relay) = relay
+                    && relay.forward(inner_frame)
+                {
+                    if sender
+                        .send(HostProcessEvent::FrozenPageMessaged(window_id))
+                        .is_err()
+                    {
+                        break;
+                    }
+                    proxy.wake_up();
+                }
+            }
+        }
+        if sender.send(HostProcessEvent::Quit).is_ok() {
+            proxy.wake_up();
+        }
+    });
+}
+
+/// Clones broadcastable `HostControl` variants for delivery to multiple windows
+/// in a single host process.
+fn clone_broadcast_control(control: &HostControl) -> Option<HostControl> {
+    Some(match control {
+        HostControl::Show => HostControl::Show,
+        HostControl::Hide => HostControl::Hide,
+        HostControl::Visible(visible) => HostControl::Visible(*visible),
+        HostControl::Close => HostControl::Close,
+        HostControl::Quit => HostControl::Quit,
+        HostControl::Focus(token) => HostControl::Focus(token.clone()),
+        HostControl::Regions(regions) => HostControl::Regions(regions.clone()),
+        HostControl::SquareCorners(square) => HostControl::SquareCorners(*square),
+        HostControl::Notify(notification) => HostControl::Notify(notification.clone()),
+        HostControl::Print(files) => HostControl::Print(files.clone()),
+        #[cfg(target_os = "windows")]
+        HostControl::Badge(label) => HostControl::Badge(label.clone()),
+        #[cfg(target_os = "windows")]
+        HostControl::Progress(progress) => HostControl::Progress(*progress),
+        HostControl::ActivityBegin(activity) => HostControl::ActivityBegin(activity.clone()),
+        HostControl::ActivityEnd(activity) => HostControl::ActivityEnd(activity.clone()),
+        HostControl::Permission(id, decision) => HostControl::Permission(*id, *decision),
+        HostControl::Dialog(request) => HostControl::Dialog(request.clone()),
+        HostControl::AppMenu(items) => HostControl::AppMenu(items.clone()),
+    })
+}

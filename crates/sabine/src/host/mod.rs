@@ -12,7 +12,7 @@ mod process_tree;
 pub use handle::SabineProcessHandle;
 #[cfg(target_os = "linux")]
 pub(crate) use installation::Installation;
-pub(crate) use process::{PrimaryWindow, ProcessCommand};
+pub(crate) use process::{PrimaryWindow, ProcessCommand, SharedWindowHost};
 pub use process::{SabineProcess, WindowId};
 pub(crate) use process_tree::{ManagedChild, prepare_detachable_child_command, spawn_child};
 

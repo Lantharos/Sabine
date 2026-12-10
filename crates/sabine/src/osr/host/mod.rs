@@ -3,6 +3,7 @@ mod config;
 mod events;
 mod input;
 mod lifecycle;
+mod multi;
 mod native;
 mod page;
 mod paint;
@@ -12,7 +13,7 @@ pub(in crate::osr) mod types;
 mod ui;
 pub(in crate::osr) mod viewport;
 
-use std::sync::{LazyLock, mpsc};
+use std::sync::LazyLock;
 use std::time::Instant;
 
 use winit::event_loop::EventLoop;
@@ -23,14 +24,14 @@ use winit::platform::wayland::EventLoopBuilderExtWayland;
 
 pub(crate) use config::OsrHostConfig;
 
-use native::OsrNativeHost;
+use multi::{MultiWindowHost, read_initial_open};
 
 static STARTED: LazyLock<Instant> = LazyLock::new(Instant::now);
 
 pub(crate) fn run() -> Result<(), String> {
     LazyLock::force(&STARTED);
     crate::render::load_fonts();
-    let config = OsrHostConfig::read(&mut std::io::stdin().lock())?;
+    let (first_id, config) = read_initial_open(&mut std::io::stdin().lock())?;
     let mut event_loop_builder = EventLoop::builder();
     #[cfg(target_os = "linux")]
     event_loop_builder.with_reconnect(true);
@@ -42,8 +43,7 @@ pub(crate) fn run() -> Result<(), String> {
         .build()
         .map_err(|error| error.to_string())?;
     let proxy = event_loop.create_proxy();
-    let (sender, receiver) = mpsc::sync_channel(8);
-    let mut host = OsrNativeHost::new(config, sender, receiver, proxy);
+    let mut host = MultiWindowHost::new(first_id, config, proxy);
     let ran = event_loop
         .run_on_demand_ext()
         .ok_or_else(|| "The event loop can't run on demand here".to_string())

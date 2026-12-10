@@ -16,6 +16,7 @@ pub(crate) use emitter::{APP_MENU_LINE, AlertRequest, DIALOG_ANSWER_LINE, dialog
 #[cfg(target_os = "linux")]
 pub(crate) use events::CLOSING_LINE;
 pub(crate) use events::{
-    FOCUSED_LINE, QUIT_REQUESTED_LINE, parse_host_control, platform_event_payload,
-    power_source_json, prepare_bridge_command, spawn_bridge_dispatch,
+    FOCUSED_LINE, HostWindowRegistry, QUIT_REQUESTED_LINE, parse_host_control,
+    platform_event_payload, power_source_json, prepare_bridge_command, spawn_host_reader,
 };
+pub(crate) use writer::BridgeWriter;

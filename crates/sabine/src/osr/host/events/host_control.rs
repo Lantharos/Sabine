@@ -7,7 +7,7 @@ use crate::osr::host::types::{HostActivity, HostControl};
 
 impl OsrNativeHost {
     /// Carries out what the app asked of its window.
-    pub(super) fn apply_host_control(
+    pub(in crate::osr::host) fn apply_host_control(
         &mut self,
         event_loop: &dyn ActiveEventLoop,
         control: HostControl,

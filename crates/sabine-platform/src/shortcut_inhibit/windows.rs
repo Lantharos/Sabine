@@ -40,11 +40,15 @@ pub struct SystemKey {
     pub modifiers: ShortcutModifiers,
 }
 
-struct Hook {
-    handle: HHOOK,
+struct WindowHook {
     window: HWND,
     last_key_down: u32,
     on_key: Rc<dyn Fn(SystemKey)>,
+}
+
+struct Hook {
+    handle: HHOOK,
+    windows: Vec<WindowHook>,
 }
 
 thread_local! {
@@ -52,26 +56,44 @@ thread_local! {
 }
 
 pub(super) struct WindowsInhibitor {
+    window: HWND,
     _not_send: PhantomData<*const ()>,
 }
 
 impl WindowsInhibitor {
     pub(super) fn new(window: HWND, on_key: impl Fn(SystemKey) + 'static) -> Result<Self, String> {
-        if HOOK.with_borrow(Option::is_some) {
-            return Err("Shortcuts are already inhibited".to_string());
+        let on_key: Rc<dyn Fn(SystemKey)> = Rc::new(on_key);
+        let registered = HOOK.with_borrow_mut(|slot| {
+            if let Some(hook) = slot.as_mut() {
+                if hook.windows.iter().any(|entry| entry.window == window) {
+                    return Err("Shortcuts are already inhibited".to_string());
+                }
+                hook.windows.push(WindowHook {
+                    window,
+                    last_key_down: 0,
+                    on_key: Rc::clone(&on_key),
+                });
+                return Ok(true);
+            }
+            Ok(false)
+        })?;
+        if !registered {
+            let module = unsafe { GetModuleHandleW(None) }.map_err(|error| error.to_string())?;
+            let handle = unsafe {
+                SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_hook), Some(module.into()), 0)
+            }
+            .map_err(|error| format!("Could not install the keyboard hook: {error}"))?;
+            HOOK.set(Some(Hook {
+                handle,
+                windows: vec![WindowHook {
+                    window,
+                    last_key_down: 0,
+                    on_key,
+                }],
+            }));
         }
-        let module = unsafe { GetModuleHandleW(None) }.map_err(|error| error.to_string())?;
-        let handle = unsafe {
-            SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_hook), Some(module.into()), 0)
-        }
-        .map_err(|error| format!("Could not install the keyboard hook: {error}"))?;
-        HOOK.set(Some(Hook {
-            handle,
-            window,
-            last_key_down: 0,
-            on_key: Rc::new(on_key),
-        }));
         Ok(Self {
+            window,
             _not_send: PhantomData,
         })
     }
@@ -79,24 +101,33 @@ impl WindowsInhibitor {
 
 impl Drop for WindowsInhibitor {
     fn drop(&mut self) {
-        if let Some(hook) = HOOK.take() {
-            let _ = unsafe { UnhookWindowsHookEx(hook.handle) };
-        }
-        let mut state = [0; 256];
-        if unsafe { GetKeyboardState(&mut state) }.is_ok() {
-            for key in [
-                VK_CONTROL,
-                VK_LCONTROL,
-                VK_RCONTROL,
-                VK_MENU,
-                VK_LMENU,
-                VK_RMENU,
-                VK_LWIN,
-                VK_RWIN,
-            ] {
-                state[usize::from(key.0)] = 0;
+        let unhook = HOOK.with_borrow_mut(|slot| {
+            let hook = slot.as_mut()?;
+            hook.windows.retain(|entry| entry.window != self.window);
+            if hook.windows.is_empty() {
+                slot.take()
+            } else {
+                None
             }
-            let _ = unsafe { SetKeyboardState(&state) };
+        });
+        if let Some(hook) = unhook {
+            let _ = unsafe { UnhookWindowsHookEx(hook.handle) };
+            let mut state = [0; 256];
+            if unsafe { GetKeyboardState(&mut state) }.is_ok() {
+                for key in [
+                    VK_CONTROL,
+                    VK_LCONTROL,
+                    VK_RCONTROL,
+                    VK_MENU,
+                    VK_LMENU,
+                    VK_RMENU,
+                    VK_LWIN,
+                    VK_RWIN,
+                ] {
+                    state[usize::from(key.0)] = 0;
+                }
+                let _ = unsafe { SetKeyboardState(&state) };
+            }
         }
     }
 }
@@ -124,12 +155,14 @@ struct CapturedKey {
 impl Hook {
     fn capture(&mut self, message: u32, info: &KBDLLHOOKSTRUCT) -> Option<CapturedKey> {
         let key = captured_key(VIRTUAL_KEY(info.vkCode as u16))?;
-        if unsafe { GetForegroundWindow() } != self.window {
-            return None;
-        }
+        let foreground = unsafe { GetForegroundWindow() };
+        let entry = self
+            .windows
+            .iter_mut()
+            .find(|entry| entry.window == foreground)?;
         let pressed = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
-        let repeat = pressed && self.last_key_down == info.vkCode;
-        self.last_key_down = if pressed { info.vkCode } else { 0 };
+        let repeat = pressed && entry.last_key_down == info.vkCode;
+        entry.last_key_down = if pressed { info.vkCode } else { 0 };
         let modifiers = update_keyboard_state(info.vkCode as usize, pressed)?;
         let extended = if info.flags.contains(LLKHF_EXTENDED) {
             EXTENDED_SCAN_CODE
@@ -137,7 +170,7 @@ impl Hook {
             0
         };
         Some(CapturedKey {
-            on_key: Rc::clone(&self.on_key),
+            on_key: Rc::clone(&entry.on_key),
             system_key: SystemKey {
                 key,
                 scan_code: (info.scanCode & 0xFF) | extended,

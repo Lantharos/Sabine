@@ -57,7 +57,14 @@ mod tests {
         std::io::BufReader::new(window.stdout.as_mut().expect("stdout"))
             .read_line(&mut line)
             .expect("line");
-        assert_eq!(line, format!("{}\n", app_menu_control(&menu)));
+        assert_eq!(
+            line,
+            format!(
+                "SABINE_WINDOW\t{}\t{}\n",
+                window.id(),
+                app_menu_control(&menu)
+            )
+        );
         let _ = window.kill();
         let _ = window.wait();
     }

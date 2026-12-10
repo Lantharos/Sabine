@@ -1,5 +1,3 @@
-use std::io::Write;
-
 use winit::dpi::PhysicalSize;
 
 use crate::bridge::FOCUSED_LINE;
@@ -67,8 +65,10 @@ impl OsrNativeHost {
         #[cfg(not(windows))]
         self.accessibility_focus_changed(focused);
         if focused {
+            #[cfg(target_os = "macos")]
+            self.install_app_menu();
             self.refresh_appearance();
-            report_focus();
+            self.emit_parent_line(FOCUSED_LINE);
         } else {
             self.cancel_popup_menu();
             self.lose_pointer_capture();
@@ -128,11 +128,4 @@ impl OsrNativeHost {
         self.config.width = logical.width.round() as u32;
         self.config.height = logical.height.round() as u32;
     }
-}
-
-/// Tells the app that calls for its window act on this one from now on.
-fn report_focus() {
-    let mut output = std::io::stdout().lock();
-    let _ = writeln!(output, "{FOCUSED_LINE}");
-    let _ = output.flush();
 }

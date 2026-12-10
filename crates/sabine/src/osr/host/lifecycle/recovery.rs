@@ -1,4 +1,3 @@
-use std::io::Write;
 use std::time::{Duration, Instant};
 
 use crate::osr::host::{native::OsrNativeHost, types::LifecycleState};
@@ -69,16 +68,10 @@ impl OsrNativeHost {
     /// Tells the app the page's document went away without the page leaving
     /// it, so what it was handed at startup goes to the document after it.
     pub(in crate::osr::host) fn report_page_lost(&self) {
-        report_page(PAGE_LOST_LINE);
+        self.emit_parent_line(PAGE_LOST_LINE);
     }
 
     pub(in crate::osr::host) fn report_page_started(&self) {
-        report_page(PAGE_STARTED_LINE);
+        self.emit_parent_line(PAGE_STARTED_LINE);
     }
-}
-
-fn report_page(line: &str) {
-    let mut output = std::io::stdout().lock();
-    let _ = writeln!(output, "{line}");
-    let _ = output.flush();
 }

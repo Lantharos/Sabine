@@ -14,6 +14,7 @@ use super::emitter::BridgeEventEmitter;
 use super::frame::Frame;
 use super::writer::BridgeWriter;
 use crate::desktop::IdleWatches;
+use crate::host::WindowId;
 
 /// Starts the line of a page's bridge call.
 pub(super) const REQUEST_PREFIX: &str = "SABINE_BRIDGE_REQUEST\t";
@@ -66,7 +67,7 @@ impl ReplyTo {
         !self.id.is_empty()
     }
 
-    fn answer(self, result: BridgeResult) -> Option<Arc<[u8]>> {
+    fn answer(self, window: WindowId, result: BridgeResult) -> Option<Arc<[u8]>> {
         if !self.wants_answer() {
             return None;
         }
@@ -80,19 +81,20 @@ impl ReplyTo {
             ),
         };
         let line = format!("SABINE_BRIDGE_RESPONSE\t{browser_id}\t{id}\t{status}\t{payload}");
-        Some(Frame::shared(&line, body.as_deref()))
+        Some(Frame::shared_for_window(window, &line, body.as_deref()))
     }
 }
 
 /// Tells the window's pages that updates sent to `command` were dropped.
-fn dropped_notice(command: &str) -> Arc<[u8]> {
+fn dropped_notice(window: WindowId, command: &str) -> Arc<[u8]> {
     let line =
         super::emitter::event_line(DROPPED_EVENT, &serde_json::json!({ "command": command }));
-    Frame::shared(&line, None)
+    Frame::shared_for_window(window, &line, None)
 }
 
 /// What a window's calls run against and where their answers go.
 struct WindowCalls {
+    window: WindowId,
     runtime: sabine_bridge::BridgeRuntime,
     activity: sabine_bridge::ActivityRegistry,
     idle: IdleWatches,
@@ -126,12 +128,17 @@ impl WindowCalls {
         .unwrap_or_else(|_| BridgeOutcome::Ready(Err(handler_panicked())));
         match outcome {
             BridgeOutcome::Ready(result) => {
-                if let Some(answer) = reply.answer(result) {
+                if let Some(answer) = reply.answer(self.window, result) {
                     self.writer.answer(answer);
                 }
             }
             BridgeOutcome::Pending(future) => {
-                sabine_platform::async_runtime().spawn(answer(reply, future, self.writer.clone()));
+                sabine_platform::async_runtime().spawn(answer(
+                    self.window,
+                    reply,
+                    future,
+                    self.writer.clone(),
+                ));
             }
         }
     }
@@ -177,6 +184,7 @@ pub(super) struct BridgeRequestDispatcher {
 
 impl BridgeRequestDispatcher {
     pub(super) fn new(
+        window: WindowId,
         runtime: sabine_bridge::BridgeRuntime,
         activity: sabine_bridge::ActivityRegistry,
         idle: IdleWatches,
@@ -185,6 +193,7 @@ impl BridgeRequestDispatcher {
     ) -> Self {
         Self {
             window: Arc::new(WindowCalls {
+                window,
                 runtime,
                 activity,
                 idle,
@@ -208,11 +217,14 @@ impl BridgeRequestDispatcher {
         }
         waiting.fetch_sub(1, Ordering::Relaxed);
         let notice = if request.reply.wants_answer() {
-            request.reply.answer(Err(BridgeError::new(
-                "Bridge request capacity is exhausted; retry later",
-            )))
+            request.reply.answer(
+                self.window.window,
+                Err(BridgeError::new(
+                    "Bridge request capacity is exhausted; retry later",
+                )),
+            )
         } else if !self.dropping.swap(true, Ordering::Relaxed) {
-            Some(dropped_notice(&request.command.name))
+            Some(dropped_notice(self.window.window, &request.command.name))
         } else {
             None
         };
@@ -222,12 +234,12 @@ impl BridgeRequestDispatcher {
     }
 }
 
-async fn answer(reply: ReplyTo, future: BridgeFuture, writer: BridgeWriter) {
+async fn answer(window: WindowId, reply: ReplyTo, future: BridgeFuture, writer: BridgeWriter) {
     let result = AssertUnwindSafe(future)
         .catch_unwind()
         .await
         .unwrap_or_else(|_| Err(handler_panicked()));
-    if let Some(answer) = reply.answer(result) {
+    if let Some(answer) = reply.answer(window, result) {
         writer.answer(answer);
     }
 }
@@ -266,6 +278,7 @@ mod tests {
             .expect("cat");
         let writer = BridgeWriter::spawn(window.stdin.take().expect("stdin"));
         let dispatcher = BridgeRequestDispatcher::new(
+            1,
             BridgeRuntime::new(handlers),
             sabine_bridge::ActivityRegistry::default(),
             IdleWatches::default(),

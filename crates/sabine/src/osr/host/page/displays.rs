@@ -1,4 +1,3 @@
-use std::io::Write;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -56,9 +55,7 @@ impl OsrNativeHost {
             "SABINE_BRIDGE_EVENT\t\"{}\"\t{json}\n",
             sabine_bridge::DISPLAYS_EVENT
         ));
-        let mut output = std::io::stdout().lock();
-        let _ = writeln!(output, "{DISPLAYS_LINE}\t{json}");
-        let _ = output.flush();
+        self.emit_parent_line(&format!("{DISPLAYS_LINE}\t{json}"));
     }
 
     pub(super) fn answer_displays(&self, request: &BridgeRequest) {

@@ -1,7 +1,6 @@
 mod store;
 
 use std::collections::{HashMap, VecDeque};
-use std::io::Write;
 
 use crate::osr::host::native::OsrNativeHost;
 use crate::osr::protocol::PermissionAsk;
@@ -44,9 +43,7 @@ impl OsrNativeHost {
             "permissions": ask.permissions,
             "guest": ask.guest,
         });
-        let mut output = std::io::stdout().lock();
-        let _ = writeln!(output, "{PERMISSION_REQUEST_LINE}\t{request}");
-        let _ = output.flush();
+        self.emit_parent_line(&format!("{PERMISSION_REQUEST_LINE}\t{request}"));
         self.permissions.with_app.insert(ask.id, ask);
     }
 

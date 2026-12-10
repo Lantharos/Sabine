@@ -8,6 +8,7 @@ use sabine_platform::{AppBadge, AppProgress};
 use super::{BridgeEventEmitter, lock};
 use crate::bridge::frame::Frame;
 use crate::bridge::writer::BridgeWriter;
+use crate::host::WindowId;
 use crate::launch::browser::HOST_CONTROL_PREFIX;
 
 #[derive(Default)]
@@ -51,13 +52,25 @@ impl BridgeEventEmitter {
     /// Hands a window that attaches what the taskbar buttons show. The
     /// guard holds changes back until the window is attached, so it ends up
     /// with the latest.
-    pub(super) fn send_taskbar(&self, writer: &BridgeWriter) -> MutexGuard<'_, TaskbarShown> {
+    pub(super) fn send_taskbar(
+        &self,
+        window: WindowId,
+        writer: &BridgeWriter,
+    ) -> MutexGuard<'_, TaskbarShown> {
         let shown = lock(&self.taskbar);
         if shown.badge.is_some() {
-            writer.send(Frame::shared(&badge_control(shown.badge.as_deref()), None));
+            writer.send(Frame::shared_for_window(
+                window,
+                &badge_control(shown.badge.as_deref()),
+                None,
+            ));
         }
         if shown.progress != AppProgress::Hidden {
-            writer.send(Frame::shared(&progress_control(shown.progress), None));
+            writer.send(Frame::shared_for_window(
+                window,
+                &progress_control(shown.progress),
+                None,
+            ));
         }
         shown
     }

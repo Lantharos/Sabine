@@ -7,8 +7,15 @@ use std::{
 use sabine_bridge::{BridgeHandlers, BridgeRuntime};
 
 use super::{OSR_HOST_ARG, require_app_id};
-use crate::bridge::{BridgeEventEmitter, prepare_bridge_command, spawn_bridge_dispatch};
-use crate::host::{ManagedChild, PrimaryWindow, ProcessCommand, SabineProcessHandle, spawn_child};
+use crate::bridge::{
+    BridgeEventEmitter, BridgeWriter, HostWindowRegistry,
+    frame::{Frame, HOST_OPEN_PREFIX},
+    prepare_bridge_command, spawn_host_reader,
+};
+use crate::host::{
+    ManagedChild, PrimaryWindow, ProcessCommand, SabineProcessHandle, SharedWindowHost, WindowId,
+    spawn_child,
+};
 use crate::launch::metrics::LaunchMetrics;
 use crate::window::config::SabineWindowConfig;
 use crate::{SabineError, SabineProcess, SabineResult};
@@ -38,14 +45,19 @@ pub(crate) fn launch_process(
     #[cfg(target_os = "linux")]
     let confinement = crate::launch::confine::apply(config, runtime_dir, &host_binary)?;
     metrics.mark("host.ready");
+    let (window_closed_sender, window_closed_receiver) = crossbeam_channel::unbounded();
     let (child_exit_sender, child_exit_receiver) = crossbeam_channel::unbounded();
     let mut process = SabineProcess {
         _runtime_lease: runtime_lease,
+        host: None,
+        next_window_id: 1,
         primary: None,
         primary_status: None,
         background: config.background,
         extra_windows: Vec::new(),
         pending_windows: Vec::new(),
+        window_closed_sender,
+        window_closed_receiver,
         child_exit_sender,
         child_exit_receiver,
         command_receiver,
@@ -80,8 +92,10 @@ pub(crate) fn launch_process(
     }
     if !config.background {
         open_primary_window(&mut process, launch_activation_token())?;
-        if let Some(id) = process.id() {
-            process.metrics.mark(format!("osr_host.spawned.pid.{id}"));
+        if let Some(host) = &process.host {
+            process
+                .metrics
+                .mark(format!("osr_host.spawned.pid.{}", host.child.id()));
         }
     }
     Ok(process)
@@ -128,7 +142,7 @@ pub(crate) fn open_primary_window(
     let url = process.windows.url.clone();
     let restoring = process.windows.restoring.take();
     let handlers = process.windows.bridge_handlers.clone();
-    let (child, ready) = spawn_window(
+    let (id, ready) = open_window_in_host(
         process,
         &config,
         handlers,
@@ -137,7 +151,7 @@ pub(crate) fn open_primary_window(
         restoring,
     )?;
     process.primary = Some(PrimaryWindow {
-        child,
+        id,
         ready,
         is_ready: false,
     });
@@ -152,7 +166,7 @@ pub(crate) fn attach_open_window(
     config: &SabineWindowConfig,
     own_handlers: BridgeHandlers,
     url: &str,
-) -> SabineResult<u32> {
+) -> SabineResult<WindowId> {
     let mut window_config = config.clone();
     window_config.app_id = process.windows.primary.app_id.clone();
     for descriptor in process.windows.primary.bridge.descriptors() {
@@ -164,65 +178,134 @@ pub(crate) fn attach_open_window(
         process.windows.primary.listeners.desktop_events.clone();
     let mut handlers = process.windows.bridge_handlers.clone();
     handlers.extend(own_handlers);
-    let (child, _) = spawn_window(process, &window_config, handlers, url, None, None)?;
-    let window_id = child.id();
-    process.extra_windows.push(child);
+    let (window_id, _) = open_window_in_host(process, &window_config, handlers, url, None, None)?;
+    process.extra_windows.push(window_id);
     Ok(window_id)
 }
 
-fn spawn_window(
+fn open_window_in_host(
     process: &mut SabineProcess,
     config: &SabineWindowConfig,
     handlers: BridgeHandlers,
     url: &str,
     activation_token: Option<String>,
     restoring: Option<String>,
-) -> SabineResult<(ManagedChild, crossbeam_channel::Receiver<()>)> {
-    let context = &process.windows;
-    let mut child = spawn_osr_host_child(
-        &context.runtime_dir,
-        &context.host_binary,
+) -> SabineResult<(WindowId, crossbeam_channel::Receiver<()>)> {
+    if let Some(host) = &mut process.host
+        && !matches!(host.child.try_wait(), Ok(None))
+    {
+        process.host = None;
+    }
+
+    let window_id = process.allocate_window_id();
+    let config_json = window_config_json(
+        &process.windows.runtime_dir,
+        &process.windows.host_binary,
         config,
         url,
         activation_token,
         restoring,
+    )?;
+    let open_line = format!("{HOST_OPEN_PREFIX}{window_id}\t{config_json}");
+
+    if let Some(host) = &process.host {
+        let ready = host.registry.register(
+            window_id,
+            BridgeRuntime::new(handlers.clone()),
+            &process.activity,
+            &process.idle,
+            &process.bridge_emitter,
+            host.writer.clone(),
+            config.listeners.clone(),
+        );
+        if !host.writer.send(Frame::shared(&open_line, None)) {
+            host.registry.unregister(
+                window_id,
+                &process.activity,
+                &process.idle,
+                &process.bridge_emitter,
+            );
+            process.host = None;
+        } else {
+            process
+                .bridge_emitter
+                .attach(window_id, host.writer.clone(), &process.activity);
+            return Ok((window_id, ready));
+        }
+    }
+
+    let mut child = spawn_osr_host_child(
+        config,
+        &open_line,
         #[cfg(target_os = "linux")]
         process.confinement.as_ref(),
     )?;
-    let dispatch = spawn_bridge_dispatch(
-        &mut child,
+    #[cfg(target_os = "windows")]
+    let host_pid = child.id();
+    let writer = BridgeWriter::spawn(
+        child
+            .stdin
+            .take()
+            .expect("the window host's input is piped"),
+        #[cfg(target_os = "windows")]
+        host_pid,
+    );
+    let stdout = child
+        .stdout
+        .take()
+        .expect("the window host's output is piped");
+    let registry = HostWindowRegistry::default();
+    let ready = registry.register(
+        window_id,
         BridgeRuntime::new(handlers),
+        &process.activity,
+        &process.idle,
+        &process.bridge_emitter,
+        writer.clone(),
+        config.listeners.clone(),
+    );
+    process
+        .bridge_emitter
+        .attach(window_id, writer.clone(), &process.activity);
+    let reader = spawn_host_reader(
+        stdout,
+        registry.clone(),
         process.activity.clone(),
         process.idle.clone(),
-        &process.bridge_emitter,
-        config.listeners.clone(),
+        process.bridge_emitter.clone(),
         process.handle.clone(),
+        process.window_closed_sender.clone(),
+        process.child_exit_sender.clone(),
     );
     process
         .bridge_threads
         .retain(|thread| !thread.is_finished());
-    process.bridge_threads.push(dispatch.thread);
+    process.bridge_threads.push(reader);
     let child = ManagedChild::new(child, process.child_exit_sender.clone()).map_err(|error| {
         SabineError::CreationFailed {
             message: format!("failed to own OSR process: {error}"),
         }
     })?;
-    Ok((child, dispatch.ready))
+    process.host = Some(SharedWindowHost {
+        child,
+        writer,
+        registry,
+    });
+    Ok((window_id, ready))
 }
 
 /// Only a window someone asked for carries an activation token: the one the
 /// launch opens, or the one an activation opens for a background app. Only
 /// the window the launch opens may open as a window the desktop restores.
-fn spawn_osr_host_child(
+fn window_config_json(
     runtime_dir: &Path,
     host_binary: &Path,
     config: &SabineWindowConfig,
     url: &str,
     activation_token: Option<String>,
     restoring: Option<String>,
-    #[cfg(target_os = "linux")] confinement: Option<&crate::launch::confine::Confinement>,
-) -> SabineResult<std::process::Child> {
-    let app_id = require_app_id(config)?;
+) -> SabineResult<String> {
+    let _app_id = require_app_id(config)?;
     let mut body = serde_json::json!({
         "runtime_dir": runtime_dir,
         "host_binary": host_binary,
@@ -282,7 +365,18 @@ fn spawn_osr_host_child(
         body["restoring"] = restoring.into();
     }
     #[cfg(not(target_os = "linux"))]
-    let _ = (activation_token, restoring, app_id);
+    let _ = (activation_token, restoring);
+    Ok(body.to_string())
+}
+
+fn spawn_osr_host_child(
+    config: &SabineWindowConfig,
+    initial_open_line: &str,
+    #[cfg(target_os = "linux")] confinement: Option<&crate::launch::confine::Confinement>,
+) -> SabineResult<std::process::Child> {
+    let app_id = require_app_id(config)?;
+    #[cfg(not(target_os = "linux"))]
+    let _ = app_id;
     let mut command = window_host_command()?;
     sabine_runtime::configure_background_command(&mut command);
     command
@@ -308,7 +402,8 @@ fn spawn_osr_host_child(
         message: format!("failed to launch Sabine OSR host: {error}"),
     })?;
     sabine_runtime::capture_diagnostics(&mut child, "osr");
-    let mut message = body.to_string();
+    let mut message = String::with_capacity(initial_open_line.len() + 1);
+    message.push_str(initial_open_line);
     message.push('\n');
     child
         .stdin

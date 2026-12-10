@@ -20,7 +20,7 @@ pub(super) use host_control::host_control_from_parts;
 const HOST_EVENT_DISPATCH_BUDGET: usize = 16;
 
 /// Whether the window keeps handling events, or closed while handling one.
-enum Flow {
+pub(super) enum Flow {
     Continue,
     Closed,
 }
@@ -99,10 +99,6 @@ impl OsrNativeHost {
                     self.dispatch_message(event_loop, message, &mut repaint)
                 }
                 OsrHostEvent::HostControl(control) => self.apply_host_control(event_loop, control),
-                OsrHostEvent::FrozenPageMessaged => {
-                    self.thaw("message");
-                    Flow::Continue
-                }
                 OsrHostEvent::FileDialogClosed(_, id, paths) => {
                     self.finish_file_dialog(id, paths);
                     Flow::Continue
@@ -117,7 +113,7 @@ impl OsrNativeHost {
                     Flow::Continue
                 }
                 OsrHostEvent::RendererStarted(generation, renderer) => {
-                    self.renderer_started(event_loop, generation, *renderer);
+                    self.renderer_started(generation, *renderer);
                     Flow::Continue
                 }
                 #[cfg(target_os = "linux")]
@@ -185,10 +181,7 @@ impl OsrNativeHost {
         self.control_writer = Some(writer);
         self.awaiting_connection = false;
         self.connection_deadline = None;
-        let mut output = std::io::stdout();
-        use std::io::Write;
-        let _ = writeln!(output, "SABINE_OSR_READY");
-        let _ = output.flush();
+        self.emit_parent_line("SABINE_OSR_READY");
         self.handoff_deadline = None;
         self.send_resize();
         self.send_current_lifecycle();

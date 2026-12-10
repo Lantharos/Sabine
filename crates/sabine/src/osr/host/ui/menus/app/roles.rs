@@ -1,5 +1,3 @@
-use std::io::Write;
-
 use crate::MenuRole;
 use crate::bridge::QUIT_REQUESTED_LINE;
 use crate::osr::host::native::OsrNativeHost;
@@ -10,9 +8,7 @@ impl OsrNativeHost {
     pub(super) fn run_menu_role(&mut self, role: MenuRole) -> bool {
         match role {
             MenuRole::Quit => {
-                let mut output = std::io::stdout().lock();
-                let _ = writeln!(output, "{QUIT_REQUESTED_LINE}");
-                let _ = output.flush();
+                self.emit_parent_line(QUIT_REQUESTED_LINE);
             }
             MenuRole::Close => {
                 self.menus.close_requested = true;

@@ -1,5 +1,3 @@
-use std::io::Write;
-
 use winit::event_loop::ActiveEventLoop;
 
 use super::Flow;
@@ -12,9 +10,7 @@ impl OsrNativeHost {
     /// the window itself.
     pub(in crate::osr::host) fn close_requested(&mut self, event_loop: &dyn ActiveEventLoop) {
         if self.config.asks_before_closing {
-            let mut output = std::io::stdout().lock();
-            let _ = writeln!(output, "{CLOSE_REQUESTED_LINE}");
-            let _ = output.flush();
+            self.emit_parent_line(CLOSE_REQUESTED_LINE);
         } else {
             self.close_window(event_loop);
         }

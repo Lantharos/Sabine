@@ -14,7 +14,6 @@ mod kestrel;
 mod layout;
 
 use std::collections::VecDeque;
-use std::io::Write;
 
 use serde::Deserialize;
 
@@ -356,13 +355,10 @@ impl OsrNativeHost {
                 self.send_bridge_response(&browser_id, &request_id, Ok(reply));
             }
             SheetOrigin::App(id) => {
-                let mut output = std::io::stdout().lock();
-                let _ = writeln!(
-                    output,
+                self.emit_parent_line(&format!(
                     "{DIALOG_ANSWER_LINE}\t{id}\t{}",
                     serde_json::json!(answer)
-                );
-                let _ = output.flush();
+                ));
             }
         }
     }

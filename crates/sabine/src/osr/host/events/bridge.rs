@@ -1,5 +1,3 @@
-use std::io::Write;
-
 use crate::bridge::frame::Frame;
 use crate::osr::host::native::OsrNativeHost;
 
@@ -12,9 +10,7 @@ impl OsrNativeHost {
             Some(body) => self.answer_clipboard_write(&frame.line, body),
         };
         if !frame.line.is_empty() && !answered {
-            let mut output = std::io::stdout();
-            let _ = output.write_all(&frame.to_bytes());
-            let _ = output.flush();
+            self.emit_parent_frame(&frame);
         }
     }
 

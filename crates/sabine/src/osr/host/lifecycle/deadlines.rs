@@ -1,14 +1,16 @@
 use std::time::Instant;
 
-use winit::event_loop::{ActiveEventLoop, ControlFlow};
+use winit::event_loop::ActiveEventLoop;
 
 use crate::osr::host::native::OsrNativeHost;
 
 impl OsrNativeHost {
-    /// Runs whatever is due, and sleeps until the soonest thing that is not.
-    pub(in crate::osr::host) fn drive_deadlines(&mut self, event_loop: &dyn ActiveEventLoop) {
-        let next = self.next_deadline(event_loop);
-        event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
+    /// Runs whatever is due, and returns the soonest deadline still waiting.
+    pub(in crate::osr::host) fn drive_deadlines(
+        &mut self,
+        event_loop: &dyn ActiveEventLoop,
+    ) -> Option<Instant> {
+        self.next_deadline(event_loop)
     }
 
     fn next_deadline(&mut self, event_loop: &dyn ActiveEventLoop) -> Option<Instant> {

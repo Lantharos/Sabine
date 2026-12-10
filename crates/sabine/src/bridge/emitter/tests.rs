@@ -33,8 +33,17 @@ fn events_reach_only_the_window_they_are_sent_to() {
     emitter.attach(second.id(), second_writer, &ActivityRegistry::default());
     assert!(emitter.emit_to(second.id(), "ping", serde_json::json!(2)));
     assert!(emitter.emit("ping", serde_json::json!(1)));
-    assert_eq!(next_line(&mut first), "SABINE_BRIDGE_EVENT\t\"ping\"\t1\n");
-    assert_eq!(next_line(&mut second), "SABINE_BRIDGE_EVENT\t\"ping\"\t2\n");
+    assert_eq!(
+        next_line(&mut first),
+        "SABINE_WINDOW\t0\tSABINE_BRIDGE_EVENT\t\"ping\"\t1\n"
+    );
+    assert_eq!(
+        next_line(&mut second),
+        format!(
+            "SABINE_WINDOW\t{}\tSABINE_BRIDGE_EVENT\t\"ping\"\t2\n",
+            second.id()
+        )
+    );
     for mut child in [first, second] {
         let _ = child.kill();
         let _ = child.wait();
@@ -49,9 +58,13 @@ fn windows_opened_later_get_square_corners() {
     assert!(emitter.set_square_corners(true));
     let (mut second, second_writer) = window();
     emitter.attach(second.id(), second_writer, &ActivityRegistry::default());
-    let control = format!("{HOST_CONTROL_PREFIX}\tsquare-corners\t1\n");
-    assert_eq!(next_line(&mut first), control);
-    assert_eq!(next_line(&mut second), control);
+    let broadcast = format!("SABINE_WINDOW\t0\t{HOST_CONTROL_PREFIX}\tsquare-corners\t1\n");
+    let attached = format!(
+        "SABINE_WINDOW\t{}\t{HOST_CONTROL_PREFIX}\tsquare-corners\t1\n",
+        second.id()
+    );
+    assert_eq!(next_line(&mut first), broadcast);
+    assert_eq!(next_line(&mut second), attached);
     for mut child in [first, second] {
         let _ = child.kill();
         let _ = child.wait();
@@ -70,7 +83,10 @@ fn windows_opened_later_keep_running_for_the_apps_activities() {
     emitter.attach(child.id(), writer, &activities);
     let record = lease.record().expect("running activity").clone();
     let begin = activity_control(&sabine_bridge::ActivityHostUpdate::Begin(record));
-    assert_eq!(next_line(&mut child), format!("{begin}\n"));
+    assert_eq!(
+        next_line(&mut child),
+        format!("SABINE_WINDOW\t{}\t{begin}\n", child.id())
+    );
     let _ = child.kill();
     let _ = child.wait();
 }
@@ -87,11 +103,17 @@ fn calls_for_the_apps_window_reach_the_window_focused_last() {
     assert!(emitter.hide());
     assert_eq!(
         next_line(&mut first),
-        format!("{HOST_CONTROL_PREFIX}\tshow\t1\n")
+        format!(
+            "SABINE_WINDOW\t{}\t{HOST_CONTROL_PREFIX}\tshow\t1\n",
+            first.id()
+        )
     );
     assert_eq!(
         next_line(&mut second),
-        format!("{HOST_CONTROL_PREFIX}\thide\t1\n")
+        format!(
+            "SABINE_WINDOW\t{}\t{HOST_CONTROL_PREFIX}\thide\t1\n",
+            second.id()
+        )
     );
     for mut child in [first, second] {
         let _ = child.kill();
@@ -108,4 +130,29 @@ fn detached_windows_receive_nothing() {
     assert!(!emitter.emit("ping", serde_json::json!({})));
     let _ = child.kill();
     let _ = child.wait();
+}
+
+#[test]
+fn broadcast_writes_once_to_a_shared_window_host() {
+    let (mut host, writer) = window();
+    let emitter = BridgeEventEmitter::default();
+    emitter.attach(1, writer.clone(), &ActivityRegistry::default());
+    emitter.attach(2, writer, &ActivityRegistry::default());
+    assert!(emitter.emit("ping", serde_json::json!(1)));
+    assert!(emitter.emit_to(2, "pong", serde_json::json!(2)));
+    let mut reader = std::io::BufReader::new(host.stdout.take().expect("stdout"));
+    let mut first = String::new();
+    let mut second = String::new();
+    reader.read_line(&mut first).expect("first line");
+    reader.read_line(&mut second).expect("second line");
+    assert_eq!(
+        first,
+        "SABINE_WINDOW\t0\tSABINE_BRIDGE_EVENT\t\"ping\"\t1\n"
+    );
+    assert_eq!(
+        second,
+        "SABINE_WINDOW\t2\tSABINE_BRIDGE_EVENT\t\"pong\"\t2\n"
+    );
+    let _ = host.kill();
+    let _ = host.wait();
 }
