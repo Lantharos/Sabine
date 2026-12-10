@@ -1,15 +1,19 @@
+#[cfg(not(windows))]
 use crate::osr::control::SlotRelease;
 use crate::osr::protocol::{OsrAccelFrame, OsrSurface};
+#[cfg(not(windows))]
 use crate::render::ImageId;
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 use crate::render::{ExternalSlot, RendererError};
 
 use crate::osr::host::native::OsrNativeHost;
+#[cfg(not(windows))]
 use crate::osr::host::types::SurfaceGeometry;
 
 /// What became of an accelerated frame.
+#[cfg(not(windows))]
 enum Installed {
-    /// The window needs a chrome redraw (e.g. synced resize commit or non-Linux GPU draw).
+    /// The window needs a chrome redraw (e.g. synced resize commit or macOS GPU draw).
     Window,
     /// The compositor shows it straight away without a chrome redraw.
     #[cfg(target_os = "linux")]
@@ -20,6 +24,15 @@ enum Installed {
 impl OsrNativeHost {
     /// Takes in an accelerated frame. Returns whether the window has to
     /// draw a frame to show it.
+    #[cfg(windows)]
+    pub(in crate::osr::host) fn update_accel_frame(&mut self, frame: OsrAccelFrame) -> bool {
+        let _ = (OsrSurface::Main, frame);
+        false
+    }
+
+    /// Takes in an accelerated frame. Returns whether the window has to
+    /// draw a frame to show it.
+    #[cfg(not(windows))]
     pub(in crate::osr::host) fn update_accel_frame(&mut self, frame: OsrAccelFrame) -> bool {
         let installed = self.install_accel_frame(&frame);
         if matches!(installed, Installed::Rejected) {
@@ -29,6 +42,7 @@ impl OsrNativeHost {
         matches!(installed, Installed::Window)
     }
 
+    #[cfg(not(windows))]
     fn install_accel_frame(&mut self, frame: &OsrAccelFrame) -> Installed {
         let Some(writer) = self.control_writer.clone() else {
             return Installed::Rejected;
@@ -57,7 +71,7 @@ impl OsrNativeHost {
             }
             Installed::Rejected
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "macos")]
         if self.install_accel_texture(frame, &image, release_slot) {
             Installed::Window
         } else {
@@ -65,7 +79,7 @@ impl OsrNativeHost {
         }
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
     fn install_accel_texture(
         &mut self,
         frame: &OsrAccelFrame,
@@ -99,13 +113,10 @@ impl OsrNativeHost {
                 self.paint_in_software("the window could not import the browser's frames");
             }
         }
-        #[cfg(windows)]
-        if installed.is_ok() && *image == ImageId::Main {
-            self.note_main_frame_drawable();
-        }
         installed.is_ok()
     }
 
+    #[cfg(not(windows))]
     fn note_accel_surface(&mut self, frame: &OsrAccelFrame) {
         let geometry = accel_geometry(frame);
         let image = self.image_id(&frame.surface);
@@ -121,6 +132,7 @@ impl OsrNativeHost {
     }
 }
 
+#[cfg(not(windows))]
 fn accel_geometry(frame: &OsrAccelFrame) -> SurfaceGeometry {
     SurfaceGeometry {
         x: frame.x,

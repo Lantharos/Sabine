@@ -20,11 +20,11 @@ use crate::osr::protocol::{JsDialogClosed, OsrMessage};
 use std::sync::Arc;
 
 use accel::parse_accel_frame;
+#[cfg(windows)]
+use accel::parse_direct_surface;
 #[cfg(target_os = "linux")]
 use accel::parse_dmabuf_announcement;
-#[cfg(windows)]
-use accel::parse_main_direct;
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(target_os = "linux")]
 use accel::parse_retired_resources;
 use header::{read_header, read_i32, read_u32};
 use kinds::*;
@@ -73,7 +73,7 @@ impl WireReader {
             #[cfg(target_os = "macos")]
             resources: SharedResources::new(surfaces),
             #[cfg(not(target_os = "macos"))]
-            resources: SharedResources::default(),
+            resources: SharedResources::new(),
             scratch: Vec::new(),
         }
     }
@@ -210,8 +210,10 @@ impl WireReader {
                 OsrMessage::AccelFrame(frame)
             }
             #[cfg(windows)]
-            KIND_MAIN_DIRECT => parse_main_direct(width, height, &self.scratch)?,
-            #[cfg(any(windows, target_os = "linux"))]
+            KIND_MAIN_DIRECT | KIND_POPUP_DIRECT | KIND_GUEST_DIRECT => {
+                parse_direct_surface(kind, width, height, x, y, &self.scratch)?
+            }
+            #[cfg(target_os = "linux")]
             KIND_ACCEL_RETIRE => {
                 let resource_ids = parse_retired_resources(&self.scratch)?;
                 self.resources.retire(&resource_ids);

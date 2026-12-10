@@ -105,9 +105,9 @@ impl OsrNativeHost {
         ));
         #[cfg(windows)]
         {
-            self.browser_adapter = self.renderer.as_ref().map(|renderer| {
-                let luid = crate::osr::accel::adapter_luid(renderer);
-                let angle = if renderer.uses_software_adapter() {
+            self.browser_adapter = self.windows.as_ref().map(|windows| {
+                let luid = windows.adapter_luid().to_string();
+                let angle = if windows.uses_software_adapter() {
                     "d3d11-warp"
                 } else {
                     "d3d11"
@@ -286,7 +286,7 @@ impl OsrNativeHost {
         self.main_surface = None;
         self.overlays.clear();
         #[cfg(windows)]
-        self.reset_windows_direct();
+        self.clear_windows_layers();
         #[cfg(target_os = "linux")]
         {
             self.software_surfaces.clear();
@@ -294,7 +294,7 @@ impl OsrNativeHost {
                 wayland.clear_layers();
             }
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "macos")]
         for renderer in [&mut self.renderer, &mut self.parked_renderer]
             .into_iter()
             .flatten()

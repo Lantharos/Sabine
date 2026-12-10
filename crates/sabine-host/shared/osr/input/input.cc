@@ -123,13 +123,9 @@ void SabineOsrHandler::HandleControlLine(
     return;
   }
 #if defined(OS_WIN)
-  if (parts.size() >= 2 && parts[0] == "direct_present") {
-    const bool enabled = parts[1] == "1";
-    const bool rebind = parts.size() >= 3 && parts[2] == "rebind";
-    accelerated_.SetDirectPresent(enabled, rebind);
-    if (browser_) {
-      browser_->GetHost()->Invalidate(PET_VIEW);
-    }
+  if (parts.size() == 1 && parts[0] == "direct_rebind") {
+    accelerated_.RebindDirect();
+    RepaintAll();
     return;
   }
 #endif

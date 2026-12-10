@@ -86,17 +86,20 @@ impl Wheel {
 
 /// Gives the browser back the slot of an accelerated frame once the window
 /// is done with the frame.
+#[cfg(not(windows))]
 pub(crate) struct SlotRelease {
     writer: Arc<ControlWriter>,
     token: u64,
 }
 
+#[cfg(not(windows))]
 impl SlotRelease {
     pub(crate) fn new(writer: Arc<ControlWriter>, token: u64) -> Self {
         Self { writer, token }
     }
 }
 
+#[cfg(not(windows))]
 impl Drop for SlotRelease {
     fn drop(&mut self) {
         self.writer.release_accel(self.token);

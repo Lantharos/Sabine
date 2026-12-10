@@ -112,7 +112,7 @@ impl OsrNativeHost {
                     self.browser_exited(event_loop, generation, status);
                     Flow::Continue
                 }
-                #[cfg(not(target_os = "linux"))]
+                #[cfg(target_os = "macos")]
                 OsrHostEvent::RendererStarted(generation, renderer) => {
                     self.renderer_started(generation, *renderer);
                     Flow::Continue
@@ -195,8 +195,6 @@ impl OsrNativeHost {
         } else {
             "focus\t0\n"
         });
-        #[cfg(windows)]
-        self.sync_windows_direct();
     }
 
     fn browser_disconnected(&mut self) {

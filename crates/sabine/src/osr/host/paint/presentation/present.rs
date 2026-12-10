@@ -1,15 +1,15 @@
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 use std::sync::Arc;
 
 use sabine_platform::WindowEffect;
 
 use crate::render::{DisplayCommand, DisplayList, RectCommand, RoundedRectCommand};
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 use crate::render::{GpuRenderer, ImageCommand, ImageId};
 use crate::window::style::Color;
 
 use crate::osr::host::native::OsrNativeHost;
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 use crate::osr::host::types::SurfaceGeometry;
 use crate::osr::host::types::uses_sabine_chrome;
 
@@ -50,7 +50,7 @@ impl OsrNativeHost {
         }
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(not(target_os = "macos"))]
     pub(in crate::osr::host) fn render(&mut self) -> bool {
         if self.resize_held() || self.holds_last_frame() {
             return false;
@@ -66,24 +66,34 @@ impl OsrNativeHost {
         self.fill_backdrop_list(&mut backdrop, width, height);
         let mut ui = std::mem::take(&mut self.ui_display_list);
         self.fill_ui_overlay_list(&mut ui, width, height);
-        let inputs = if ui.commands.is_empty() {
-            Vec::new()
-        } else {
-            self.painted_inputs()
+        #[cfg(target_os = "linux")]
+        let rendered = {
+            let inputs = if ui.commands.is_empty() {
+                Vec::new()
+            } else {
+                self.painted_inputs()
+            };
+            self.wayland.as_ref().is_some_and(|wayland| {
+                wayland.render_chrome(
+                    backdrop.clone(),
+                    ui.clone(),
+                    (self.surface_size.width, self.surface_size.height),
+                    (
+                        width.round().max(1.0) as i32,
+                        height.round().max(1.0) as i32,
+                    ),
+                    scale,
+                    inputs,
+                )
+            })
         };
-        let rendered = self.wayland.as_ref().is_some_and(|wayland| {
-            wayland.render_chrome(
-                backdrop.clone(),
-                ui.clone(),
-                (self.surface_size.width, self.surface_size.height),
-                (
-                    width.round().max(1.0) as i32,
-                    height.round().max(1.0) as i32,
-                ),
-                scale,
-                inputs,
-            )
-        });
+        #[cfg(windows)]
+        let rendered = self.render_windows_chrome(
+            backdrop.clone(),
+            ui.clone(),
+            (self.surface_size.width, self.surface_size.height),
+            scale,
+        );
         self.display_list = backdrop;
         self.ui_display_list = ui;
         if !rendered {
@@ -94,21 +104,15 @@ impl OsrNativeHost {
         true
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
     pub(in crate::osr::host) fn render(&mut self) -> bool {
         if self.resize_held() || self.holds_last_frame() {
-            return false;
-        }
-        #[cfg(windows)]
-        if !self.hand_over_windows_direct() {
             return false;
         }
         if std::mem::take(&mut self.effect_regions_dirty) {
             self.update_effect_regions();
         }
         let scale = self.scale() as f32;
-        #[cfg(not(target_os = "macos"))]
-        self.lay_out_sheet();
         let mut list = std::mem::take(&mut self.display_list);
         self.fill_display_list(
             &mut list,
@@ -127,12 +131,8 @@ impl OsrNativeHost {
             sabine_runtime::report_error("render", format!("drawing the window failed: {error}"));
             return false;
         }
-        #[cfg(windows)]
-        self.apply_windows_direct_visual();
         self.note_main_frame_presented();
-        if !self.page_in_subsurface() {
-            self.note_window_frame();
-        }
+        self.note_window_frame();
         self.drive_loading_fade();
         true
     }
@@ -149,12 +149,12 @@ impl OsrNativeHost {
     /// leaves the corners clear.
     fn fill_backdrop(&self, list: &mut DisplayList, width: f32, height: f32) {
         let background = self.background_color();
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "macos")]
         let opaque_swapchain = self
             .renderer
             .as_ref()
             .is_some_and(GpuRenderer::surface_alpha_is_opaque);
-        #[cfg(target_os = "linux")]
+        #[cfg(not(target_os = "macos"))]
         let opaque_swapchain = false;
         if !self.config.transparent || opaque_swapchain {
             list.reset(Color::rgb(background.r, background.g, background.b));
@@ -214,7 +214,7 @@ impl OsrNativeHost {
 
     /// Native UI drawn above browser surfaces: loading splash/fade, tooltips,
     /// sheets, permission prompts, and context menus.
-    #[cfg(target_os = "linux")]
+    #[cfg(not(target_os = "macos"))]
     pub(in crate::osr::host) fn fill_ui_overlay_list(
         &self,
         list: &mut DisplayList,
@@ -241,7 +241,7 @@ impl OsrNativeHost {
         self.draw_popup_menu(list);
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
     fn fill_display_list(&self, list: &mut DisplayList, width: f32, height: f32) {
         self.fill_backdrop_list(list, width, height);
         if let Some(loading) = self.loading.filter(|loading| loading.splash_shown()) {
@@ -253,7 +253,7 @@ impl OsrNativeHost {
         }
         let top = self.titlebar_height();
         let scale = self.scale();
-        if let Some(surface) = self.main_surface.filter(|_| !self.page_in_subsurface()) {
+        if let Some(surface) = self.main_surface {
             list.push(surface_image(ImageId::Main, surface, top, scale));
         }
         for (overlay_id, geometry) in self.overlays.in_drawing_order() {
@@ -267,30 +267,14 @@ impl OsrNativeHost {
             self.draw_loading(list, fade.loading, width, height, opacity);
         }
         self.draw_tooltip(list, width, height);
-        #[cfg(not(target_os = "macos"))]
-        self.draw_sheet(list);
         self.draw_permission_prompt(list);
         self.draw_popup_menu(list);
     }
 }
 
-#[cfg(windows)]
-impl OsrNativeHost {
-    fn page_in_subsurface(&self) -> bool {
-        self.direct_windows.shows_page()
-    }
-}
-
-#[cfg(not(any(target_os = "linux", windows)))]
-impl OsrNativeHost {
-    fn page_in_subsurface(&self) -> bool {
-        false
-    }
-}
-
 /// Places a surface on the device pixel grid Chromium painted it for, so its
 /// pixels map one to one onto the window's.
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 fn surface_image(id: ImageId, surface: SurfaceGeometry, top: f32, scale: f64) -> ImageCommand {
     let device = |dips: f64| (dips * scale).round() as i32;
     ImageCommand {

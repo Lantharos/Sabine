@@ -1,15 +1,15 @@
 use winit::event_loop::ActiveEventLoop;
 
 use super::OsrNativeHost;
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 use crate::osr::host::types::OsrHostEvent;
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 use crate::render::{GpuRenderer, RendererError};
 
 impl OsrNativeHost {
     /// Graphics devices still starting, which end on their own thread when
     /// the host is gone. They have to end before the process exits.
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
     pub(in crate::osr::host) fn take_gpu_starts(&mut self) -> Vec<std::thread::JoinHandle<()>> {
         std::mem::take(&mut self.gpu_starts)
     }
@@ -20,7 +20,11 @@ impl OsrNativeHost {
         {
             self.start_wayland_compositor();
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(windows)]
+        {
+            self.start_windows_compositor();
+        }
+        #[cfg(target_os = "macos")]
         self.start_renderer(false);
     }
 
@@ -28,7 +32,7 @@ impl OsrNativeHost {
     /// browser's connection, bridge calls and frames keep flowing while the
     /// drivers start. Only what the platform requires of the window's thread
     /// happens here.
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
     pub(in crate::osr::host) fn start_renderer(&mut self, after_device_loss: bool) {
         if self.renderer.is_some() || self.renderer_starting {
             return;
@@ -82,7 +86,7 @@ impl OsrNativeHost {
         }
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
     pub(in crate::osr::host) fn renderer_started(
         &mut self,
         generation: u64,
@@ -109,24 +113,12 @@ impl OsrNativeHost {
 
     /// Draws with `renderer` from now on. One kept from an earlier window
     /// shows the frames it holds right away.
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
     fn renderer_ready(&mut self, renderer: GpuRenderer, kept_frames: bool) {
         super::super::trace_host(&self.config, "gpu.ready");
         self.gpu_reconnect = None;
-        #[cfg(windows)]
-        let adapter = crate::osr::accel::adapter_luid(&renderer);
         self.renderer = Some(renderer);
-        #[cfg(windows)]
-        if self.browser_adapter.as_ref() != Some(&adapter) && self.browser_attached() {
-            sabine_runtime::report_error(
-                "gpu",
-                "The browser paints on another graphics adapter; restarting it on the window's",
-            );
-            self.relaunch_browser();
-        }
         self.launch_child();
-        #[cfg(windows)]
-        self.sync_windows_direct();
         if kept_frames && self.main_surface.is_some() {
             self.present_rendered_surface("first_paint");
         } else {

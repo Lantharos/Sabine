@@ -48,20 +48,20 @@ impl FrameBytes {
 pub(crate) enum OsrMessage {
     PaintBatch(OsrPaintBatch),
     AccelFrame(OsrAccelFrame),
-    /// A main-page frame presented directly into the browser host's
+    /// A main, popup, or guest frame presented directly into a browser-owned
     /// DirectComposition swapchain on Windows.
     #[cfg(windows)]
-    MainDirect {
+    DirectSurface {
+        surface: OsrSurface,
+        x: i32,
+        y: i32,
         width: u32,
         height: u32,
-        surface: Option<crate::osr::accel::SharedHandle>,
+        handle: Option<crate::osr::accel::SharedHandle>,
     },
-    /// The browser host could not present directly into a DirectComposition
-    /// swapchain and fell back to shared textures.
-    #[cfg(windows)]
-    MainDirectFailed,
     /// The browser host let go of these shared textures, so their imports
     /// can go too.
+    #[cfg(not(windows))]
     AccelRetired(Vec<u64>),
     /// The browser host cannot share accelerated frames on this machine.
     AccelUnavailable,
@@ -311,6 +311,7 @@ pub(crate) struct OsrPaintBatch {
 }
 
 #[derive(Debug)]
+#[cfg_attr(windows, allow(dead_code))]
 pub(crate) struct OsrAccelFrame {
     pub surface: OsrSurface,
     pub coded_width: u32,
@@ -333,7 +334,7 @@ pub(crate) struct OsrAccelFrame {
     /// Stable identity of the Sabine-owned texture this frame was copied into.
     pub resource_id: u64,
     /// Producer slot holding that texture; imports are kept per slot.
-    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub resource_slot: u32,
     /// Producer slot released only after the compositor finishes sampling it.
     pub slot_token: u64,

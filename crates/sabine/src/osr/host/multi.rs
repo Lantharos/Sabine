@@ -1,4 +1,4 @@
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 use std::thread::JoinHandle;
 use std::{
     collections::HashMap,
@@ -59,7 +59,7 @@ pub(super) struct MultiWindowHost {
     #[cfg(target_os = "linux")]
     display_lost: bool,
     pub(super) failure: Option<String>,
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
     gpu_starts: Vec<JoinHandle<()>>,
     #[cfg(target_os = "linux")]
     closing_pages: Vec<(WinitWindowId, super::native::WaylandCompositor)>,
@@ -103,14 +103,14 @@ impl MultiWindowHost {
             #[cfg(target_os = "linux")]
             display_lost: false,
             failure: None,
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(target_os = "macos")]
             gpu_starts: Vec::new(),
             #[cfg(target_os = "linux")]
             closing_pages: Vec::new(),
         }
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
     pub(super) fn take_gpu_starts(&mut self) -> Vec<JoinHandle<()>> {
         for window in &mut self.windows {
             self.gpu_starts.extend(window.take_gpu_starts());
@@ -205,7 +205,7 @@ impl MultiWindowHost {
             if let Ok(mut map) = self.relays.lock() {
                 map.remove(&window_id);
             }
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(target_os = "macos")]
             self.gpu_starts.extend(window.take_gpu_starts());
             #[cfg(target_os = "linux")]
             self.closing_pages.append(&mut window.closing_pages);

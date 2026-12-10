@@ -14,7 +14,7 @@ impl OsrNativeHost {
 
     #[cfg(windows)]
     fn renderer_imports_frames(&self) -> bool {
-        self.renderer.is_some()
+        self.windows.is_some()
     }
 
     #[cfg(target_os = "macos")]
@@ -30,7 +30,7 @@ impl OsrNativeHost {
         }
         self.software_paint = true;
         #[cfg(windows)]
-        self.reset_windows_direct();
+        self.clear_windows_layers();
         sabine_runtime::report_error(
             "gpu",
             format!("Painting without shared GPU frames: {reason}"),

@@ -43,25 +43,24 @@ impl OsrNativeHost {
                 }
             }
             #[cfg(windows)]
-            OsrMessage::MainDirect {
+            OsrMessage::DirectSurface {
+                surface,
+                x,
+                y,
                 width,
                 height,
-                surface,
+                handle,
             } => {
                 if self.accepts_paint() {
                     self.note_page_frame();
-                    repaint.absorb(
-                        self.apply_paint(|host| host.update_main_direct(width, height, surface)),
-                    );
+                    repaint.absorb(self.apply_paint(|host| {
+                        host.update_windows_direct_surface(surface, x, y, width, height, handle)
+                    }));
                 }
             }
-            #[cfg(windows)]
-            OsrMessage::MainDirectFailed => {
-                self.direct_presentation_unavailable();
-                repaint.redraw = true;
-            }
+            #[cfg(not(windows))]
             OsrMessage::AccelRetired(resource_ids) => {
-                #[cfg(not(target_os = "linux"))]
+                #[cfg(target_os = "macos")]
                 for renderer in self
                     .renderer
                     .as_mut()
@@ -70,7 +69,7 @@ impl OsrNativeHost {
                 {
                     renderer.forget_external_resources(&resource_ids);
                 }
-                #[cfg(target_os = "linux")]
+                #[cfg(not(target_os = "macos"))]
                 let _ = resource_ids;
             }
             OsrMessage::AccelUnavailable => {
@@ -78,7 +77,7 @@ impl OsrNativeHost {
             }
             OsrMessage::PopupHidden => {
                 self.clear_overlay(POPUP_OVERLAY_ID);
-                #[cfg(not(target_os = "linux"))]
+                #[cfg(target_os = "macos")]
                 {
                     repaint.redraw = true;
                 }
@@ -86,7 +85,7 @@ impl OsrNativeHost {
             OsrMessage::GuestHidden(id) => {
                 if !id.is_empty() {
                     self.clear_overlay(&id);
-                    #[cfg(not(target_os = "linux"))]
+                    #[cfg(target_os = "macos")]
                     {
                         repaint.redraw = true;
                     }
@@ -96,7 +95,9 @@ impl OsrNativeHost {
                 self.overlays.stack(order);
                 #[cfg(target_os = "linux")]
                 self.sync_wayland_overlay_order();
-                #[cfg(not(target_os = "linux"))]
+                #[cfg(windows)]
+                self.sync_windows_overlay_order();
+                #[cfg(target_os = "macos")]
                 {
                     repaint.redraw = true;
                 }

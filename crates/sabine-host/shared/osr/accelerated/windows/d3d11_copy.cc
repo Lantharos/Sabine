@@ -2,11 +2,11 @@
 //
 // CEF owns an accelerated-paint texture only until its callback returns. This
 // module opens that texture on the same DXGI adapter, copies it into a Sabine-
-// owned D3D12 shareable resource through D3D11, waits for an ordered D3D11
-// fence, and retains the copied slot until the compositor acknowledges it.
-// Seemingly redundant COM interfaces and handle transitions enforce those
-// ownership and ordering rules. Some of it may look unnecessary. Unfortunately,
-// Windows disagrees.
+// owned DirectComposition flip-model swapchain through D3D11, waits for an
+// ordered D3D11 fence so Chromium cannot overwrite the source mid-copy, and
+// flips the swapchain straight into DWM. Seemingly redundant COM interfaces
+// and handle transitions enforce those ownership and ordering rules. Some of
+// it may look unnecessary. Unfortunately, Windows disagrees.
 //
 // If it works, assume there is a reason.
 
@@ -15,7 +15,6 @@
 #include <d3d11.h>
 #include <d3d11_1.h>
 #include <d3d11_4.h>
-#include <d3d12.h>
 #include <dcomp.h>
 #include <dxgi.h>
 #include <dxgi1_3.h>
@@ -27,7 +26,6 @@
 #include <map>
 #include <memory>
 
-#include "osr/accelerated/slot_ring.h"
 #include "osr/accelerated/windows/source_cache.h"
 
 namespace sabine_osr {
@@ -51,7 +49,6 @@ struct D3d11Context {
   ComPtr<ID3D11Fence> fence;
   HANDLE fence_event = nullptr;
   uint64_t fence_value = 0;
-  ComPtr<ID3D12Device> device12;
 };
 
 struct DirectSwapchain {
@@ -82,43 +79,9 @@ struct DirectSwapchain {
   }
 };
 
-struct OwnedSharedSlot : RingSlot {
-  OwnedSharedSlot() = default;
-  OwnedSharedSlot(const OwnedSharedSlot&) = delete;
-  OwnedSharedSlot& operator=(const OwnedSharedSlot&) = delete;
-  ~OwnedSharedSlot() { Reset(); }
-
-  ComPtr<ID3D11Texture2D> texture;
-  ComPtr<ID3D12Resource> resource12;
-  HANDLE shared_handle = nullptr;
-  UINT width = 0;
-  UINT height = 0;
-  DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
-
-  void Reset() {
-    texture.Reset();
-    resource12.Reset();
-    if (shared_handle) {
-      CloseHandle(shared_handle);
-      shared_handle = nullptr;
-    }
-    width = 0;
-    height = 0;
-    format = DXGI_FORMAT_UNKNOWN;
-    resource_id = 0;
-    in_use = false;
-    token = 0;
-    stale = {};
-    frame_width = 0;
-    frame_height = 0;
-  }
-};
-
-using SurfaceSlots = SurfaceRing<OwnedSharedSlot, SourceCache>;
-
 std::unique_ptr<D3d11Context> g_d3d11;
-SlotRings<OwnedSharedSlot, SourceCache> g_surfaces;
-std::map<int, DirectSwapchain> g_direct_swapchains;
+std::map<AcceleratedSurfaceKey, SourceCache> g_sources;
+std::map<AcceleratedSurfaceKey, DirectSwapchain> g_direct_swapchains;
 uint64_t g_next_direct_surface_id = 0;
 
 void LogFailure(const char* what, HRESULT hr) {
@@ -204,30 +167,6 @@ std::unique_ptr<D3d11Context> CreateContext(HANDLE shared_resource) {
   return result;
 }
 
-bool EnsureDevice12() {
-  if (!g_d3d11) {
-    return false;
-  }
-  if (g_d3d11->device12) {
-    return true;
-  }
-  ComPtr<IDXGIDevice> dxgi_device;
-  ComPtr<IDXGIAdapter> device_adapter;
-  HRESULT hr = g_d3d11->device.As(&dxgi_device);
-  if (SUCCEEDED(hr)) {
-    hr = dxgi_device->GetAdapter(&device_adapter);
-  }
-  if (SUCCEEDED(hr)) {
-    hr = D3D12CreateDevice(device_adapter.Get(), D3D_FEATURE_LEVEL_11_0,
-                           IID_PPV_ARGS(&g_d3d11->device12));
-  }
-  if (FAILED(hr)) {
-    LogFailure("could not create the D3D12 copy device", hr);
-    return false;
-  }
-  return true;
-}
-
 // Waits until the fence reaches `value`. The event is auto-reset and may
 // still carry the signal of an earlier wait that timed out, so the fence's
 // completed value decides, not the event.
@@ -252,129 +191,9 @@ bool WaitForFence(uint64_t value) {
   }
 }
 
-DXGI_FORMAT TypelessFormat(DXGI_FORMAT format) {
-  return format == DXGI_FORMAT_B8G8R8A8_UNORM ? DXGI_FORMAT_B8G8R8A8_TYPELESS
-                                              : DXGI_FORMAT_R8G8B8A8_TYPELESS;
-}
-
-bool EnsureOwnedSharedSlot(OwnedSharedSlot* slot,
-                           UINT frame_width,
-                           UINT frame_height,
-                           DXGI_FORMAT format,
-                           std::vector<uint64_t>* retired) {
-  const UINT width = TextureExtent(slot->width, frame_width);
-  const UINT height = TextureExtent(slot->height, frame_height);
-  if (slot->texture && slot->width == width && slot->height == height &&
-      slot->format == format) {
-    return true;
-  }
-  if (slot->resource_id != 0) {
-    retired->push_back(slot->resource_id);
-  }
-  slot->Reset();
-  if (!EnsureDevice12()) {
-    return false;
-  }
-
-  D3D12_HEAP_PROPERTIES heap{};
-  heap.Type = D3D12_HEAP_TYPE_DEFAULT;
-  heap.CreationNodeMask = 1;
-  heap.VisibleNodeMask = 1;
-  D3D12_RESOURCE_DESC desc{};
-  desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-  desc.Width = static_cast<UINT64>(width);
-  desc.Height = static_cast<UINT>(height);
-  desc.DepthOrArraySize = 1;
-  desc.MipLevels = 1;
-  desc.Format = TypelessFormat(format);
-  desc.SampleDesc.Count = 1;
-  desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-  desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET |
-               D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS;
-
-  HRESULT hr = g_d3d11->device12->CreateCommittedResource(
-      &heap, D3D12_HEAP_FLAG_SHARED, &desc, D3D12_RESOURCE_STATE_COMMON,
-      nullptr, IID_PPV_ARGS(&slot->resource12));
-  if (FAILED(hr)) {
-    LogFailure("failed to create owned D3D12 shared texture", hr);
-    return false;
-  }
-  hr = g_d3d11->device12->CreateSharedHandle(slot->resource12.Get(), nullptr,
-                                             GENERIC_ALL, nullptr,
-                                             &slot->shared_handle);
-  if (FAILED(hr)) {
-    LogFailure("failed to export owned D3D11 shared handle", hr);
-    slot->Reset();
-    return false;
-  }
-  // Windows quirk: the D3D12 resource is the exported owner, while this D3D11
-  // view exists solely so the copy can consume CEF's D3D11 texture.
-  hr = g_d3d11->device->OpenSharedResource1(slot->shared_handle,
-                                            IID_PPV_ARGS(&slot->texture));
-  if (FAILED(hr)) {
-    LogFailure("failed to open owned D3D12 texture in D3D11", hr);
-    slot->Reset();
-    return false;
-  }
-  slot->width = width;
-  slot->height = height;
-  slot->format = format;
-  slot->resource_id = g_surfaces.NewResourceId();
-  return true;
-}
-
-// CEF's texture goes back to Chromium's pool when the paint callback
-// returns, and Chromium's next draw into it waits for nothing of ours: CEF
-// removes the keyed mutex and Chromium fences only its own devices. So the
-// copy has finished reading before the callback returns. `lost` reports a
-// copy that never finished.
-bool CopyIntoSlot(ID3D11Texture2D* source,
-                  const D3D11_TEXTURE2D_DESC& source_desc,
-                  OwnedSharedSlot* slot,
-                  AccelD3d11CopiedFrame* out,
-                  bool* lost) {
-  if (!EnsureOwnedSharedSlot(slot, source_desc.Width, source_desc.Height,
-                             source_desc.Format, &out->retired_resource_ids)) {
-    return false;
-  }
-  const int width = static_cast<int>(source_desc.Width);
-  const int height = static_cast<int>(source_desc.Height);
-  slot->Hold(width, height);
-  const DamageRegion region = slot->stale.Within(width, height);
-  if (!region.empty()) {
-    for (const PixelRegion& rect : region) {
-      const D3D11_BOX box{static_cast<UINT>(rect.x),
-                          static_cast<UINT>(rect.y),
-                          0,
-                          static_cast<UINT>(rect.x + rect.width),
-                          static_cast<UINT>(rect.y + rect.height),
-                          1};
-      g_d3d11->context->CopySubresourceRegion(slot->texture.Get(), 0, box.left,
-                                              box.top, 0, source, 0, &box);
-    }
-    const uint64_t value = ++g_d3d11->fence_value;
-    if (FAILED(g_d3d11->context->Signal(g_d3d11->fence.Get(), value))) {
-      return false;
-    }
-    g_d3d11->context->Flush();
-    if (!WaitForFence(value)) {
-      *lost = true;
-      return false;
-    }
-  }
-  out->slot_token = g_surfaces.Claim(*slot);
-  out->shared_handle = slot->shared_handle;
-  out->resource_id = slot->resource_id;
-  out->width = source_desc.Width;
-  out->height = source_desc.Height;
-  out->texture_width = slot->width;
-  out->texture_height = slot->height;
-  return true;
-}
-
 // The copy device stops working when its adapter is reset or removed, and
 // Chromium moves to another adapter when the window does. Either way, every
-// slot made on the old device goes with it.
+// swapchain made on the old device goes with it.
 bool ContextIsStale(HANDLE cef_shared_handle) {
   if (FAILED(g_d3d11->device->GetDeviceRemovedReason())) {
     return true;
@@ -386,10 +205,8 @@ bool ContextIsStale(HANDLE cef_shared_handle) {
           luid.HighPart != g_d3d11->luid.HighPart);
 }
 
-void ResetContext(std::vector<uint64_t>* retired) {
-  const std::vector<uint64_t> slots =
-      g_surfaces.RetireAll([](SurfaceSlots&) {});
-  retired->insert(retired->end(), slots.begin(), slots.end());
+void ResetContext() {
+  g_sources.clear();
   g_direct_swapchains.clear();
   g_d3d11.reset();
 }
@@ -397,10 +214,9 @@ void ResetContext(std::vector<uint64_t>* retired) {
 // The returned texture stays cached while CEF keeps it in its pool, but its
 // pixels are only Chromium's frame until this paint callback returns.
 ID3D11Texture2D* OpenCefTexture(const AcceleratedSurfaceKey& surface,
-                                HANDLE cef_shared_handle,
-                                std::vector<uint64_t>* retired) {
+                                HANDLE cef_shared_handle) {
   if (g_d3d11) {
-    SourceCache& sources = g_surfaces[surface].extra;
+    SourceCache& sources = g_sources[surface];
     if (ID3D11Texture2D* cached = sources.Find(cef_shared_handle)) {
       return cached;
     }
@@ -417,7 +233,7 @@ ID3D11Texture2D* OpenCefTexture(const AcceleratedSurfaceKey& surface,
     std::fprintf(stderr,
                  "Sabine CEF: the graphics device was reset; recreating the "
                  "copy device\n");
-    ResetContext(retired);
+    ResetContext();
   }
   g_d3d11 = CreateContext(cef_shared_handle);
   if (!g_d3d11) {
@@ -430,8 +246,7 @@ ID3D11Texture2D* OpenCefTexture(const AcceleratedSurfaceKey& surface,
     LogFailure("OpenSharedResource1 failed", hr);
     return nullptr;
   }
-  return g_surfaces[surface].extra.Insert(cef_shared_handle,
-                                          std::move(texture));
+  return g_sources[surface].Insert(cef_shared_handle, std::move(texture));
 }
 
 bool SupportedFormat(DXGI_FORMAT format) {
@@ -530,61 +345,20 @@ DirectPresentStatus EnsureDirectSwapchain(DirectSwapchain* direct,
 
 }  // namespace
 
-bool CopyAcceleratedD3d11Frame(const AcceleratedSurfaceKey& surface,
-                               HANDLE cef_shared_handle,
-                               const DamageRegion& damage,
-                               AccelD3d11CopiedFrame* out) {
-  if (!cef_shared_handle) {
-    return false;
-  }
-  ID3D11Texture2D* source =
-      OpenCefTexture(surface, cef_shared_handle, &out->retired_resource_ids);
-  SurfaceSlots& slots = g_surfaces[surface];
-  slots.Damage(damage);
-  if (!source) {
-    return false;
-  }
-  D3D11_TEXTURE2D_DESC source_desc{};
-  source->GetDesc(&source_desc);
-  if (source_desc.Width == 0 || source_desc.Height == 0 ||
-      !SupportedFormat(source_desc.Format)) {
-    return false;
-  }
-  slots.extra.ForgetOtherSizes(source_desc.Width, source_desc.Height);
-  const std::optional<uint32_t> slot_index = slots.FreeSlot();
-  if (!slot_index) {
-    return false;
-  }
-  bool lost = false;
-  if (!CopyIntoSlot(source, source_desc, &slots.slots[*slot_index], out,
-                    &lost)) {
-    if (lost) {
-      std::fprintf(stderr,
-                   "Sabine CEF: a frame copy never finished; recreating the "
-                   "copy device\n");
-      ResetContext(&out->retired_resource_ids);
-    }
-    return false;
-  }
-  slots.Hand(*slot_index, {}, out);
-  return true;
-}
-
-DirectPresentStatus PresentDirectD3d11Frame(int browser_id,
-                                            HANDLE cef_shared_handle,
-                                            int visible_x,
-                                            int visible_y,
-                                            uint32_t visible_width,
-                                            uint32_t visible_height,
-                                            bool transparent,
-                                            DirectD3d11Frame* out) {
+DirectPresentStatus PresentDirectD3d11Frame(
+    const AcceleratedSurfaceKey& surface,
+    HANDLE cef_shared_handle,
+    int visible_x,
+    int visible_y,
+    uint32_t visible_width,
+    uint32_t visible_height,
+    bool transparent,
+    DirectD3d11Frame* out) {
   if (!cef_shared_handle || visible_x < 0 || visible_y < 0 ||
       visible_width == 0 || visible_height == 0) {
     return DirectPresentStatus::kDropped;
   }
-  const AcceleratedSurfaceKey surface{browser_id, false};
-  ID3D11Texture2D* source =
-      OpenCefTexture(surface, cef_shared_handle, &out->retired_resource_ids);
+  ID3D11Texture2D* source = OpenCefTexture(surface, cef_shared_handle);
   if (!source) {
     return DirectPresentStatus::kDropped;
   }
@@ -596,10 +370,9 @@ DirectPresentStatus PresentDirectD3d11Frame(int browser_id,
       static_cast<uint64_t>(visible_y) + visible_height > source_desc.Height) {
     return DirectPresentStatus::kDropped;
   }
-  g_surfaces[surface].extra.ForgetOtherSizes(source_desc.Width,
-                                             source_desc.Height);
+  g_sources[surface].ForgetOtherSizes(source_desc.Width, source_desc.Height);
 
-  DirectSwapchain& direct = g_direct_swapchains[browser_id];
+  DirectSwapchain& direct = g_direct_swapchains[surface];
   bool lost = false;
   const DirectPresentStatus ready =
       EnsureDirectSwapchain(&direct, visible_width, visible_height,
@@ -609,7 +382,7 @@ DirectPresentStatus PresentDirectD3d11Frame(int browser_id,
       std::fprintf(stderr,
                    "Sabine CEF: the graphics device was reset during direct "
                    "presentation; recreating the copy device\n");
-      ResetContext(&out->retired_resource_ids);
+      ResetContext();
     }
     return ready;
   }
@@ -618,7 +391,7 @@ DirectPresentStatus PresentDirectD3d11Frame(int browser_id,
   HRESULT hr = direct.swapchain->GetBuffer(0, IID_PPV_ARGS(&backbuffer));
   if (FAILED(hr)) {
     if (DeviceWasLost(hr)) {
-      ResetContext(&out->retired_resource_ids);
+      ResetContext();
       return DirectPresentStatus::kDropped;
     }
     LogFailure("direct swapchain GetBuffer failed", hr);
@@ -642,7 +415,7 @@ DirectPresentStatus PresentDirectD3d11Frame(int browser_id,
   // must finish reading it before we return or flip.
   const uint64_t value = ++g_d3d11->fence_value;
   if (FAILED(g_d3d11->context->Signal(g_d3d11->fence.Get(), value))) {
-    ResetContext(&out->retired_resource_ids);
+    ResetContext();
     return DirectPresentStatus::kDropped;
   }
   g_d3d11->context->Flush();
@@ -650,14 +423,14 @@ DirectPresentStatus PresentDirectD3d11Frame(int browser_id,
     std::fprintf(stderr,
                  "Sabine CEF: a direct frame copy never finished; recreating "
                  "the copy device\n");
-    ResetContext(&out->retired_resource_ids);
+    ResetContext();
     return DirectPresentStatus::kDropped;
   }
 
   hr = direct.swapchain->Present(0, 0);
   if (FAILED(hr)) {
     if (DeviceWasLost(hr)) {
-      ResetContext(&out->retired_resource_ids);
+      ResetContext();
       return DirectPresentStatus::kDropped;
     }
     LogFailure("direct swapchain Present failed", hr);
@@ -670,13 +443,11 @@ DirectPresentStatus PresentDirectD3d11Frame(int browser_id,
   return DirectPresentStatus::kPresented;
 }
 
-std::vector<uint64_t> RetireAcceleratedD3d11Browser(int browser_id) {
-  g_direct_swapchains.erase(browser_id);
-  return g_surfaces.RetireBrowser(browser_id, [](SurfaceSlots&) {});
-}
-
-void ReleaseAcceleratedD3d11Frame(uint64_t slot_token) {
-  g_surfaces.Release(slot_token);
+void RetireDirectD3d11Browser(int browser_id) {
+  g_direct_swapchains.erase({browser_id, false});
+  g_direct_swapchains.erase({browser_id, true});
+  g_sources.erase({browser_id, false});
+  g_sources.erase({browser_id, true});
 }
 
 }  // namespace sabine_osr

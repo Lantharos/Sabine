@@ -4,20 +4,15 @@
 use crate::osr::protocol::OsrAccelFrame;
 
 #[cfg(windows)]
-#[derive(Default)]
-pub(super) struct SharedResources(crate::osr::accel::SharedHandles);
+pub(super) struct SharedResources;
 
 #[cfg(windows)]
 impl SharedResources {
-    pub(super) fn attach(&mut self, frame: &mut OsrAccelFrame, meta: &[u8]) {
-        frame.resource = self
-            .0
-            .resolve(frame.resource_id, super::accel::announced_texture(meta));
+    pub(super) fn new() -> Self {
+        Self
     }
 
-    pub(super) fn retire(&mut self, resource_ids: &[u64]) {
-        self.0.retire(resource_ids);
-    }
+    pub(super) fn attach(&mut self, _frame: &mut OsrAccelFrame, _meta: &[u8]) {}
 }
 
 #[cfg(target_os = "linux")]
@@ -26,6 +21,9 @@ pub(super) struct SharedResources(crate::osr::accel::Dmabufs);
 
 #[cfg(target_os = "linux")]
 impl SharedResources {
+    pub(super) fn new() -> Self {
+        Self::default()
+    }
     pub(super) fn attach(&mut self, frame: &mut OsrAccelFrame, _meta: &[u8]) {
         frame.resource = self.0.resolve(frame.resource_id);
     }

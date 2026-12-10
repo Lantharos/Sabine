@@ -147,7 +147,6 @@ impl OsrNativeHost {
         }
         #[cfg(target_os = "windows")]
         {
-            self.attach_windows_direct(window.as_ref());
             self.taskbar.attach(&window);
             self.watch_cloaking(window.as_ref());
         }
@@ -262,7 +261,9 @@ impl OsrNativeHost {
                 wayland.clear_layers();
             }
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(windows)]
+        self.clear_windows_layers();
+        #[cfg(target_os = "macos")]
         if let Some(renderer) = &mut self.renderer {
             renderer.clear_images();
         }
@@ -297,14 +298,14 @@ impl OsrNativeHost {
             self.put_kestrel_alerts_away();
         }
         self.release_shortcut_inhibitor();
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "macos")]
         {
             self.park_renderer();
             self.renderer_starting = false;
         }
         #[cfg(windows)]
         {
-            self.detach_windows_direct();
+            self.detach_windows_compositor();
             self.menus.detach_window();
             self.touch_keyboard.forget_window();
             self.forget_cloaking();

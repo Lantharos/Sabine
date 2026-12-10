@@ -35,7 +35,7 @@ pub(super) const KIND_MAXIMIZE_REQUESTED: u32 = 35;
 pub(super) const KIND_RESTORE_REQUESTED: u32 = 36;
 pub(super) const KIND_FATAL_ERROR: u32 = 37;
 pub(super) const KIND_HOST_HELLO: u32 = 38;
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(target_os = "linux")]
 pub(super) const KIND_ACCEL_RETIRE: u32 = 39;
 pub(super) const KIND_DRAG_OPERATION: u32 = 40;
 pub(super) const KIND_FILE_DIALOG: u32 = 43;
@@ -59,10 +59,17 @@ pub(super) const KIND_JS_DIALOG_CLOSED: u32 = 57;
 pub(super) const KIND_MENU_ACCELERATOR: u32 = 58;
 #[cfg(windows)]
 pub(super) const KIND_MAIN_DIRECT: u32 = 59;
+#[cfg(windows)]
+pub(super) const KIND_POPUP_DIRECT: u32 = 60;
+#[cfg(windows)]
+pub(super) const KIND_GUEST_DIRECT: u32 = 61;
 
 pub(super) fn is_paint_kind(kind: u32) -> bool {
     #[cfg(windows)]
-    if kind == KIND_MAIN_DIRECT {
+    if matches!(
+        kind,
+        KIND_MAIN_DIRECT | KIND_POPUP_DIRECT | KIND_GUEST_DIRECT
+    ) {
         return true;
     }
     matches!(

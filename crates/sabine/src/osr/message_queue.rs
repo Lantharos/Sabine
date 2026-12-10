@@ -126,10 +126,13 @@ impl MessageQueue {
                 RetainedMessage::new(OsrMessage::AccelFrame(incoming))
             }
             #[cfg(windows)]
-            OsrMessage::MainDirect {
+            OsrMessage::DirectSurface {
+                surface,
+                x,
+                y,
                 width,
                 height,
-                surface,
+                handle,
             } => {
                 let queued = state
                     .messages
@@ -137,25 +140,35 @@ impl MessageQueue {
                     .rev()
                     .take_while(|queued| is_frame(&queued.message))
                     .find_map(|queued| match &mut queued.message {
-                        OsrMessage::MainDirect {
+                        OsrMessage::DirectSurface {
+                            surface: queued_surface,
+                            x,
+                            y,
                             width,
                             height,
-                            surface,
-                        } => Some((width, height, surface)),
+                            handle,
+                        } if *queued_surface == surface => Some((x, y, width, height, handle)),
                         _ => None,
                     });
-                if let Some((queued_width, queued_height, queued_surface)) = queued {
+                if let Some((queued_x, queued_y, queued_width, queued_height, queued_handle)) =
+                    queued
+                {
+                    *queued_x = x;
+                    *queued_y = y;
                     *queued_width = width;
                     *queued_height = height;
-                    if surface.is_some() {
-                        *queued_surface = surface;
+                    if handle.is_some() {
+                        *queued_handle = handle;
                     }
                     return Queued::woken(queue_wake(&mut state));
                 }
-                RetainedMessage::new(OsrMessage::MainDirect {
+                RetainedMessage::new(OsrMessage::DirectSurface {
+                    surface,
+                    x,
+                    y,
                     width,
                     height,
-                    surface,
+                    handle,
                 })
             }
             message => RetainedMessage::new(message),
@@ -213,7 +226,7 @@ impl MessageQueue {
 
 fn is_frame(message: &OsrMessage) -> bool {
     #[cfg(windows)]
-    if matches!(message, OsrMessage::MainDirect { .. }) {
+    if matches!(message, OsrMessage::DirectSurface { .. }) {
         return true;
     }
     matches!(

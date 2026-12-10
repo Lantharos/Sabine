@@ -33,7 +33,7 @@ void BuildAccelPayload(const std::string& guest_id,
   PutU64(payload, at + 64, meta.sequence);
 }
 
-#if !defined(__APPLE__)
+#if defined(__linux__)
 std::vector<char> BuildAccelRetirePayload(
     const std::vector<uint64_t>& resource_ids) {
   std::vector<char> payload(resource_ids.size() * 8, 0);
@@ -42,9 +42,7 @@ std::vector<char> BuildAccelRetirePayload(
   }
   return payload;
 }
-#endif
 
-#if defined(__linux__)
 std::vector<char> BuildDmabufAnnouncePayload(uint64_t resource_id,
                                              uint64_t modifier,
                                              uint32_t stride,
@@ -59,9 +57,12 @@ std::vector<char> BuildDmabufAnnouncePayload(uint64_t resource_id,
 #endif
 
 #if defined(_WIN32)
-std::vector<char> BuildMainDirectPayload(uint64_t surface_handle) {
-  std::vector<char> payload(8, 0);
-  PutU64(&payload, 0, surface_handle);
+std::vector<char> BuildDirectPayload(const std::string& guest_id,
+                                     uint64_t surface_handle) {
+  const size_t prefix_len = guest_id.empty() ? 0 : 2 + guest_id.size();
+  std::vector<char> payload(prefix_len + 8, 0);
+  const size_t at = PutGuestPrefix(&payload, guest_id);
+  PutU64(&payload, at, surface_handle);
   return payload;
 }
 #endif

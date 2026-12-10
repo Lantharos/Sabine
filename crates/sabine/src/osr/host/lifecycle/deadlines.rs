@@ -30,9 +30,9 @@ impl OsrNativeHost {
             self.force_close(event_loop);
             return None;
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "macos")]
         let gpu_reconnect = self.gpu_reconnect_deadline();
-        #[cfg(target_os = "linux")]
+        #[cfg(not(target_os = "macos"))]
         let gpu_reconnect = None;
         connection
             .into_iter()

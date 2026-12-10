@@ -2,6 +2,6 @@ mod device;
 mod presentation;
 mod surfaces;
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 pub(in crate::osr::host) use device::GpuReconnect;
 pub(in crate::osr::host) use surfaces::Overlays;

@@ -57,15 +57,8 @@ class AcceleratedPaint {
   bool enabled() const { return enabled_; }
   bool failed() const { return failed_; }
 #if defined(OS_WIN)
-  enum class DirectPresented { kPresented, kDropped, kFallback };
-
-  void SetDirectPresent(bool enabled, bool rebind);
-  void NotifyDirectOnNextFrame() { direct_notify_needed_ = true; }
-  bool direct_present() const { return direct_present_ && !direct_failed_; }
-  DirectPresented PresentDirect(CefRefPtr<CefBrowser> browser,
-                                const CefAcceleratedPaintInfo& info,
-                                const CefRect& visible,
-                                bool transparent);
+  void NotifyDirectOnNextFrame();
+  void RebindDirect();
 #endif
 #if defined(OS_MAC)
   void UseSurfaceService(const std::string& service_name);
@@ -78,6 +71,14 @@ class AcceleratedPaint {
   // sent or not.
   enum class Presented { kDropped, kUnsent, kSent };
 
+#if defined(OS_WIN)
+  Presented PresentDirect(CefRefPtr<CefBrowser> browser,
+                          cef_paint_element_type_t type,
+                          const CefAcceleratedPaintInfo& info,
+                          const AcceleratedTarget& target,
+                          const CefRect& visible,
+                          bool transparent);
+#else
   // Copies the frame and hands it to the window at `target`.
   Presented Present(CefRefPtr<CefBrowser> browser,
                     cef_paint_element_type_t type,
@@ -85,6 +86,7 @@ class AcceleratedPaint {
                     const CefAcceleratedPaintInfo& info,
                     const AcceleratedTarget& target,
                     const CefRect& visible);
+#endif
   void Shown() { shown_ = true; }
   void Drop(AcceleratedDrop drop);
   // Makes the window take software frames, because no accelerated frame
@@ -120,6 +122,7 @@ class AcceleratedPaint {
     CefRect visible;
   };
 
+#if !defined(OS_WIN)
   bool Send(const AcceleratedTarget& target,
             const CopiedFrame& copied,
             const Content& content);
@@ -135,13 +138,16 @@ class AcceleratedPaint {
                        Announce announce,
                        CopiedFrame* out);
   void Discard(const CopiedFrame& frame);
+#endif
   void RetireSurfaces(int browser_id);
   void SendRetire(const std::vector<uint64_t>& resource_ids);
+#if !defined(OS_WIN)
   // Chromium reports damage against the capture before it, so a frame that
   // follows one Sabine never copied has to be copied whole.
   bool FollowsCopiedCapture(
       const AcceleratedSurfaceKey& surface,
       const cef_accelerated_paint_info_common_t& frame) const;
+#endif
   void ReportMissing();
 #if defined(OS_LINUX)
   void RepaintAllSoon();
@@ -184,13 +190,15 @@ class AcceleratedPaint {
   bool repaint_all_pending_ = false;
 #endif
 #if defined(OS_WIN)
-  bool direct_present_ = false;
-  bool direct_failed_ = false;
-  bool direct_notify_needed_ = true;
-  bool direct_resumed_accel_ = false;
-  uint64_t announced_direct_surface_id_ = 0;
-  int last_direct_width_ = 0;
-  int last_direct_height_ = 0;
+  struct DirectSurfaceState {
+    uint64_t announced_surface_id = 0;
+    int width = 0;
+    int height = 0;
+    int x = 0;
+    int y = 0;
+    bool notify_needed = true;
+  };
+  std::map<AcceleratedSurfaceKey, DirectSurfaceState> direct_surfaces_;
 #endif
   AcceleratedDrop drop_;
 };

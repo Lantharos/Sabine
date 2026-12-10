@@ -54,7 +54,7 @@ impl Color {
         format!("0xFF{r:02X}{g:02X}{b:02X}")
     }
 
-    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn linear_rgb(self) -> [f32; 3] {
         [self.r, self.g, self.b].map(srgb_to_linear)
     }
@@ -85,7 +85,7 @@ impl SchemeColor {
     }
 }
 
-#[cfg_attr(target_os = "linux", allow(dead_code))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn srgb_to_linear(component: f32) -> f32 {
     let component = component.clamp(0.0, 1.0);
     if component <= 0.04045 {

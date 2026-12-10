@@ -39,8 +39,12 @@ impl Overlays {
     }
 
     #[cfg(windows)]
-    pub(in crate::osr::host) fn is_empty(&self) -> bool {
-        self.surfaces.is_empty()
+    pub(in crate::osr::host) fn place_direct(
+        &mut self,
+        id: &Arc<str>,
+        geometry: SurfaceGeometry,
+    ) -> bool {
+        self.place(id, geometry)
     }
 
     pub(in crate::osr::host) fn clear(&mut self) {
@@ -104,7 +108,13 @@ impl OsrNativeHost {
                 wayland.hide_layer(crate::osr::host::native::LayerId::Overlay(id));
             }
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(windows)]
+        {
+            self.software_surfaces
+                .remove(&ImageId::Overlay(Arc::clone(&id)));
+            self.hide_windows_overlay(&id);
+        }
+        #[cfg(target_os = "macos")]
         for renderer in self
             .renderer
             .as_mut()
@@ -126,7 +136,15 @@ impl OsrNativeHost {
                 }
             }
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(windows)]
+        {
+            for id in self.overlays.ids() {
+                self.software_surfaces
+                    .remove(&ImageId::Overlay(Arc::clone(id)));
+            }
+            self.clear_windows_overlays();
+        }
+        #[cfg(target_os = "macos")]
         for renderer in self
             .renderer
             .as_mut()

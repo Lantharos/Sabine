@@ -14,6 +14,8 @@ constexpr uint32_t kAccelRetire = 39;
 constexpr uint32_t kAccelDmabuf = 45;
 constexpr uint32_t kAccelUnavailable = 46;
 constexpr uint32_t kMainDirect = 59;
+constexpr uint32_t kPopupDirect = 60;
+constexpr uint32_t kGuestDirect = 61;
 
 namespace sabine_osr {
 
@@ -41,18 +43,17 @@ struct AccelPaintMeta {
 void BuildAccelPayload(const std::string& guest_id,
                        const AccelPaintMeta& meta,
                        std::vector<char>* payload);
-#if !defined(__APPLE__)
+#if defined(__linux__)
 std::vector<char> BuildAccelRetirePayload(
     const std::vector<uint64_t>& resource_ids);
-#endif
-#if defined(__linux__)
 std::vector<char> BuildDmabufAnnouncePayload(uint64_t resource_id,
                                              uint64_t modifier,
                                              uint32_t stride,
                                              uint32_t offset);
 #endif
 #if defined(_WIN32)
-std::vector<char> BuildMainDirectPayload(uint64_t surface_handle);
+std::vector<char> BuildDirectPayload(const std::string& guest_id,
+                                     uint64_t surface_handle);
 #endif
 
 }  // namespace sabine_osr

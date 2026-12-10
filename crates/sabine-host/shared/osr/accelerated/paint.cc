@@ -67,17 +67,12 @@ void AcceleratedPaint::RetireBrowser(int browser_id) {
 #if defined(OS_LINUX)
   unsettled_frames_.erase({browser_id, false});
 #endif
-#if defined(OS_WIN)
-  announced_direct_surface_id_ = 0;
-  last_direct_width_ = 0;
-  last_direct_height_ = 0;
-  direct_notify_needed_ = true;
-#endif
   RetireSurfaces(browser_id);
   copied_captures_.erase({browser_id, false});
   copied_captures_.erase({browser_id, true});
 }
 
+#if !defined(OS_WIN)
 bool AcceleratedPaint::FollowsCopiedCapture(
     const AcceleratedSurfaceKey& surface,
     const cef_accelerated_paint_info_common_t& frame) const {
@@ -88,6 +83,7 @@ bool AcceleratedPaint::FollowsCopiedCapture(
   return copied != copied_captures_.end() &&
          copied->second + 1 == frame.capture_counter;
 }
+#endif
 
 std::optional<CefRect> AcceleratedPaint::Accept(
     const CefAcceleratedPaintInfo& info) {
@@ -127,6 +123,7 @@ std::optional<CefRect> AcceleratedPaint::Accept(
   return VisibleWithin(info.extra.visible_rect, frame_w, frame_h);
 }
 
+#if !defined(OS_WIN)
 AcceleratedPaint::Presented AcceleratedPaint::Present(
     CefRefPtr<CefBrowser> browser,
     cef_paint_element_type_t type,
@@ -139,15 +136,7 @@ AcceleratedPaint::Presented AcceleratedPaint::Present(
   const AcceleratedSurfaceKey surface{browser->GetIdentifier(),
                                       type == PET_POPUP};
   DamageRegion damage;
-#if defined(OS_WIN)
-  const bool force_whole = target.kind == kMainAccel && direct_resumed_accel_;
-  if (force_whole) {
-    direct_resumed_accel_ = false;
-  }
-#else
-  constexpr bool force_whole = false;
-#endif
-  if (!force_whole && FollowsCopiedCapture(surface, info.extra)) {
+  if (FollowsCopiedCapture(surface, info.extra)) {
     for (const CefRect& rect : dirty_rects) {
       damage.Unite(PixelRegion{rect.x, rect.y, rect.width, rect.height});
     }
@@ -209,5 +198,6 @@ bool AcceleratedPaint::Send(const AcceleratedTarget& target,
   }
   return sent;
 }
+#endif
 
 }  // namespace sabine_osr
