@@ -1,5 +1,4 @@
 use std::{
-    io::Write,
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -402,17 +401,18 @@ fn spawn_osr_host_child(
         message: format!("failed to launch Sabine OSR host: {error}"),
     })?;
     sabine_runtime::capture_diagnostics(&mut child, "osr");
-    let mut message = String::with_capacity(initial_open_line.len() + 1);
-    message.push_str(initial_open_line);
-    message.push('\n');
-    child
-        .stdin
-        .as_mut()
-        .expect("the window host's input is piped")
-        .write_all(message.as_bytes())
-        .map_err(|error| SabineError::CreationFailed {
-            message: format!("failed to configure Sabine OSR host: {error}"),
-        })?;
+    Frame::write_for_window(
+        child
+            .stdin
+            .as_mut()
+            .expect("the window host's input is piped"),
+        crate::bridge::frame::ALL_WINDOWS,
+        initial_open_line,
+        None,
+    )
+    .map_err(|error| SabineError::CreationFailed {
+        message: format!("failed to configure Sabine OSR host: {error}"),
+    })?;
     Ok(child)
 }
 

@@ -33,12 +33,12 @@ pub(crate) fn app_menu_control(items: &[MenuItem]) -> String {
 
 #[cfg(all(test, unix))]
 mod tests {
-    use std::io::BufRead;
     use std::process::{Command, Stdio};
 
     use sabine_bridge::ActivityRegistry;
 
     use super::*;
+    use crate::bridge::frame::Frame;
     use crate::bridge::writer::BridgeWriter;
 
     #[test]
@@ -53,18 +53,11 @@ mod tests {
             .expect("cat");
         let writer = BridgeWriter::spawn(window.stdin.take().expect("stdin"));
         emitter.attach(window.id(), writer, &ActivityRegistry::default());
-        let mut line = String::new();
-        std::io::BufReader::new(window.stdout.as_mut().expect("stdout"))
-            .read_line(&mut line)
-            .expect("line");
-        assert_eq!(
-            line,
-            format!(
-                "SABINE_WINDOW\t{}\t{}\n",
-                window.id(),
-                app_menu_control(&menu)
-            )
-        );
+        let (target, frame) = Frame::read_pipe(window.stdout.as_mut().expect("stdout"))
+            .expect("frame")
+            .expect("frame");
+        assert_eq!(target, window.id());
+        assert_eq!(frame.line, app_menu_control(&menu));
         let _ = window.kill();
         let _ = window.wait();
     }

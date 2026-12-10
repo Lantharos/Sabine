@@ -1,9 +1,9 @@
-use std::io::BufRead;
 use std::process::{Child, Command, Stdio};
 
 use sabine_bridge::ActivityRegistry;
 
 use super::*;
+use crate::bridge::frame::Frame;
 use crate::bridge::writer::BridgeWriter;
 
 fn window() -> (Child, BridgeWriter) {
@@ -16,12 +16,11 @@ fn window() -> (Child, BridgeWriter) {
     (child, writer)
 }
 
-fn next_line(child: &mut Child) -> String {
-    let mut line = String::new();
-    std::io::BufReader::new(child.stdout.as_mut().expect("stdout"))
-        .read_line(&mut line)
-        .expect("line");
-    line
+fn next_frame(child: &mut Child) -> (WindowId, String) {
+    let (window, frame) = Frame::read_pipe(child.stdout.as_mut().expect("stdout"))
+        .expect("frame")
+        .expect("frame");
+    (window, frame.line)
 }
 
 #[test]
@@ -34,15 +33,12 @@ fn events_reach_only_the_window_they_are_sent_to() {
     assert!(emitter.emit_to(second.id(), "ping", serde_json::json!(2)));
     assert!(emitter.emit("ping", serde_json::json!(1)));
     assert_eq!(
-        next_line(&mut first),
-        "SABINE_WINDOW\t0\tSABINE_BRIDGE_EVENT\t\"ping\"\t1\n"
+        next_frame(&mut first),
+        (0, "SABINE_BRIDGE_EVENT\t\"ping\"\t1".to_string())
     );
     assert_eq!(
-        next_line(&mut second),
-        format!(
-            "SABINE_WINDOW\t{}\tSABINE_BRIDGE_EVENT\t\"ping\"\t2\n",
-            second.id()
-        )
+        next_frame(&mut second),
+        (second.id(), "SABINE_BRIDGE_EVENT\t\"ping\"\t2".to_string())
     );
     for mut child in [first, second] {
         let _ = child.kill();
@@ -58,13 +54,9 @@ fn windows_opened_later_get_square_corners() {
     assert!(emitter.set_square_corners(true));
     let (mut second, second_writer) = window();
     emitter.attach(second.id(), second_writer, &ActivityRegistry::default());
-    let broadcast = format!("SABINE_WINDOW\t0\t{HOST_CONTROL_PREFIX}\tsquare-corners\t1\n");
-    let attached = format!(
-        "SABINE_WINDOW\t{}\t{HOST_CONTROL_PREFIX}\tsquare-corners\t1\n",
-        second.id()
-    );
-    assert_eq!(next_line(&mut first), broadcast);
-    assert_eq!(next_line(&mut second), attached);
+    let control = format!("{HOST_CONTROL_PREFIX}\tsquare-corners\t1");
+    assert_eq!(next_frame(&mut first), (0, control.clone()));
+    assert_eq!(next_frame(&mut second), (second.id(), control));
     for mut child in [first, second] {
         let _ = child.kill();
         let _ = child.wait();
@@ -83,10 +75,7 @@ fn windows_opened_later_keep_running_for_the_apps_activities() {
     emitter.attach(child.id(), writer, &activities);
     let record = lease.record().expect("running activity").clone();
     let begin = activity_control(&sabine_bridge::ActivityHostUpdate::Begin(record));
-    assert_eq!(
-        next_line(&mut child),
-        format!("SABINE_WINDOW\t{}\t{begin}\n", child.id())
-    );
+    assert_eq!(next_frame(&mut child), (child.id(), begin));
     let _ = child.kill();
     let _ = child.wait();
 }
@@ -102,18 +91,12 @@ fn calls_for_the_apps_window_reach_the_window_focused_last() {
     emitter.focused(second.id());
     assert!(emitter.hide());
     assert_eq!(
-        next_line(&mut first),
-        format!(
-            "SABINE_WINDOW\t{}\t{HOST_CONTROL_PREFIX}\tshow\t1\n",
-            first.id()
-        )
+        next_frame(&mut first),
+        (first.id(), format!("{HOST_CONTROL_PREFIX}\tshow\t1"))
     );
     assert_eq!(
-        next_line(&mut second),
-        format!(
-            "SABINE_WINDOW\t{}\t{HOST_CONTROL_PREFIX}\thide\t1\n",
-            second.id()
-        )
+        next_frame(&mut second),
+        (second.id(), format!("{HOST_CONTROL_PREFIX}\thide\t1"))
     );
     for mut child in [first, second] {
         let _ = child.kill();
@@ -140,19 +123,15 @@ fn broadcast_writes_once_to_a_shared_window_host() {
     emitter.attach(2, writer, &ActivityRegistry::default());
     assert!(emitter.emit("ping", serde_json::json!(1)));
     assert!(emitter.emit_to(2, "pong", serde_json::json!(2)));
-    let mut reader = std::io::BufReader::new(host.stdout.take().expect("stdout"));
-    let mut first = String::new();
-    let mut second = String::new();
-    reader.read_line(&mut first).expect("first line");
-    reader.read_line(&mut second).expect("second line");
-    assert_eq!(
-        first,
-        "SABINE_WINDOW\t0\tSABINE_BRIDGE_EVENT\t\"ping\"\t1\n"
-    );
-    assert_eq!(
-        second,
-        "SABINE_WINDOW\t2\tSABINE_BRIDGE_EVENT\t\"pong\"\t2\n"
-    );
+    let mut stdout = host.stdout.take().expect("stdout");
+    let first = Frame::read_pipe(&mut stdout)
+        .expect("first")
+        .expect("first");
+    let second = Frame::read_pipe(&mut stdout)
+        .expect("second")
+        .expect("second");
+    assert_eq!(first, (0, Frame::line("SABINE_BRIDGE_EVENT\t\"ping\"\t1")));
+    assert_eq!(second, (2, Frame::line("SABINE_BRIDGE_EVENT\t\"pong\"\t2")));
     let _ = host.kill();
     let _ = host.wait();
 }

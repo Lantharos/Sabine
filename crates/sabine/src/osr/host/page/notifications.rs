@@ -135,10 +135,11 @@ impl OsrNativeHost {
                         page_event_name(&event)
                     )));
                     let mut output = std::io::stdout().lock();
-                    let _ = writeln!(
-                        output,
-                        "{}{window_id}\t{NOTIFICATION_EVENT_LINE}\t{payload}",
-                        crate::bridge::frame::WINDOW_FRAME_PREFIX
+                    let _ = Frame::write_for_window(
+                        &mut output,
+                        window_id,
+                        &format!("{NOTIFICATION_EVENT_LINE}\t{payload}"),
+                        None,
                     );
                     let _ = output.flush();
                 }),

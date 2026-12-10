@@ -395,12 +395,8 @@ impl OsrNativeHost {
 
     pub(in crate::osr::host) fn emit_parent_line(&self, line: &str) {
         let mut output = std::io::stdout().lock();
-        let _ = writeln!(
-            output,
-            "{}{}\t{line}",
-            crate::bridge::frame::WINDOW_FRAME_PREFIX,
-            self.window_id
-        );
+        let _ =
+            crate::bridge::frame::Frame::write_for_window(&mut output, self.window_id, line, None);
         let _ = output.flush();
     }
 

@@ -1,6 +1,6 @@
 use std::{
     collections::HashMap,
-    io::{BufRead, Write},
+    io::{Read, Write},
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
@@ -23,7 +23,7 @@ use super::native::{OsrNativeHost, SharedHostServices};
 use super::types::HostControl;
 use crate::bridge::frame::{
     ALL_WINDOWS, Frame, HOST_FORCE_CLOSE_PREFIX, HOST_OPEN_PREFIX, HOST_QUIT_LINE,
-    WINDOW_CLOSED_PREFIX, WINDOW_FAILED_PREFIX, parse_window_frame,
+    WINDOW_CLOSED_PREFIX, WINDOW_FAILED_PREFIX,
 };
 use crate::osr::control::ControlRelay;
 
@@ -209,12 +209,22 @@ impl MultiWindowHost {
             let mut output = std::io::stdout().lock();
             if let Some(error) = failure {
                 let single_line = error.replace(['\r', '\n'], " ");
-                let _ = writeln!(output, "{WINDOW_FAILED_PREFIX}{window_id}\t{single_line}");
+                let _ = Frame::write_for_window(
+                    &mut output,
+                    ALL_WINDOWS,
+                    &format!("{WINDOW_FAILED_PREFIX}{window_id}\t{single_line}"),
+                    None,
+                );
                 if self.windows.is_empty() && self.failure.is_none() {
                     self.failure = Some(error);
                 }
             }
-            let _ = writeln!(output, "{WINDOW_CLOSED_PREFIX}{window_id}");
+            let _ = Frame::write_for_window(
+                &mut output,
+                ALL_WINDOWS,
+                &format!("{WINDOW_CLOSED_PREFIX}{window_id}"),
+                None,
+            );
             let _ = output.flush();
         }
         if self.windows.is_empty() {
@@ -309,15 +319,14 @@ fn start_display_watcher(generation: Arc<AtomicU64>, proxy: EventLoopProxy) -> D
     })
 }
 
-/// Reads the initial `SABINE_HOST_OPEN\t<window_id>\t<config_json>` line from
+/// Reads the initial `SABINE_HOST_OPEN\t<window_id>\t<config_json>` frame from
 /// stdin ahead of the bridge messages that follow on the same pipe.
-pub(super) fn read_initial_open(input: &mut impl BufRead) -> Result<(u32, OsrHostConfig), String> {
-    let mut line = String::new();
-    input
-        .read_line(&mut line)
-        .map_err(|error| error.to_string())?;
-    let trimmed = line.trim_end_matches(['\r', '\n']);
-    parse_open_line(trimmed).ok_or_else(|| "OSR host did not receive an initial window".to_string())
+pub(super) fn read_initial_open(input: &mut impl Read) -> Result<(u32, OsrHostConfig), String> {
+    let Some((_, frame)) = Frame::read_pipe(input).map_err(|error| error.to_string())? else {
+        return Err("OSR host did not receive an initial window".to_string());
+    };
+    parse_open_line(&frame.line)
+        .ok_or_else(|| "OSR host did not receive an initial window".to_string())
 }
 
 fn parse_open_line(line: &str) -> Option<(u32, OsrHostConfig)> {
@@ -335,21 +344,21 @@ fn start_parent_reader(
 ) {
     std::thread::spawn(move || {
         let mut input = std::io::stdin().lock();
-        while let Ok(Some(frame)) = Frame::read(&mut input) {
-            if frame.body.is_none() {
+        while let Ok(Some((window_id, frame))) = Frame::read_pipe(&mut input) {
+            if window_id == ALL_WINDOWS && frame.body.is_none() {
                 if frame.line == HOST_QUIT_LINE {
                     let _ = sender.send(HostProcessEvent::Quit);
                     proxy.wake_up();
                     continue;
                 }
-                if let Some((window_id, config)) = parse_open_line(&frame.line) {
+                if let Some((open_id, config)) = parse_open_line(&frame.line) {
                     let relay = ControlRelay::default();
                     if let Ok(mut map) = relays.lock() {
-                        map.insert(window_id, relay.clone());
+                        map.insert(open_id, relay.clone());
                     }
                     if sender
                         .send(HostProcessEvent::OpenWindow {
-                            window_id,
+                            window_id: open_id,
                             config: Box::new(config),
                             relay,
                         })
@@ -361,23 +370,17 @@ fn start_parent_reader(
                     continue;
                 }
                 if let Some(rest) = frame.line.strip_prefix(HOST_FORCE_CLOSE_PREFIX)
-                    && let Ok(window_id) = rest.trim().parse::<u32>()
+                    && let Ok(close_id) = rest.trim().parse::<u32>()
                 {
-                    if sender
-                        .send(HostProcessEvent::ForceClose(window_id))
-                        .is_err()
-                    {
+                    if sender.send(HostProcessEvent::ForceClose(close_id)).is_err() {
                         break;
                     }
                     proxy.wake_up();
                     continue;
                 }
             }
-            let Some((window_id, inner)) = parse_window_frame(&frame.line) else {
-                continue;
-            };
             if frame.body.is_none()
-                && let Some((command, value)) = crate::bridge::parse_host_control(inner)
+                && let Some((command, value)) = crate::bridge::parse_host_control(&frame.line)
                 && let Some(control) =
                     crate::osr::host::events::host_control_from_parts(command, value)
             {
@@ -390,19 +393,15 @@ fn start_parent_reader(
                 proxy.wake_up();
                 continue;
             }
-            let inner_frame = Frame {
-                line: inner.to_string(),
-                body: frame.body,
-            };
             if window_id == ALL_WINDOWS {
                 let snapshot: Vec<(u32, ControlRelay)> = relays
                     .lock()
                     .map(|map| map.iter().map(|(&id, r)| (id, r.clone())).collect())
                     .unwrap_or_default();
                 let count = snapshot.len();
-                let mut pending = Some(inner_frame);
+                let mut pending = Some(frame);
                 for (index, (id, relay)) in snapshot.into_iter().enumerate() {
-                    let frame = if index + 1 == count {
+                    let message = if index + 1 == count {
                         pending.take().unwrap()
                     } else {
                         let source = pending.as_ref().unwrap();
@@ -411,7 +410,7 @@ fn start_parent_reader(
                             body: source.body.clone(),
                         }
                     };
-                    if relay.forward(frame) {
+                    if relay.forward(message) {
                         if sender
                             .send(HostProcessEvent::FrozenPageMessaged(id))
                             .is_err()
@@ -427,7 +426,7 @@ fn start_parent_reader(
                     .ok()
                     .and_then(|map| map.get(&window_id).cloned());
                 if let Some(relay) = relay
-                    && relay.forward(inner_frame)
+                    && relay.forward(frame)
                 {
                     if sender
                         .send(HostProcessEvent::FrozenPageMessaged(window_id))

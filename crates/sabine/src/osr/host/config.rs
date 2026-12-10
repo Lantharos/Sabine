@@ -1,5 +1,3 @@
-#[cfg(test)]
-use std::io::BufRead;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -113,17 +111,6 @@ impl OsrHostConfig {
             #[cfg(target_os = "linux")]
             password_store: self.password_store,
         }
-    }
-
-    /// Reads the configuration the app sends first on the window host's input,
-    /// ahead of the bridge messages that follow it on the same pipe.
-    #[cfg(test)]
-    pub(super) fn read(input: &mut impl BufRead) -> Result<Self, String> {
-        let mut line = String::new();
-        input
-            .read_line(&mut line)
-            .map_err(|error| error.to_string())?;
-        Self::from_json(&line)
     }
 
     pub(super) fn from_json(line: &str) -> Result<Self, String> {
@@ -372,8 +359,8 @@ pub(super) fn string_value(value: &serde_json::Value, key: &str) -> Result<Strin
 mod tests {
     use std::io::Cursor;
 
-    use super::OsrHostConfig;
-    use crate::bridge::frame::Frame;
+    use crate::bridge::frame::{ALL_WINDOWS, Frame, HOST_OPEN_PREFIX};
+    use crate::osr::host::multi::read_initial_open;
 
     #[test]
     fn reads_its_configuration_ahead_of_the_bridge_messages() {
@@ -386,17 +373,27 @@ mod tests {
             "bridge_policy": { "enabled": true },
             "dev_mode": false,
         });
-        let mut input = Cursor::new(format!("{config}\napp.ready\n"));
+        let mut bytes = Vec::new();
+        Frame::write_for_window(
+            &mut bytes,
+            ALL_WINDOWS,
+            &format!("{HOST_OPEN_PREFIX}1\t{config}"),
+            None,
+        )
+        .unwrap();
+        Frame::write_for_window(&mut bytes, 1, "app.ready", None).unwrap();
+        let mut input = Cursor::new(bytes);
 
-        let host = OsrHostConfig::read(&mut input).unwrap();
+        let (window_id, host) = read_initial_open(&mut input).unwrap();
 
+        assert_eq!(window_id, 1);
         assert_eq!(host.url, "sabine://app/index.html");
         assert_eq!(host.app_id.as_deref(), Some("com.example.notes"));
         assert!(!host.dev_mode);
         assert_eq!(host.remote_devtools_port, None);
         assert_eq!(
-            Frame::read(&mut input).unwrap(),
-            Some(Frame::line("app.ready"))
+            Frame::read_pipe(&mut input).unwrap(),
+            Some((1, Frame::line("app.ready")))
         );
     }
 }

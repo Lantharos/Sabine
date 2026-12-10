@@ -250,7 +250,6 @@ fn handler_panicked() -> BridgeError {
 
 #[cfg(all(test, unix))]
 mod tests {
-    use std::io::BufRead;
     use std::process::{Command, Stdio};
     use std::sync::Arc;
     use std::time::Duration;
@@ -290,14 +289,11 @@ mod tests {
             dispatcher.submit(BridgeIpcRequest::parse(Frame::line(line), 1).expect("request"));
         }
 
-        let stdout = window.stdout.take().expect("stdout");
+        let mut stdout = window.stdout.take().expect("stdout");
         let (lines, answered) = crossbeam_channel::unbounded();
         thread::spawn(move || {
-            for line in std::io::BufReader::new(stdout)
-                .lines()
-                .map_while(Result::ok)
-            {
-                let _ = lines.send(line);
+            while let Ok(Some((_, frame))) = Frame::read_pipe(&mut stdout) {
+                let _ = lines.send(frame.line);
             }
         });
         for _ in 0..waiting {

@@ -9,7 +9,7 @@ use std::{
 use sabine_platform::{PlatformEvent, PowerEvent, PowerSource, SingleInstancePolicy};
 
 use super::emitter::BridgeEventEmitter;
-use super::frame::{Frame, WINDOW_CLOSED_PREFIX, WINDOW_FAILED_PREFIX, parse_window_frame};
+use super::frame::{Frame, WINDOW_CLOSED_PREFIX, WINDOW_FAILED_PREFIX};
 use super::listeners::WindowReports;
 use super::request_dispatch::{BridgeIpcRequest, BridgeRequestDispatcher, REQUEST_PREFIX};
 use super::writer::BridgeWriter;
@@ -238,8 +238,8 @@ impl MultiplexedHost<'_> {
     fn read_requests(&self, stdout: ChildStdout) {
         let mut reader = BufReader::new(stdout);
         loop {
-            let frame = match Frame::read(&mut reader) {
-                Ok(Some(frame)) => frame,
+            let (window, frame) = match Frame::read_pipe(&mut reader) {
+                Ok(Some(message)) => message,
                 Ok(None) => break,
                 Err(error) => {
                     sabine_runtime::report_error(
@@ -249,40 +249,38 @@ impl MultiplexedHost<'_> {
                     break;
                 }
             };
-            if let Some(rest) = frame.line.strip_prefix(WINDOW_CLOSED_PREFIX) {
-                if let Ok(window) = rest.trim().parse::<WindowId>() {
-                    self.registry
-                        .unregister(window, self.activity, self.idle, self.emitter);
-                    (self.on_closed)(window);
+            if window == 0 {
+                if let Some(rest) = frame.line.strip_prefix(WINDOW_CLOSED_PREFIX) {
+                    if let Ok(closed_window) = rest.trim().parse::<WindowId>() {
+                        self.registry.unregister(
+                            closed_window,
+                            self.activity,
+                            self.idle,
+                            self.emitter,
+                        );
+                        (self.on_closed)(closed_window);
+                    }
+                    continue;
                 }
-                continue;
-            }
-            if let Some(rest) = frame.line.strip_prefix(WINDOW_FAILED_PREFIX) {
-                if let Some((window, message)) = rest.split_once('\t') {
+                if let Some(rest) = frame.line.strip_prefix(WINDOW_FAILED_PREFIX)
+                    && let Some((failed_window, message)) = rest.split_once('\t')
+                {
                     sabine_runtime::report_error(
                         "window",
-                        format!("window {window} failed: {message}"),
+                        format!("window {failed_window} failed: {message}"),
                     );
                 }
                 continue;
             }
-            let Some((window, inner)) = parse_window_frame(&frame.line) else {
-                continue;
-            };
             let Some(entry) = self.registry.get(window) else {
                 continue;
             };
-            self.dispatch_window_frame(window, &entry, inner, frame.body);
+            self.dispatch_window_frame(window, &entry, frame);
         }
     }
 
-    fn dispatch_window_frame(
-        &self,
-        window: WindowId,
-        entry: &RegisteredWindow,
-        line: &str,
-        body: Option<Vec<u8>>,
-    ) {
+    fn dispatch_window_frame(&self, window: WindowId, entry: &RegisteredWindow, frame: Frame) {
+        let line = frame.line.as_str();
         #[cfg(target_os = "linux")]
         if line == CLOSING_LINE {
             (self.closing)(window);
@@ -306,15 +304,11 @@ impl MultiplexedHost<'_> {
         } else if let Some(items) = line.strip_prefix(APP_MENU_LINE) {
             self.emitter.share_app_menu(window, items.trim_start());
         } else if line.starts_with(REQUEST_PREFIX) {
-            let inner_frame = Frame {
-                line: line.to_string(),
-                body,
-            };
-            if let Some(request) = BridgeIpcRequest::parse(inner_frame, window) {
+            if let Some(request) = BridgeIpcRequest::parse(frame, window) {
                 entry.dispatcher.submit(request);
             }
         } else {
-            entry.reports.report(line.to_string());
+            entry.reports.report(frame.line);
         }
     }
 
@@ -338,7 +332,7 @@ pub(crate) fn parse_host_control(line: &str) -> Option<(&str, &str)> {
 
 #[cfg(all(test, unix))]
 mod tests {
-    use std::io::BufRead;
+    use std::io::Write;
 
     use sabine_bridge::{ActivityRegistry, BridgeHandlers, BridgeRuntime};
 
@@ -346,20 +340,24 @@ mod tests {
     use crate::bridge::listeners::run_in_order;
     use crate::window::{CLOSE_REQUESTED_LINE, CloseRequestListener};
 
-    fn lines_after_close_request(allowed: bool) -> Vec<String> {
+    fn lines_after_close_request(allowed: bool) -> Vec<(WindowId, String)> {
         let mut window = Command::new("cat")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
             .expect("cat");
         let window_id = 1;
-        let mut host = Command::new("echo")
-            .arg(format!(
-                "SABINE_WINDOW\t{window_id}\t{CLOSE_REQUESTED_LINE}"
-            ))
+        let mut host = Command::new("cat")
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
-            .expect("echo");
+            .expect("cat");
+        {
+            let mut input = host.stdin.take().expect("stdin");
+            Frame::write_for_window(&mut input, window_id, CLOSE_REQUESTED_LINE, None)
+                .expect("write");
+            input.flush().expect("flush");
+        }
         let writer = BridgeWriter::spawn(window.stdin.take().expect("stdin"));
         let emitter = BridgeEventEmitter::default();
         let activity = ActivityRegistry::default();
@@ -395,11 +393,11 @@ mod tests {
         });
         answer.recv().expect("the listener answered");
         assert!(emitter.emit_to(window_id, "end", serde_json::Value::Null));
+        let mut reader = BufReader::new(window.stdout.take().expect("stdout"));
         let mut lines = Vec::new();
-        for line in BufReader::new(window.stdout.take().expect("stdout")).lines() {
-            let line = line.expect("line");
-            let last = line.contains("SABINE_BRIDGE_EVENT");
-            lines.push(line);
+        while let Some((target, frame)) = Frame::read_pipe(&mut reader).expect("frame") {
+            let last = frame.line.starts_with("SABINE_BRIDGE_EVENT");
+            lines.push((target, frame.line));
             if last {
                 break;
             }
@@ -412,7 +410,7 @@ mod tests {
 
     #[test]
     fn a_window_asked_to_close_closes_only_when_the_app_agrees() {
-        let close = format!("SABINE_WINDOW\t1\t{HOST_CONTROL_PREFIX}\tclose\t1");
+        let close = (1, format!("{HOST_CONTROL_PREFIX}\tclose\t1"));
         assert_eq!(lines_after_close_request(true).first(), Some(&close));
         assert_eq!(lines_after_close_request(false).len(), 1);
     }
