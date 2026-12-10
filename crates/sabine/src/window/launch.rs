@@ -169,30 +169,40 @@ impl SabineWindow {
                 .map(|()| BridgeResponse::json(serde_json::Value::Null))
                 .map_err(BridgeError::new)
         })
-        .bridge_handler("app.openWindow", move |command| {
-            let page = serde_json::from_value(command.params)
-                .map_err(|error| BridgeError::new(format!("app.openWindow: {error}")))?;
-            opener
-                .open_page_window(page)
-                .map(|window| BridgeResponse::json(serde_json::json!(window)))
-                .map_err(|error| BridgeError::new(error.to_string()))
+        .bridge_handler_async("app.openWindow", move |command| {
+            let opener = opener.clone();
+            async move {
+                let page = serde_json::from_value(command.params)
+                    .map_err(|error| BridgeError::new(format!("app.openWindow: {error}")))?;
+                tokio::task::spawn_blocking(move || opener.open_page_window(page))
+                    .await
+                    .map_err(|error| BridgeError::new(error.to_string()))?
+                    .map(|window| BridgeResponse::json(serde_json::json!(window)))
+                    .map_err(|error| BridgeError::new(error.to_string()))
+            }
         })
         .bridge_handler("app.overlaysSupported", |_| {
             Ok(BridgeResponse::json(serde_json::json!(
                 crate::overlays_supported()
             )))
         })
-        .bridge_handler("app.closeWindow", move |command| {
-            let window = command
-                .params
-                .get("id")
-                .and_then(serde_json::Value::as_u64)
-                .and_then(|id| u32::try_from(id).ok())
-                .ok_or_else(|| BridgeError::new("app.closeWindow requires a window `id`"))?;
-            if closer.close_window(window) {
-                Ok(BridgeResponse::json(serde_json::Value::Null))
-            } else {
-                Err(BridgeError::new(format!("The app has no window {window}")))
+        .bridge_handler_async("app.closeWindow", move |command| {
+            let closer = closer.clone();
+            async move {
+                let window = command
+                    .params
+                    .get("id")
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|id| u32::try_from(id).ok())
+                    .ok_or_else(|| BridgeError::new("app.closeWindow requires a window `id`"))?;
+                let closed = tokio::task::spawn_blocking(move || closer.close_window(window))
+                    .await
+                    .map_err(|error| BridgeError::new(error.to_string()))?;
+                if closed {
+                    Ok(BridgeResponse::json(serde_json::Value::Null))
+                } else {
+                    Err(BridgeError::new(format!("The app has no window {window}")))
+                }
             }
         })
     }

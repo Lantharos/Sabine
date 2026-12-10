@@ -68,7 +68,11 @@ impl CrashReports {
                 let Some(id) = path.file_stem().and_then(|stem| stem.to_str()) else {
                     continue;
                 };
-                let metadata = std::fs::metadata(&path)?;
+                let metadata = match std::fs::metadata(&path) {
+                    Ok(metadata) => metadata,
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                    Err(error) => return Err(error),
+                };
                 reports.push(CrashReport {
                     id: id.to_string(),
                     created: metadata.modified()?,
@@ -99,10 +103,13 @@ impl CrashReports {
 
     /// Deletes all but the newest reports that fit in the limits.
     pub(crate) fn prune(&self) -> io::Result<()> {
-        let mut kept_bytes = 0;
-        for (index, report) in self.list()?.iter().enumerate() {
-            kept_bytes += report.size;
-            if index >= MAX_REPORTS || kept_bytes > MAX_BYTES {
+        let mut kept = 0_usize;
+        let mut kept_bytes = 0_u64;
+        for report in &self.list()? {
+            if kept < MAX_REPORTS && kept_bytes.saturating_add(report.size) <= MAX_BYTES {
+                kept += 1;
+                kept_bytes += report.size;
+            } else {
                 self.remove(report)?;
             }
         }
@@ -110,7 +117,11 @@ impl CrashReports {
     }
 
     fn remove(&self, report: &CrashReport) -> io::Result<()> {
-        std::fs::remove_file(&report.path)?;
+        match std::fs::remove_file(&report.path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
         let _ = std::fs::remove_file(report.path.with_extension("meta"));
         let _ = std::fs::remove_dir_all(self.folder.join(ATTACHMENTS).join(&report.id));
         Ok(())

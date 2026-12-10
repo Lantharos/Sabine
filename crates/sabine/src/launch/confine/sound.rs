@@ -8,25 +8,37 @@ use std::{
     io,
     os::unix::process::CommandExt,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
     thread,
     time::{Duration, Instant},
 };
 
 const SERVER: &str = "pipewire-pulse";
-const SOCKET: &str = "pulse-native";
-const CONFIG: &str = "pulse.conf";
 const ADDRESS: &str = "PULSE_SERVER";
 const NO_SERVER: &str = "unix:/dev/null";
 const STARTED: Duration = Duration::from_secs(5);
 const POLL: Duration = Duration::from_millis(20);
-/// Runs the server until the app closes its end of the server's input.
-const SUPERVISOR: &str = "\"$1\" -c \"$2\" & read -r _; kill $!";
+/// Runs the server until either it exits or the app closes its end of the
+/// pipe they share.
+const SUPERVISOR: &str =
+    "\"$1\" -c \"$2\" & pid=$!; (read -r _; kill \"$pid\" 2>/dev/null) & wait \"$pid\"";
 
 /// Keeps the app's sound server running: it ends once the app closes its
 /// end of the pipe they share.
 pub(crate) struct PlaybackServer {
-    _running: File,
+    running: Option<File>,
+    child: Child,
+    socket: PathBuf,
+    config: PathBuf,
+}
+
+impl Drop for PlaybackServer {
+    fn drop(&mut self) {
+        self.running.take();
+        let _ = self.child.try_wait();
+        let _ = std::fs::remove_file(&self.socket);
+        let _ = std::fs::remove_file(&self.config);
+    }
 }
 
 fn config(socket: &Path) -> String {
@@ -83,12 +95,13 @@ pub(super) fn playback(folder: &Path) -> Option<PlaybackServer> {
 }
 
 fn start(folder: &Path) -> io::Result<(PlaybackServer, PathBuf)> {
-    let socket = folder.join(SOCKET);
-    let config_path = folder.join(CONFIG);
+    let pid = std::process::id();
+    let socket = folder.join(format!("pulse-native-{pid}"));
+    let config_path = folder.join(format!("pulse-{pid}.conf"));
     let _ = std::fs::remove_file(&socket);
     std::fs::write(&config_path, config(&socket))?;
     let (input, running) = super::bus::pipe()?;
-    Command::new("sh")
+    let mut child = Command::new("sh")
         .arg("-c")
         .arg(SUPERVISOR)
         .arg("sh")
@@ -99,16 +112,29 @@ fn start(folder: &Path) -> io::Result<(PlaybackServer, PathBuf)> {
         .stderr(Stdio::null())
         .process_group(0)
         .spawn()?;
+    let running = File::from(running);
     let deadline = Instant::now() + STARTED;
     while !socket.exists() {
+        if let Some(status) = child.try_wait()? {
+            let _ = std::fs::remove_file(&config_path);
+            return Err(io::Error::other(format!("{SERVER} exited with {status}")));
+        }
         if Instant::now() > deadline {
+            drop(running);
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = std::fs::remove_file(&socket);
+            let _ = std::fs::remove_file(&config_path);
             return Err(io::Error::other(format!("{SERVER} didn't start")));
         }
         thread::sleep(POLL);
     }
     Ok((
         PlaybackServer {
-            _running: File::from(running),
+            running: Some(running),
+            child,
+            socket: socket.clone(),
+            config: config_path,
         },
         socket,
     ))

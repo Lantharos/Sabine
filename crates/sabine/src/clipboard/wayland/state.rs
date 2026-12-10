@@ -189,13 +189,19 @@ impl State {
     }
 
     fn read(&self, selection: Selection, types: Option<Vec<String>>, reply: Reply) {
-        let Some(offer) = self.offers[selection.index()].clone() else {
+        let Some(offer) = self.offers[selection.index()].as_ref() else {
             reply(Ok(ClipboardContent::default()));
             return;
         };
         let plan = read_plan(&offer.types(), types.as_deref());
-        let connection = self.connection.clone();
-        thread::spawn(move || reply(receive(&connection, &offer, plan)));
+        let pipes = match request_pipes(&self.connection, offer, plan) {
+            Ok(pipes) => pipes,
+            Err(error) => {
+                reply(Err(error));
+                return;
+            }
+        };
+        thread::spawn(move || reply(receive_pipes(pipes)));
     }
 
     fn write(&mut self, selection: Selection, content: ClipboardContent) {
@@ -242,19 +248,29 @@ impl State {
     }
 }
 
-pub(super) fn receive(
+pub(super) fn request_pipes(
     connection: &Connection,
     offer: &Offer,
     plan: Vec<(String, String)>,
-) -> Result<ClipboardContent, String> {
-    let deadline = Instant::now() + READ_TIMEOUT;
-    let mut content = ClipboardContent::default();
-    let mut remaining = MAX_READ_BYTES;
+) -> Result<Vec<(std::os::fd::OwnedFd, String)>, String> {
+    let mut pipes = Vec::with_capacity(plan.len());
     for (source, reported) in plan {
         let (reader, writer) = pipe().map_err(|error| error.to_string())?;
         offer.receive(source, writer.as_fd());
         drop(writer);
-        connection.flush().map_err(|error| error.to_string())?;
+        pipes.push((reader, reported));
+    }
+    connection.flush().map_err(|error| error.to_string())?;
+    Ok(pipes)
+}
+
+pub(super) fn receive_pipes(
+    pipes: Vec<(std::os::fd::OwnedFd, String)>,
+) -> Result<ClipboardContent, String> {
+    let deadline = Instant::now() + READ_TIMEOUT;
+    let mut content = ClipboardContent::default();
+    let mut remaining = MAX_READ_BYTES;
+    for (reader, reported) in pipes {
         let bytes = read_to_end(reader, deadline, remaining).map_err(|error| error.to_string())?;
         remaining -= bytes.len();
         content.push(reported, bytes);

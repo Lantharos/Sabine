@@ -236,24 +236,29 @@ fn bitmap_to_png(dib: &[u8]) -> Option<Vec<u8>> {
     let bit_count = u16::from_le_bytes(dib.get(14..16)?.try_into().ok()?);
     let compression = read_u32(16)?;
     let colors_used = read_u32(32)?;
-    let palette = if bit_count <= 8 {
+    let palette_entries = if bit_count <= 8 {
         if colors_used == 0 {
-            1 << bit_count
+            1_u32.checked_shl(u32::from(bit_count))?
         } else {
             colors_used
         }
     } else {
         0
-    } * 4;
+    };
+    let palette = palette_entries.checked_mul(4)?;
     let masks = if compression == 3 && header_size == BITMAP_INFO_HEADER {
-        12
+        12_u32
     } else {
         0
     };
-    let pixels = BITMAP_FILE_HEADER as u32 + header_size + palette + masks;
-    let mut file = Vec::with_capacity(BITMAP_FILE_HEADER + dib.len());
+    let pixels = (BITMAP_FILE_HEADER as u32)
+        .checked_add(header_size)?
+        .checked_add(palette)?
+        .checked_add(masks)?;
+    let file_size = u32::try_from(BITMAP_FILE_HEADER.checked_add(dib.len())?).ok()?;
+    let mut file = Vec::with_capacity(file_size as usize);
     file.extend_from_slice(b"BM");
-    file.extend_from_slice(&((BITMAP_FILE_HEADER + dib.len()) as u32).to_le_bytes());
+    file.extend_from_slice(&file_size.to_le_bytes());
     file.extend_from_slice(&[0; 4]);
     file.extend_from_slice(&pixels.to_le_bytes());
     file.extend_from_slice(dib);

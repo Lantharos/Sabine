@@ -81,7 +81,14 @@ pub(super) fn run_in_order(job: impl FnOnce() + Send + 'static) {
         let (jobs, queue) = crossbeam_channel::unbounded::<Job>();
         thread::spawn(move || {
             for job in queue {
-                let _ = std::panic::catch_unwind(AssertUnwindSafe(job));
+                if let Err(payload) = std::panic::catch_unwind(AssertUnwindSafe(job)) {
+                    let message = payload
+                        .downcast_ref::<&str>()
+                        .copied()
+                        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+                        .unwrap_or("window listener panicked");
+                    sabine_runtime::report_error("listeners", message);
+                }
             }
         });
         jobs

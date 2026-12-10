@@ -22,7 +22,7 @@ use windows::Win32::{
 };
 
 use super::ClipboardContent;
-use super::content::read_plan;
+use super::content::{MAX_READ_BYTES, read_plan};
 use super::worker::Pasteboard;
 use formats::Format;
 
@@ -37,12 +37,17 @@ impl Pasteboard for WindowsClipboard {
             .map(|(mime, _)| mime.clone())
             .collect::<Vec<_>>();
         let mut content = ClipboardContent::default();
+        let mut remaining = MAX_READ_BYTES;
         for (source, mime) in read_plan(&mimes, types) {
             let Some((_, format)) = offered.iter().find(|(offered, _)| *offered == source) else {
                 continue;
             };
             if let Some(bytes) = global_bytes(format.id()).and_then(|bytes| format.to_mime(&bytes))
             {
+                if bytes.len() > remaining {
+                    return Err("the clipboard holds more than a read takes".to_string());
+                }
+                remaining -= bytes.len();
                 content.push(mime, bytes);
             }
         }

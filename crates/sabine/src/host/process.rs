@@ -209,11 +209,19 @@ impl SabineProcess {
     /// Opens the windows waiting for the first window, or fails them when it
     /// closed or never became ready.
     fn primary_ready(&mut self, window: WindowId, ready: bool) {
-        if let Some(primary) = self
+        let matches_primary = self
             .primary
-            .as_mut()
-            .filter(|primary| primary.child.id() == window)
-        {
+            .as_ref()
+            .is_some_and(|primary| primary.child.id() == window);
+        if !matches_primary {
+            if self.primary.is_none() {
+                for pending in std::mem::take(&mut self.pending_windows) {
+                    let _ = pending.response.send(Err(primary_not_ready()));
+                }
+            }
+            return;
+        }
+        if let Some(primary) = self.primary.as_mut() {
             primary.is_ready = ready;
         }
         for pending in std::mem::take(&mut self.pending_windows) {
@@ -309,6 +317,8 @@ impl SabineProcess {
             let open = self.open_windows().collect::<Vec<_>>();
             self.closing_windows.retain(|window| open.contains(window));
         }
+
+        self.bridge_threads.retain(|thread| !thread.is_finished());
 
         Ok((self.quitting || !self.background)
             && self.primary.is_none()

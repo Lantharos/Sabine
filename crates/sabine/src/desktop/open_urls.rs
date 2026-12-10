@@ -26,7 +26,7 @@ impl OpenUrls {
         let mut queue = self.queue();
         let mut added = false;
         for url in urls {
-            if queue.pending.len() == 128 || url.len() > 32768 {
+            if queue.pending.len() >= 128 || url.len() > 32768 {
                 let _ = sabine_runtime::record_diagnostic(
                     "desktop",
                     "URL opening queue is full or the URL exceeds 32 KiB",
@@ -139,7 +139,12 @@ impl Openable {
                 return Some(url.into());
             }
         }
-        let path = directory?.join(argument);
+        let candidate = Path::new(argument);
+        let path = if candidate.is_absolute() {
+            candidate.to_path_buf()
+        } else {
+            directory?.join(candidate)
+        };
         (path.is_file() && self.is_document(&path))
             .then(|| url::Url::from_file_path(path).ok().map(Into::into))
             .flatten()

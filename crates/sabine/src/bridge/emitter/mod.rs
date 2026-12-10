@@ -81,7 +81,10 @@ impl BridgeEventEmitter {
     /// Sends a typed event to every window. Returns `false` when the payload
     /// does not serialize or no window takes it.
     pub fn send<T: serde::Serialize>(&self, event: &BridgeEvent<T>, payload: &T) -> bool {
-        serde_json::to_value(payload).is_ok_and(|payload| self.emit(event.name(), payload))
+        let Ok(payload_json) = serde_json::to_string(payload) else {
+            return false;
+        };
+        self.deliver(None, event_line_raw(event.name(), &payload_json), None)
     }
 
     /// Sends a typed bytes event to every window.
@@ -178,14 +181,20 @@ impl BridgeEventEmitter {
 
     /// Sends a line to every window but one.
     pub(super) fn deliver_to_others(&self, window: WindowId, line: &str) {
-        let others = lock(&self.targets)
+        let writers = lock(&self.targets)
             .windows
             .iter()
-            .map(|target| target.window)
-            .filter(|other| *other != window)
+            .filter(|target| target.window != window)
+            .map(|target| (target.window, target.writer.clone()))
             .collect::<Vec<_>>();
-        for other in others {
-            self.deliver(Some(other), line.to_string(), None);
+        if writers.is_empty() {
+            return;
+        }
+        let frame = Frame::shared(line, None);
+        for (other, writer) in writers {
+            if !writer.send(Arc::clone(&frame)) {
+                self.detach(other);
+            }
         }
     }
 
@@ -206,6 +215,9 @@ impl BridgeEventEmitter {
             .filter(|target| window.is_none_or(|window| window == target.window))
             .map(|target| (target.window, target.writer.clone()))
             .collect::<Vec<_>>();
+        if writers.is_empty() {
+            return false;
+        }
         let frame = Frame::shared(&line, body);
         let mut delivered = false;
         for (window, writer) in writers {
@@ -251,10 +263,13 @@ fn square_corners_control(square: bool) -> String {
 }
 
 pub(super) fn event_line(name: &str, payload: &serde_json::Value) -> String {
-    format!(
-        "SABINE_BRIDGE_EVENT\t{}\t{payload}",
-        serde_json::Value::from(name)
-    )
+    let encoded_name = serde_json::to_string(name).expect("string serializes to JSON");
+    format!("SABINE_BRIDGE_EVENT\t{encoded_name}\t{payload}")
+}
+
+fn event_line_raw(name: &str, payload_json: &str) -> String {
+    let encoded_name = serde_json::to_string(name).expect("string serializes to JSON");
+    format!("SABINE_BRIDGE_EVENT\t{encoded_name}\t{payload_json}")
 }
 
 pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

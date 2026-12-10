@@ -123,8 +123,13 @@ async fn serve(
             let mut shown = lock(&shown);
             shown.change(next).then(|| shown.properties())
         };
-        if let Some(properties) = properties {
-            Entry::update(&emitter, &app_uri, properties).await?;
+        if let Some(properties) = properties
+            && let Err(error) = Entry::update(&emitter, &app_uri, properties).await
+        {
+            sabine_runtime::report_error(
+                "launcher",
+                format!("could not update launcher entry: {error}"),
+            );
         }
         change = changes.recv().await;
     }

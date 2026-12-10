@@ -42,22 +42,24 @@ const MAX_CONTROL_BYTES: usize = 64 * 1024 * 1024;
 const MAX_HELLO_BYTES: usize = 64;
 pub(super) const BATCH_ENTRY_LEN: usize = 28;
 
-/// One message as it came off the wire, before it is understood.
-struct RawMessage {
+/// One message header as it came off the wire, paired with `WireReader::scratch`.
+struct RawHeader {
     kind: u32,
     width: u32,
     height: u32,
     x: i32,
     y: i32,
-    payload: Vec<u8>,
     #[cfg(unix)]
     fd: Option<std::os::fd::OwnedFd>,
 }
+
+const SCRATCH_RETAIN_BYTES: usize = 64 * 1024;
 
 pub(crate) struct WireReader {
     stream: IpcStream,
     slots: PaintSlots,
     resources: SharedResources,
+    scratch: Vec<u8>,
 }
 
 impl WireReader {
@@ -73,6 +75,7 @@ impl WireReader {
             resources: SharedResources::new(surfaces),
             #[cfg(not(target_os = "macos"))]
             resources: SharedResources::default(),
+            scratch: Vec::new(),
         }
     }
 
@@ -116,7 +119,7 @@ impl WireReader {
         }
     }
 
-    fn read_raw(&mut self) -> io::Result<Option<RawMessage>> {
+    fn read_raw(&mut self) -> io::Result<Option<RawHeader>> {
         let Some(header) = read_header(&mut self.stream)? else {
             return Ok(None);
         };
@@ -149,17 +152,16 @@ impl WireReader {
         if payload_len > payload_limit {
             return Err(invalid("OSR payload exceeds the protocol limit"));
         }
-        let mut payload = vec![0_u8; payload_len];
+        self.scratch.resize(payload_len, 0);
         if payload_len > 0 {
-            self.stream.read_exact(&mut payload)?;
+            self.stream.read_exact(&mut self.scratch)?;
         }
-        Ok(Some(RawMessage {
+        Ok(Some(RawHeader {
             kind,
             width,
             height,
             x: read_i32(&header[16..20]),
             y: read_i32(&header[20..24]),
-            payload,
             #[cfg(unix)]
             fd,
         }))
@@ -167,14 +169,13 @@ impl WireReader {
 
     /// The message `raw` holds for the window, or none when it only updates
     /// the resources this reader keeps.
-    fn parse(&mut self, raw: RawMessage) -> io::Result<Option<OsrMessage>> {
-        let RawMessage {
+    fn parse(&mut self, raw: RawHeader) -> io::Result<Option<OsrMessage>> {
+        let RawHeader {
             kind,
             width,
             height,
             x,
             y,
-            payload,
             #[cfg(unix)]
             mut fd,
         } = raw;
@@ -185,49 +186,61 @@ impl WireReader {
             y,
         };
         let message = match kind {
-            KIND_MAIN_BATCH | KIND_POPUP_BATCH | KIND_GUEST_BATCH => OsrMessage::PaintBatch(
-                parse_inline_batch(batch_surface(kind), batch_header, payload)?,
-            ),
+            KIND_MAIN_BATCH | KIND_POPUP_BATCH | KIND_GUEST_BATCH => {
+                let payload = std::mem::take(&mut self.scratch);
+                OsrMessage::PaintBatch(parse_inline_batch(
+                    batch_surface(kind),
+                    batch_header,
+                    payload,
+                )?)
+            }
             KIND_MAIN_SHARED_BATCH | KIND_POPUP_SHARED_BATCH | KIND_GUEST_SHARED_BATCH => {
                 OsrMessage::PaintBatch(paint::parse_shared_batch(
                     batch_surface(kind),
                     batch_header,
-                    &payload,
+                    &self.scratch,
                     #[cfg(unix)]
                     fd.take(),
                     &mut self.slots,
                 )?)
             }
             KIND_MAIN_ACCEL | KIND_POPUP_ACCEL | KIND_GUEST_ACCEL => {
-                let (mut frame, meta) = parse_accel_frame(kind, width, height, x, y, &payload)?;
+                let (mut frame, meta) =
+                    parse_accel_frame(kind, width, height, x, y, &self.scratch)?;
                 self.resources.attach(&mut frame, meta);
                 OsrMessage::AccelFrame(frame)
             }
             #[cfg(any(windows, target_os = "linux"))]
             KIND_ACCEL_RETIRE => {
-                let resource_ids = parse_retired_resources(&payload)?;
+                let resource_ids = parse_retired_resources(&self.scratch)?;
                 self.resources.retire(&resource_ids);
                 OsrMessage::AccelRetired(resource_ids)
             }
             #[cfg(target_os = "linux")]
             KIND_ACCEL_DMABUF => {
                 let (resource_id, dmabuf) =
-                    parse_dmabuf_announcement(width, height, &payload, fd.take())?;
+                    parse_dmabuf_announcement(width, height, &self.scratch, fd.take())?;
                 self.resources.announce(resource_id, dmabuf);
+                self.trim_scratch();
                 return Ok(None);
             }
             KIND_ACCEL_UNAVAILABLE => OsrMessage::AccelUnavailable,
             KIND_POPUP_HIDDEN => OsrMessage::PopupHidden,
-            KIND_GUEST_HIDDEN => {
-                OsrMessage::GuestHidden(String::from_utf8(payload).unwrap_or_default())
-            }
-            KIND_GUEST_ORDER => parse_guest_order(&payload),
-            KIND_GUEST_CAPTURE_REQUESTED => parse_guest_capture(&payload)?,
+            KIND_GUEST_HIDDEN => OsrMessage::GuestHidden(
+                std::str::from_utf8(&self.scratch)
+                    .unwrap_or_default()
+                    .to_owned(),
+            ),
+            KIND_GUEST_ORDER => parse_guest_order(&self.scratch),
+            KIND_GUEST_CAPTURE_REQUESTED => parse_guest_capture(&self.scratch)?,
             KIND_DRAGGABLE_REGIONS_CHANGED => {
-                let (drag, exclusion) = parse_draggable_regions(&payload)?;
+                let (drag, exclusion) = parse_draggable_regions(&self.scratch)?;
                 OsrMessage::DraggableRegionsChanged { drag, exclusion }
             }
-            KIND_CURSOR => OsrMessage::Cursor(parse_cursor(width, height, x, y, payload)?),
+            KIND_CURSOR => {
+                let payload = std::mem::take(&mut self.scratch);
+                OsrMessage::Cursor(parse_cursor(width, height, x, y, payload)?)
+            }
             KIND_CLOSE_REQUESTED => OsrMessage::CloseRequested,
             KIND_START_DRAG_REQUESTED => OsrMessage::StartDragRequested,
             KIND_MINIMIZE_REQUESTED => OsrMessage::MinimizeRequested,
@@ -239,35 +252,41 @@ impl WireReader {
             KIND_SHOW_REQUESTED => OsrMessage::ShowRequested,
             KIND_HIDE_REQUESTED => OsrMessage::HideRequested,
             KIND_FOCUS_REQUESTED => OsrMessage::FocusRequested(
-                String::from_utf8(payload)
+                std::str::from_utf8(&self.scratch)
                     .ok()
-                    .filter(|token| !token.trim().is_empty()),
+                    .filter(|token| !token.trim().is_empty())
+                    .map(str::to_owned),
             ),
-            KIND_DRAG_STARTED => parse_drag_start(width, height, x, y, payload)?,
+            KIND_DRAG_STARTED => {
+                let payload = std::mem::take(&mut self.scratch);
+                parse_drag_start(width, height, x, y, payload)?
+            }
             KIND_DRAG_OPERATION => OsrMessage::DragOperation(width),
-            KIND_PERMISSION_REQUEST => OsrMessage::PermissionRequest(parse_json(&payload)?),
+            KIND_PERMISSION_REQUEST => OsrMessage::PermissionRequest(parse_json(&self.scratch)?),
             KIND_PERMISSION_WITHDRAWN => OsrMessage::PermissionWithdrawn(width),
-            KIND_FILE_DIALOG => OsrMessage::FileDialog(parse_json(&payload)?),
-            KIND_JS_DIALOG => OsrMessage::JsDialog(parse_json(&payload)?),
+            KIND_FILE_DIALOG => OsrMessage::FileDialog(parse_json(&self.scratch)?),
+            KIND_JS_DIALOG => OsrMessage::JsDialog(parse_json(&self.scratch)?),
             KIND_JS_DIALOG_CLOSED => {
-                OsrMessage::JsDialogClosed(parse_json::<JsDialogClosed>(&payload)?.id)
+                OsrMessage::JsDialogClosed(parse_json::<JsDialogClosed>(&self.scratch)?.id)
             }
             KIND_MENU_ACCELERATOR => OsrMessage::MenuAccelerator(
-                String::from_utf8(payload)
+                std::str::from_utf8(&self.scratch)
+                    .map(str::to_owned)
                     .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?,
             ),
             #[cfg(target_os = "linux")]
-            KIND_PRINT_DIALOG => OsrMessage::PrintDialog(parse_json(&payload)?),
+            KIND_PRINT_DIALOG => OsrMessage::PrintDialog(parse_json(&self.scratch)?),
             #[cfg(target_os = "linux")]
-            KIND_PRINT_JOB => OsrMessage::PrintJob(parse_json(&payload)?),
-            KIND_PRINT_DOCUMENT => OsrMessage::PrintDocument(parse_json(&payload)?),
+            KIND_PRINT_JOB => OsrMessage::PrintJob(parse_json(&self.scratch)?),
+            KIND_PRINT_DOCUMENT => OsrMessage::PrintDocument(parse_json(&self.scratch)?),
             KIND_MEDIA_PLAYING => OsrMessage::MediaPlaying(width != 0),
             KIND_MAIN_LOAD_STARTED => OsrMessage::MainLoadStarted {
                 page_lost: width != 0,
             },
             KIND_MAIN_LOAD_READY => OsrMessage::MainLoadReady,
             KIND_FATAL_ERROR => OsrMessage::FatalError(
-                String::from_utf8(payload)
+                std::str::from_utf8(&self.scratch)
+                    .map(str::to_owned)
                     .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?,
             ),
             KIND_IME_STATE_CHANGED => OsrMessage::ImeStateChanged(width),
@@ -277,25 +296,40 @@ impl WireReader {
                 width,
                 height,
             },
-            KIND_TOOLTIP_CHANGED => {
-                OsrMessage::TooltipChanged(String::from_utf8(payload).unwrap_or_default())
-            }
-            KIND_TITLE_CHANGED => {
-                OsrMessage::TitleChanged(String::from_utf8(payload).unwrap_or_default())
-            }
-            KIND_IME_SURROUNDING_CHANGED => parse_ime_surrounding(&payload)?,
+            KIND_TOOLTIP_CHANGED => OsrMessage::TooltipChanged(
+                std::str::from_utf8(&self.scratch)
+                    .unwrap_or_default()
+                    .to_owned(),
+            ),
+            KIND_TITLE_CHANGED => OsrMessage::TitleChanged(
+                std::str::from_utf8(&self.scratch)
+                    .unwrap_or_default()
+                    .to_owned(),
+            ),
+            KIND_IME_SURROUNDING_CHANGED => parse_ime_surrounding(&self.scratch)?,
             KIND_ACCESSIBILITY_TREE => {
-                OsrMessage::AccessibilityTree(accessibility::parse_tree_change(&payload)?)
+                OsrMessage::AccessibilityTree(accessibility::parse_tree_change(&self.scratch)?)
             }
-            KIND_ACCESSIBILITY_LOCATIONS => {
-                OsrMessage::AccessibilityLocations(accessibility::parse_location_change(&payload)?)
-            }
+            KIND_ACCESSIBILITY_LOCATIONS => OsrMessage::AccessibilityLocations(
+                accessibility::parse_location_change(&self.scratch)?,
+            ),
             KIND_BRIDGE_REQUEST => {
-                OsrMessage::BridgeRequest(crate::bridge::frame::Frame::decode(&payload)?)
+                OsrMessage::BridgeRequest(crate::bridge::frame::Frame::decode(&self.scratch)?)
             }
-            _ => return Err(invalid("unknown OSR message kind")),
+            _ => {
+                self.trim_scratch();
+                return Err(invalid("unknown OSR message kind"));
+            }
         };
+        self.trim_scratch();
         Ok(Some(message))
+    }
+
+    fn trim_scratch(&mut self) {
+        self.scratch.clear();
+        if self.scratch.capacity() > SCRATCH_RETAIN_BYTES {
+            self.scratch.shrink_to(SCRATCH_RETAIN_BYTES);
+        }
     }
 }
 

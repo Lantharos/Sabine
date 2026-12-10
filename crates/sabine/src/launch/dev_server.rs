@@ -55,19 +55,40 @@ pub(crate) fn wait(url: &str) -> SabineResult<String> {
     if candidates.is_empty() {
         return Ok(url.to_string());
     }
-    let deadline = Instant::now() + TIMEOUT;
+    let mut resolved = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     let mut last_error = None;
-    while Instant::now() < deadline {
-        for candidate in &candidates {
-            match candidate.socket_addrs(|| None) {
-                Ok(addresses) => {
-                    for address in addresses {
-                        match TcpStream::connect_timeout(&address, CONNECT_TIMEOUT) {
-                            Ok(_) => return Ok(candidate.to_string()),
-                            Err(error) => last_error = Some(error),
-                        }
+    for candidate in &candidates {
+        match candidate.socket_addrs(|| None) {
+            Ok(addresses) => {
+                for address in addresses {
+                    if seen.insert(address) {
+                        resolved.push((address, candidate.as_str()));
                     }
                 }
+            }
+            Err(error) => last_error = Some(error),
+        }
+    }
+    let deadline = Instant::now() + TIMEOUT;
+    while Instant::now() < deadline {
+        if resolved.is_empty() {
+            for candidate in &candidates {
+                match candidate.socket_addrs(|| None) {
+                    Ok(addresses) => {
+                        for address in addresses {
+                            if seen.insert(address) {
+                                resolved.push((address, candidate.as_str()));
+                            }
+                        }
+                    }
+                    Err(error) => last_error = Some(error),
+                }
+            }
+        }
+        for &(address, candidate) in &resolved {
+            match TcpStream::connect_timeout(&address, CONNECT_TIMEOUT) {
+                Ok(_) => return Ok(candidate.to_string()),
                 Err(error) => last_error = Some(error),
             }
         }

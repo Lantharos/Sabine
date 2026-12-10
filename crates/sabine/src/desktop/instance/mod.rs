@@ -14,7 +14,7 @@ use std::{
     io::{self, Read},
     sync::{
         Arc, OnceLock,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
@@ -33,8 +33,7 @@ const IO_TIMEOUT: Duration = Duration::from_secs(2);
 const STARTUP_TIMEOUT: Duration = Duration::from_millis(750);
 const RETRY_INTERVAL: Duration = Duration::from_millis(25);
 const MAX_ACTIVATION_BYTES: u64 = 1024 * 1024;
-const WORKERS: usize = 4;
-const MAX_PENDING_CONNECTIONS: usize = 32;
+const MAX_ACTIVE_CONNECTIONS: usize = 32;
 /// How long a launch of the app's newly installed copy waits for the running
 /// instance to finish what it is doing and end once it stepped down.
 #[cfg(unix)]
@@ -75,10 +74,13 @@ impl SingleInstanceGuard {
             Claim::Running(peer) => {
                 if notify(&peer).map_err(failed)? {
                     #[cfg(unix)]
-                    if let Claim::Owner(owner, listener) =
-                        platform::take_over(&id).map_err(failed)?
-                    {
-                        return Ok(Self::serve(owner, listener, policy, events));
+                    match platform::take_over(&id).map_err(failed)? {
+                        Claim::Owner(owner, listener) => {
+                            return Ok(Self::serve(owner, listener, policy, events));
+                        }
+                        Claim::Running(new_peer) => {
+                            let _ = notify(&new_peer);
+                        }
                     }
                 }
                 Err(SabineError::InstanceAlreadyRunning)
@@ -128,8 +130,9 @@ impl SingleInstanceGuard {
 impl Drop for SingleInstanceGuard {
     fn drop(&mut self) {
         self.running.store(false, Ordering::Relaxed);
-        self.owner.wake();
-        if let Some(thread) = self.thread.take() {
+        if self.owner.wake()
+            && let Some(thread) = self.thread.take()
+        {
             let _ = thread.join();
         }
     }
@@ -144,31 +147,32 @@ fn serve(
     process: Process,
 ) -> JoinHandle<()> {
     thread::spawn(move || {
-        let (connections, pending) = crossbeam_channel::bounded::<Stream>(MAX_PENDING_CONNECTIONS);
-        let workers = (0..WORKERS)
-            .map(|_| {
-                let pending = pending.clone();
-                let events = events.clone();
-                let gate = listener.gate();
-                let process = Arc::clone(&process);
-                let ended = Arc::clone(&ended);
-                thread::spawn(move || {
-                    for stream in pending {
-                        if let Some(activation) = receive(policy, &gate, &process, &ended, stream) {
-                            let _ = events.send(PlatformEvent::SingleInstance(activation));
-                        }
-                    }
-                })
-            })
-            .collect::<Vec<_>>();
+        let active = Arc::new(AtomicUsize::new(0));
         while let Ok(stream) = listener.accept() {
-            if !running.load(Ordering::Relaxed) || connections.send(stream).is_err() {
+            if !running.load(Ordering::Relaxed) {
                 break;
             }
-        }
-        drop(connections);
-        for worker in workers {
-            let _ = worker.join();
+            if active.load(Ordering::Relaxed) >= MAX_ACTIVE_CONNECTIONS {
+                continue;
+            }
+            active.fetch_add(1, Ordering::Relaxed);
+            let active = Arc::clone(&active);
+            let events = events.clone();
+            let gate = listener.gate();
+            let process = Arc::clone(&process);
+            let ended = Arc::clone(&ended);
+            thread::spawn(move || {
+                struct ActiveGuard(Arc<AtomicUsize>);
+                impl Drop for ActiveGuard {
+                    fn drop(&mut self) {
+                        self.0.fetch_sub(1, Ordering::Relaxed);
+                    }
+                }
+                let _guard = ActiveGuard(active);
+                if let Some(activation) = receive(policy, &gate, &process, &ended, stream) {
+                    let _ = events.send(PlatformEvent::SingleInstance(activation));
+                }
+            });
         }
     })
 }

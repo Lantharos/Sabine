@@ -81,13 +81,16 @@ mod layer_shell {
     }
 
     pub(super) fn offered() -> bool {
-        let Ok(connection) = Connection::connect_to_env() else {
-            return false;
-        };
-        registry_queue_init::<Registry>(&connection).is_ok_and(|(globals, _)| {
-            globals
-                .contents()
-                .with_list(|list| list.iter().any(|global| global.interface == INTERFACE))
+        static OFFERED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *OFFERED.get_or_init(|| {
+            let Ok(connection) = Connection::connect_to_env() else {
+                return false;
+            };
+            registry_queue_init::<Registry>(&connection).is_ok_and(|(globals, _)| {
+                globals
+                    .contents()
+                    .with_list(|list| list.iter().any(|global| global.interface == INTERFACE))
+            })
         })
     }
 }

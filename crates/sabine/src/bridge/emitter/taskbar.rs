@@ -18,18 +18,32 @@ pub(super) struct TaskbarShown {
 
 impl BridgeEventEmitter {
     pub(crate) fn set_badge(&self, badge: Option<&AppBadge>) {
-        let mut shown = lock(&self.taskbar);
-        let label = badge.and_then(AppBadge::label);
-        if label != shown.badge {
-            shown.badge = label;
-            self.deliver(None, badge_control(shown.badge.as_deref()), None);
+        let control = {
+            let mut shown = lock(&self.taskbar);
+            let label = badge.and_then(AppBadge::label);
+            if label != shown.badge {
+                shown.badge = label;
+                Some(badge_control(shown.badge.as_deref()))
+            } else {
+                None
+            }
+        };
+        if let Some(control) = control {
+            self.deliver(None, control, None);
         }
     }
 
     pub(crate) fn set_progress(&self, progress: AppProgress) {
-        let mut shown = lock(&self.taskbar);
-        if progress != shown.progress {
-            shown.progress = progress;
+        let changed = {
+            let mut shown = lock(&self.taskbar);
+            if progress != shown.progress {
+                shown.progress = progress;
+                true
+            } else {
+                false
+            }
+        };
+        if changed {
             self.deliver(None, progress_control(progress), None);
         }
     }

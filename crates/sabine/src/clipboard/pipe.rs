@@ -3,8 +3,10 @@ use std::{
     io::{self, Read, Write},
     os::fd::{AsRawFd, FromRawFd, OwnedFd},
     thread,
-    time::Instant,
+    time::{Duration, Instant},
 };
+
+const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub(crate) fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
     let mut fds = [0; 2];
@@ -14,25 +16,40 @@ pub(crate) fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
     Ok(unsafe { (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1])) })
 }
 
-pub(crate) fn wait_readable(fd: &impl AsRawFd, deadline: Instant) -> io::Result<bool> {
-    let timeout = deadline.saturating_duration_since(Instant::now());
-    let mut poll = libc::pollfd {
-        fd: fd.as_raw_fd(),
-        events: libc::POLLIN,
-        revents: 0,
-    };
-    let ready = unsafe {
-        libc::poll(
-            &mut poll,
-            1,
-            timeout.as_millis().min(i32::MAX as u128) as i32,
-        )
-    };
-    match ready {
-        -1 => Err(io::Error::last_os_error()),
-        0 => Ok(false),
-        _ => Ok(true),
+fn poll_fd(fd: &impl AsRawFd, events: i16, deadline: Instant) -> io::Result<bool> {
+    loop {
+        let timeout = deadline.saturating_duration_since(Instant::now());
+        let mut poll = libc::pollfd {
+            fd: fd.as_raw_fd(),
+            events,
+            revents: 0,
+        };
+        let ready = unsafe {
+            libc::poll(
+                &mut poll,
+                1,
+                timeout.as_millis().min(i32::MAX as u128) as i32,
+            )
+        };
+        match ready {
+            -1 => {
+                let error = io::Error::last_os_error();
+                if error.kind() == io::ErrorKind::Interrupted {
+                    if Instant::now() >= deadline {
+                        return Ok(false);
+                    }
+                    continue;
+                }
+                return Err(error);
+            }
+            0 => return Ok(false),
+            _ => return Ok(true),
+        }
     }
+}
+
+pub(crate) fn wait_readable(fd: &impl AsRawFd, deadline: Instant) -> io::Result<bool> {
+    poll_fd(fd, libc::POLLIN, deadline)
 }
 
 /// Reads a non-blocking pipe to its end, giving up at `deadline` or once it
@@ -73,10 +90,25 @@ pub(crate) fn send<B: AsRef<[u8]>>(fd: OwnedFd, make: impl FnOnce() -> Option<B>
             return;
         };
         let mut file = File::from(fd);
-        unsafe {
-            let flags = libc::fcntl(file.as_raw_fd(), libc::F_GETFL);
-            libc::fcntl(file.as_raw_fd(), libc::F_SETFL, flags & !libc::O_NONBLOCK);
+        let flags = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_GETFL) };
+        if flags >= 0 {
+            let _ =
+                unsafe { libc::fcntl(file.as_raw_fd(), libc::F_SETFL, flags | libc::O_NONBLOCK) };
         }
-        let _ = file.write_all(bytes.as_ref());
+        let deadline = Instant::now() + WRITE_TIMEOUT;
+        let mut remaining = bytes.as_ref();
+        while !remaining.is_empty() {
+            match file.write(remaining) {
+                Ok(0) => break,
+                Ok(written) => remaining = &remaining[written..],
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                    if !poll_fd(&file, libc::POLLOUT, deadline).unwrap_or(false) {
+                        break;
+                    }
+                }
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(_) => break,
+            }
+        }
     });
 }

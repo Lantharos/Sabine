@@ -79,11 +79,11 @@ pub(super) fn show(args: &[String]) -> ! {
 /// Runs as the reopen helper, from the arguments after [`REOPEN_ARG`]: waits
 /// for the failed app to exit, so its single instance is free, then opens it
 /// again.
-pub(super) fn reopen(args: &[String]) -> ! {
+pub(super) fn reopen(args: &[std::ffi::OsString]) -> ! {
     let Some((pid, app_args)) = args.split_first() else {
         std::process::exit(1);
     };
-    if let Ok(pid) = pid.parse() {
+    if let Some(pid) = pid.to_str().and_then(|pid| pid.parse().ok()) {
         sabine_runtime::wait_for_exit(pid);
     }
     let opened = std::env::current_exe().and_then(|executable| {

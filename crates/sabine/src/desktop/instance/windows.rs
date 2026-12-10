@@ -43,8 +43,8 @@ pub(super) struct Owner {
 
 impl Owner {
     /// Wakes the listener so it notices the instance is ending.
-    pub(super) fn wake(&self) {
-        let _ = TcpStream::connect_timeout(&loopback(self.port), CONNECT_TIMEOUT);
+    pub(super) fn wake(&self) -> bool {
+        TcpStream::connect_timeout(&loopback(self.port), CONNECT_TIMEOUT).is_ok()
     }
 }
 

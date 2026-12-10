@@ -216,12 +216,16 @@ impl OsrNativeHost {
 
     #[cfg(target_os = "linux")]
     pub(in crate::osr::host) fn own_browser_reached(&mut self, generation: u64, reached: bool) {
-        let Some((own_generation, mut command)) = self.own_browser.take() else {
-            return;
-        };
-        if own_generation != generation {
+        if self
+            .own_browser
+            .as_ref()
+            .is_none_or(|(own_generation, _)| *own_generation != generation)
+        {
             return;
         }
+        let Some((_, mut command)) = self.own_browser.take() else {
+            return;
+        };
         if reached {
             self.cef_handed_off = true;
             crate::osr::host::trace_host(&self.config, "cef.handed_off.waiting_for_primary");
@@ -241,16 +245,20 @@ impl OsrNativeHost {
         generation: u64,
         opened: Result<(), String>,
     ) {
-        let Some((own_generation, mut command)) = self.own_browser.take() else {
+        if self
+            .own_browser
+            .as_ref()
+            .is_none_or(|(own_generation, _)| *own_generation != generation)
+        {
+            return;
+        }
+        let Some((_, mut command)) = self.own_browser.take() else {
             return;
         };
         let Err(reason) = opened else {
             crate::osr::host::trace_host(&self.config, "browser.shared");
             return;
         };
-        if own_generation != generation {
-            return;
-        }
         sabine_runtime::report_error(
             "window",
             format!(

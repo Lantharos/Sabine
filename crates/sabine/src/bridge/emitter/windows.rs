@@ -102,8 +102,7 @@ impl BridgeEventEmitter {
     /// opened later follow it too. Windows that are maximized, fullscreen or
     /// tiled have square corners either way.
     pub fn set_square_corners(&self, square: bool) -> bool {
-        let mut current = lock(&self.square_corners);
-        *current = square;
+        *lock(&self.square_corners) = square;
         self.deliver(None, square_corners_control(square), None)
     }
 

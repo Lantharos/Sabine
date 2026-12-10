@@ -29,17 +29,20 @@ pub(crate) const BOOTSTRAP_ARG: &str = "--sabine-bootstrap";
 
 /// Runs the mode Sabine started this process in, whose arguments Sabine
 /// wrote itself.
-pub(crate) fn run_from_args(args: &[OsString]) -> bool {
-    let args = args
-        .iter()
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .collect::<Vec<_>>();
-    if args
+pub(crate) fn run_from_args(raw_args: &[OsString]) -> bool {
+    if raw_args
         .iter()
         .any(|arg| arg == crate::updates::APPLY_UPDATE_ARG)
     {
-        crate::updates::apply_standalone_update(&args);
+        crate::updates::apply_standalone_update(raw_args);
     }
+    if let Some(index) = raw_args.iter().position(|arg| arg == REOPEN_ARG) {
+        failure::reopen(&raw_args[index + 1..]);
+    }
+    let args = raw_args
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
     if let Some(index) = args.iter().position(|arg| arg == BLOCKED_ARG) {
         let remove = args
             .get(index + 1)
@@ -55,9 +58,6 @@ pub(crate) fn run_from_args(args: &[OsString]) -> bool {
     }
     if let Some(index) = args.iter().position(|arg| arg == FAILURE_ARG) {
         failure::show(&args[index + 1..]);
-    }
-    if let Some(index) = args.iter().position(|arg| arg == REOPEN_ARG) {
-        failure::reopen(&args[index + 1..]);
     }
     if let Some(index) = args.iter().position(|arg| arg == NOTICE_ARG) {
         if let (Some(title), Some(message)) = (args.get(index + 1), args.get(index + 2))

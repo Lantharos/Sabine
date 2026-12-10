@@ -48,16 +48,14 @@ fn handle(path: &Path) -> std::io::Result<File> {
 /// it starts until a receiver takes it: the portal drops a sender's
 /// transfers when its connection closes.
 async fn portal() -> Option<&'static Proxy<'static>> {
-    static PORTAL: OnceCell<Option<Proxy<'static>>> = OnceCell::const_new();
+    static PORTAL: OnceCell<Proxy<'static>> = OnceCell::const_new();
     PORTAL
-        .get_or_init(|| async {
-            let connection = Connection::session().await.ok()?;
-            Proxy::new(&connection, DOCUMENTS, DOCUMENTS_PATH, FILE_TRANSFER)
-                .await
-                .ok()
+        .get_or_try_init(|| async {
+            let connection = Connection::session().await?;
+            Proxy::new(&connection, DOCUMENTS, DOCUMENTS_PATH, FILE_TRANSFER).await
         })
         .await
-        .as_ref()
+        .ok()
 }
 
 async fn start(paths: &[PathBuf]) -> Option<String> {

@@ -157,7 +157,10 @@ impl Menu {
             self.node(id)?
                 .children
                 .iter()
-                .map(|child| self.layout(*child, depth - 1, names).map(Variant::from))
+                .map(|child| {
+                    self.layout(*child, depth.saturating_sub(1), names)
+                        .map(Variant::from)
+                })
                 .collect::<fdo::Result<_>>()?
         };
         Ok(Layout {

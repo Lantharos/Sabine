@@ -41,6 +41,7 @@ struct Inner {
     entries: OnceLock<Mutex<Map<String, Value>>>,
     listeners: Mutex<Vec<Listener>>,
     dirty: AtomicBool,
+    load_failed: AtomicBool,
     writing: Mutex<()>,
     flusher: OnceLock<crossbeam_channel::Sender<()>>,
 }
@@ -65,6 +66,7 @@ impl Store {
             entries: OnceLock::new(),
             listeners: Mutex::default(),
             dirty: AtomicBool::new(false),
+            load_failed: AtomicBool::new(false),
             writing: Mutex::default(),
             flusher: OnceLock::new(),
         });
@@ -173,6 +175,9 @@ impl Inner {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Map::new(),
             Err(error) => {
+                // Keep a record of the transient I/O failure so a later write
+                // refuses to silently overwrite existing data on disk.
+                self.load_failed.store(true, Ordering::Release);
                 sabine_runtime::report_error(
                     "store",
                     format!("could not read {}: {error}", self.path.display()),
@@ -200,7 +205,7 @@ impl Inner {
         let _ = self
             .flusher
             .get_or_init(|| start_flusher(Arc::downgrade(self)))
-            .send(());
+            .try_send(());
         let listeners = lock(&self.listeners).clone();
         for change in changes {
             for listener in &listeners {
@@ -213,6 +218,27 @@ impl Inner {
         let _writing = lock(&self.writing);
         if !self.dirty.swap(false, Ordering::AcqRel) {
             return Ok(());
+        }
+        if self.load_failed.load(Ordering::Acquire) {
+            match std::fs::read(&self.path) {
+                Ok(bytes) => {
+                    if let Ok(mut disk) = serde_json::from_slice::<Map<String, Value>>(&bytes) {
+                        let mut current = self.entries();
+                        for (key, value) in current.iter() {
+                            disk.insert(key.clone(), value.clone());
+                        }
+                        *current = disk;
+                    }
+                    self.load_failed.store(false, Ordering::Release);
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    self.load_failed.store(false, Ordering::Release);
+                }
+                Err(error) => {
+                    self.dirty.store(true, Ordering::Release);
+                    return Err(error);
+                }
+            }
         }
         let entries = self.entries().clone();
         sabine_runtime::write_json_atomic(&self.path, &entries).inspect_err(|_| {
@@ -239,7 +265,7 @@ impl Drop for Inner {
 /// Writes the store once changes stop coming for [`QUIET`], or [`LATEST`]
 /// after the first one at the latest. Ends with the store.
 fn start_flusher(store: Weak<Inner>) -> crossbeam_channel::Sender<()> {
-    let (changes, received) = crossbeam_channel::unbounded();
+    let (changes, received) = crossbeam_channel::bounded(1);
     std::thread::spawn(move || {
         while received.recv().is_ok() {
             let deadline = Instant::now() + LATEST;

@@ -44,14 +44,22 @@ fn helper_executable(id: &str) -> io::Result<PathBuf> {
     if cfg!(target_os = "macos") {
         return Ok(executable);
     }
-    let helper = std::env::temp_dir().join(format!("{id}-update{}", std::env::consts::EXE_SUFFIX));
+    let dir = sabine_runtime::sabine_data_dir()
+        .join("updates")
+        .join("helpers");
+    std::fs::create_dir_all(&dir)?;
+    let suffix = sabine_runtime::random_hex(6)?;
+    let helper = dir.join(format!(
+        "{id}-update-{suffix}{}",
+        std::env::consts::EXE_SUFFIX
+    ));
     std::fs::copy(&executable, &helper)?;
     Ok(helper)
 }
 
 /// Runs as the helper: waits for the app to quit, installs its update and
 /// starts it again, the new version or, when installing failed, the old one.
-pub(crate) fn apply_standalone_update(args: &[String]) -> ! {
+pub(crate) fn apply_standalone_update(args: &[std::ffi::OsString]) -> ! {
     let index = args
         .iter()
         .position(|arg| arg == APPLY_UPDATE_ARG)
@@ -64,7 +72,7 @@ pub(crate) fn apply_standalone_update(args: &[String]) -> ! {
         );
         std::process::exit(1);
     };
-    if let Ok(pid) = pid.parse() {
+    if let Some(pid) = pid.to_str().and_then(|pid| pid.parse().ok()) {
         sabine_runtime::wait_for_exit(pid);
     }
     if let Err(error) = sabine_service::apply_standalone_update(pending.as_ref(), target.as_ref()) {

@@ -31,8 +31,8 @@ pub(super) struct Owner {
 
 impl Owner {
     /// Wakes the listener so it notices the instance is ending.
-    pub(super) fn wake(&self) {
-        let _ = UnixStream::connect(&self.socket);
+    pub(super) fn wake(&self) -> bool {
+        UnixStream::connect(&self.socket).is_ok()
     }
 }
 

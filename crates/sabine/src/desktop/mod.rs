@@ -137,21 +137,27 @@ impl DesktopClaim {
             }),
         );
         #[cfg(not(target_os = "linux"))]
-        let ui_thread = UiThread::start().map_err(failed)?;
+        let ui_thread = (services.tray_icon.is_some() || !services.global_shortcuts.is_empty())
+            .then(UiThread::start)
+            .transpose()
+            .map_err(failed)?;
         #[cfg(not(target_os = "linux"))]
-        let (tray, shortcuts) = (
-            services
-                .tray_icon
-                .as_ref()
-                .map(|icon| TrayHandle::spawn(ui_thread.queue(), icon, &events)),
-            (!services.global_shortcuts.is_empty()).then(|| {
-                GlobalShortcuts::register(
-                    &ui_thread.queue(),
-                    &services.global_shortcuts,
-                    events.clone(),
-                )
-            }),
-        );
+        let (tray, shortcuts) = match ui_thread.as_ref() {
+            Some(ui_thread) => (
+                services
+                    .tray_icon
+                    .as_ref()
+                    .map(|icon| TrayHandle::spawn(ui_thread.queue(), icon, &events)),
+                (!services.global_shortcuts.is_empty()).then(|| {
+                    GlobalShortcuts::register(
+                        &ui_thread.queue(),
+                        &services.global_shortcuts,
+                        events.clone(),
+                    )
+                }),
+            ),
+            None => (None, None),
+        };
         Ok(DesktopServiceState {
             event_receiver: self.event_receiver,
             events,
@@ -182,7 +188,7 @@ pub struct DesktopServiceState {
     #[cfg(target_os = "macos")]
     _app_events: platform::AppEvents,
     #[cfg(not(target_os = "linux"))]
-    _ui_thread: UiThread,
+    _ui_thread: Option<UiThread>,
 }
 
 impl std::fmt::Debug for DesktopServiceState {

@@ -2,7 +2,7 @@
 //! line each, which may carry raw bytes after it.
 
 use std::{
-    io::{self, BufRead, Read},
+    io::{self, BufRead},
     sync::Arc,
 };
 
@@ -55,14 +55,17 @@ impl Frame {
         if reader.read_line(&mut line)? == 0 {
             return Ok(None);
         }
-        let line = line.trim_end_matches(['\n', '\r']);
-        let Some((length, message)) = split_bytes_header(line)? else {
-            return Ok(Some(Self::line(line)));
+        while line.ends_with(['\n', '\r']) {
+            line.pop();
+        }
+        let Some((length, message)) = split_bytes_header(&line)? else {
+            return Ok(Some(Self { line, body: None }));
         };
+        let message = message.to_string();
         let mut body = vec![0; length];
         reader.read_exact(&mut body)?;
         Ok(Some(Self {
-            line: message.to_string(),
+            line: message,
             body: Some(body),
         }))
     }
@@ -74,18 +77,18 @@ impl Frame {
             Some(newline) => (&bytes[..newline], &bytes[newline + 1..]),
             None => (bytes, &[][..]),
         };
-        let line = std::str::from_utf8(line).map_err(invalid)?;
+        let line = std::str::from_utf8(line)
+            .map_err(invalid)?
+            .trim_end_matches('\r');
         let Some((length, message)) = split_bytes_header(line)? else {
             return Ok(Self::line(line));
         };
-        let mut body = Vec::with_capacity(length);
-        rest.take(length as u64).read_to_end(&mut body)?;
-        if body.len() != length {
+        if rest.len() < length {
             return Err(invalid("a bridge message ended before its bytes"));
         }
         Ok(Self {
             line: message.to_string(),
-            body: Some(body),
+            body: Some(rest[..length].to_vec()),
         })
     }
 }
@@ -93,11 +96,18 @@ impl Frame {
 /// The pieces of a message in order: the bytes header when it carries
 /// bytes, its line, the newline and its bytes.
 fn with_parts<T>(line: &str, body: Option<&[u8]>, encode: impl FnOnce([&[u8]; 4]) -> T) -> T {
-    let header = body
-        .map(|body| format!("{BYTES_PREFIX}{}\t", body.len()))
-        .unwrap_or_default();
+    use std::io::Write;
+    let mut header_buf = [0_u8; 48];
+    let header_len = if let Some(body) = body {
+        let mut cursor = io::Cursor::new(&mut header_buf[..]);
+        write!(cursor, "{BYTES_PREFIX}{}\t", body.len())
+            .expect("bytes header fits in stack buffer");
+        cursor.position() as usize
+    } else {
+        0
+    };
     encode([
-        header.as_bytes(),
+        &header_buf[..header_len],
         line.as_bytes(),
         b"\n",
         body.unwrap_or_default(),

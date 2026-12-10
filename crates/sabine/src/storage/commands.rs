@@ -27,9 +27,10 @@ struct Secret {
     value: String,
 }
 
-fn params<T: serde::de::DeserializeOwned>(command: &BridgeCommand) -> Result<T, BridgeError> {
-    serde_json::from_value(command.params.clone())
-        .map_err(|error| BridgeError::new(format!("{}: {error}", command.name)))
+fn params<T: serde::de::DeserializeOwned>(command: BridgeCommand) -> Result<T, BridgeError> {
+    let name = command.name;
+    serde_json::from_value(command.params)
+        .map_err(|error| BridgeError::new(format!("{name}: {error}")))
 }
 
 fn json(value: impl serde::Serialize) -> BridgeResult {
@@ -49,16 +50,16 @@ impl SabineWindow {
         );
         let (read, keep, forget) = (secrets.clone(), secrets.clone(), secrets.clone());
         self.bridge_handler("sabine.store.get", move |command| {
-            json(get.get(&params::<Key>(&command)?.key))
+            json(get.get(&params::<Key>(command)?.key))
         })
         .bridge_handler("sabine.store.set", move |command| {
-            let Entry { key, value } = params(&command)?;
+            let Entry { key, value } = params(command)?;
             set.set(key, value)
                 .map_err(|error| BridgeError::new(error.to_string()))?;
             json(Value::Null)
         })
         .bridge_handler("sabine.store.delete", move |command| {
-            json(delete.delete(&params::<Key>(&command)?.key))
+            json(delete.delete(&params::<Key>(command)?.key))
         })
         .bridge_handler("sabine.store.entries", move |_| json(entries.entries()))
         .bridge_handler("sabine.store.clear", move |_| {
@@ -68,14 +69,14 @@ impl SabineWindow {
         .bridge_handler_async("sabine.secrets.get", move |command| {
             let secrets = read.clone();
             async move {
-                let Key { key } = params(&command)?;
+                let Key { key } = params(command)?;
                 json(secrets.get(&key).await.map_err(BridgeError::new)?)
             }
         })
         .bridge_handler_async("sabine.secrets.set", move |command| {
             let secrets = keep.clone();
             async move {
-                let Secret { key, value } = params(&command)?;
+                let Secret { key, value } = params(command)?;
                 secrets.set(&key, &value).await.map_err(BridgeError::new)?;
                 json(Value::Null)
             }
@@ -83,7 +84,7 @@ impl SabineWindow {
         .bridge_handler_async("sabine.secrets.delete", move |command| {
             let secrets = forget.clone();
             async move {
-                let Key { key } = params(&command)?;
+                let Key { key } = params(command)?;
                 json(secrets.delete(&key).await.map_err(BridgeError::new)?)
             }
         })

@@ -13,8 +13,7 @@ impl BridgeEventEmitter {
     /// View and Window menus.
     pub fn set_app_menu(&self, items: &[MenuItem]) -> bool {
         let control = app_menu_control(items);
-        let mut current = lock(&self.app_menu);
-        *current = Some(control.clone());
+        *lock(&self.app_menu) = Some(control.clone());
         self.deliver(None, control, None)
     }
 
@@ -22,17 +21,14 @@ impl BridgeEventEmitter {
     /// window, and in the windows opened later.
     pub(crate) fn share_app_menu(&self, from: WindowId, items: &str) {
         let control = format!("{HOST_CONTROL_PREFIX}\tapp-menu\t{items}");
-        let mut current = lock(&self.app_menu);
+        *lock(&self.app_menu) = Some(control.clone());
         self.deliver_to_others(from, &control);
-        *current = Some(control);
     }
 }
 
 pub(crate) fn app_menu_control(items: &[MenuItem]) -> String {
-    format!(
-        "{HOST_CONTROL_PREFIX}\tapp-menu\t{}",
-        serde_json::json!(items)
-    )
+    let encoded = serde_json::to_string(items).unwrap_or_else(|_| "[]".to_string());
+    format!("{HOST_CONTROL_PREFIX}\tapp-menu\t{encoded}")
 }
 
 #[cfg(all(test, unix))]

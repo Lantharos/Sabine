@@ -82,7 +82,8 @@ mod bar {
         }
 
         pub(super) fn show(&self, permille: u32) {
-            let position = self.start + self.span * permille as i32 / 1000;
+            let delta = (i64::from(self.span) * i64::from(permille) / 1000) as i32;
+            let position = self.start.saturating_add(delta);
             let _ = unsafe {
                 PostMessageW(
                     Some(self.window),

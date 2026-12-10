@@ -35,14 +35,14 @@ struct ReplyTo {
 
 impl BridgeIpcRequest {
     pub(super) fn parse(frame: Frame, window: u32) -> Option<Self> {
-        let parts = frame
-            .line
-            .strip_prefix(REQUEST_PREFIX)?
-            .splitn(5, '\t')
-            .collect::<Vec<_>>();
-        let [browser_id, id, origin, name, params] = parts[..] else {
-            return None;
-        };
+        let mut parts = frame.line.strip_prefix(REQUEST_PREFIX)?.splitn(5, '\t');
+        let (browser_id, id, origin, name, params) = (
+            parts.next()?,
+            parts.next()?,
+            parts.next()?,
+            parts.next()?,
+            parts.next()?,
+        );
         let params = serde_json::from_str(params).ok()?;
         Some(Self {
             reply: ReplyTo {

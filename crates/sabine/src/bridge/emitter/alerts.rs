@@ -218,7 +218,10 @@ impl BridgeEventEmitter {
             alert: alert.clone(),
             standalone,
         };
-        let request = serde_json::to_string(&request).ok()?;
+        let Ok(request) = serde_json::to_string(&request) else {
+            lock(&self.dialogs).forget(id);
+            return None;
+        };
         if self.host_control(Some(window), "dialog", &request) {
             Some(answer)
         } else {

@@ -19,6 +19,7 @@ const OPEN_DEADLINE: Duration = Duration::from_secs(10);
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(20);
 const RETRY_DELAY: Duration = Duration::from_millis(100);
 const SOCKET_DELAY: Duration = Duration::from_millis(5);
+const START_RETRY_DELAY: Duration = Duration::from_millis(250);
 /// Where the runtime apps installed for every user share keeps the crash
 /// reports of its browser, which no app's upload URL applies to.
 const CRASH_FOLDER: &str = "crashes";
@@ -158,6 +159,7 @@ impl SharedLaunch {
                 .map_err(|error| error.to_string())?;
         }
         let deadline = Instant::now() + OPEN_DEADLINE;
+        let mut last_start: Option<Instant> = None;
         loop {
             match self.ask() {
                 Ok(()) => return Ok(()),
@@ -166,7 +168,10 @@ impl SharedLaunch {
                     return Err("the shared runtime did not answer".to_string());
                 }
                 Err(Attempt::Unreachable) => {
-                    sabine_platform::async_runtime().block_on(self.unit.start())?;
+                    if last_start.is_none_or(|started| started.elapsed() >= START_RETRY_DELAY) {
+                        sabine_platform::async_runtime().block_on(self.unit.start())?;
+                        last_start = Some(Instant::now());
+                    }
                     std::thread::sleep(SOCKET_DELAY);
                 }
                 Err(Attempt::Dropped) => std::thread::sleep(RETRY_DELAY),

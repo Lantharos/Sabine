@@ -4,7 +4,7 @@ use objc2_app_kit::{NSPasteboard, NSPasteboardWriting};
 use objc2_foundation::{NSArray, NSData, NSString, NSURL};
 
 use super::ClipboardContent;
-use super::content::read_plan;
+use super::content::{MAX_READ_BYTES, read_plan};
 use super::worker::Pasteboard;
 
 const FILE_URL: &str = "public.file-url";
@@ -36,6 +36,7 @@ impl Pasteboard for GeneralPasteboard {
             })
             .unwrap_or_default();
         let mut content = ClipboardContent::default();
+        let mut remaining = MAX_READ_BYTES;
         for (source, mime) in read_plan(&offered, types) {
             let bytes = if source == URI_LIST {
                 file_urls(&pasteboard).into_bytes()
@@ -45,8 +46,15 @@ impl Pasteboard for GeneralPasteboard {
                 else {
                     continue;
                 };
+                if data.len() > remaining {
+                    return Err("the clipboard holds more than a read takes".to_string());
+                }
                 data.to_vec()
             };
+            if bytes.len() > remaining {
+                return Err("the clipboard holds more than a read takes".to_string());
+            }
+            remaining -= bytes.len();
             content.push(mime, bytes);
         }
         Ok(content)

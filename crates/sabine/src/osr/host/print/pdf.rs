@@ -63,6 +63,9 @@ pub(super) fn combine(
     let info = combined.add_object(dictionary! { "Title" => text_string(title) });
     combined.trailer.set("Root", catalog);
     combined.trailer.set("Info", info);
+    if ranges.is_some() {
+        combined.prune_objects();
+    }
     let mut bytes = Vec::new();
     combined
         .save_to(&mut bytes)

@@ -39,6 +39,10 @@ pub(crate) fn restore(config: &mut SabineWindowConfig) {
     };
     config.width = remembered.width.max(config.min_width);
     config.height = remembered.height.max(config.min_height);
+    if let Some(max) = config.max_size {
+        config.width = config.width.min(max.width.max(config.min_width));
+        config.height = config.height.min(max.height.max(config.min_height));
+    }
     config.maximized = remembered.maximized;
     config.screen_share = None;
 }
@@ -53,9 +57,7 @@ pub(crate) fn save(app_id: &str, width: u32, height: u32, maximized: bool) {
         maximized,
     };
     let json = serde_json::to_vec(&remembered).expect("the window size serializes");
-    if let Err(error) =
-        std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(folder.join(FILE), json))
-    {
+    if let Err(error) = sabine_runtime::write_file_atomic(&folder.join(FILE), &json) {
         sabine_runtime::report_error(
             "window",
             format!("could not remember the window size: {error}"),

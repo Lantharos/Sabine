@@ -152,10 +152,7 @@ fn replace_if_changed(path: &Path, contents: &str) -> io::Result<()> {
     if fs::read(path).is_ok_and(|current| current == contents.as_bytes()) {
         return Ok(());
     }
-    let mut temporary = path.as_os_str().to_owned();
-    temporary.push(".sabine-tmp");
-    write_if_changed(Path::new(&temporary), contents.as_bytes())?;
-    fs::rename(temporary, path)
+    sabine_runtime::write_file_atomic(path, contents.as_bytes())
 }
 
 fn write_stand_in(

@@ -39,8 +39,13 @@ impl GpuRenderer {
     }
 
     pub(crate) fn clear_images(&mut self) {
-        for (_, release) in self.external_texture_releases.drain() {
-            self.queue.on_submitted_work_done(move || drop(release));
+        let releases = self
+            .external_texture_releases
+            .drain()
+            .map(|(_, release)| release)
+            .collect::<Vec<_>>();
+        if !releases.is_empty() {
+            self.queue.on_submitted_work_done(move || drop(releases));
             self.submission_poller.notify();
         }
         self.external_imports.clear();

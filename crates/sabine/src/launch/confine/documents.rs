@@ -46,13 +46,16 @@ pub fn confined() -> bool {
 fn unreachable(path: &Path, handed: Handed) -> bool {
     match handed {
         Handed::Existing => path.is_dir() || denied(&File::open(path)),
-        Handed::New => denied(
-            &OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(false)
-                .open(path),
-        ),
+        Handed::New => match OpenOptions::new().write(true).create_new(true).open(path) {
+            Ok(_) => {
+                let _ = std::fs::remove_file(path);
+                false
+            }
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+                denied(&OpenOptions::new().write(true).open(path))
+            }
+            Err(error) => error.kind() == ErrorKind::PermissionDenied,
+        },
     }
 }
 

@@ -19,6 +19,10 @@ pub(in crate::render::gpu) struct TextRendererState {
     /// other drawing, so text keeps its place among what covers it.
     layers: Vec<TextRenderer>,
     buffers: Vec<TextBufferEntry>,
+    last_resolution: Option<Resolution>,
+    last_scale: f32,
+    last_layer_ends: Vec<usize>,
+    needs_trim: bool,
 }
 
 struct TextBufferEntry {
@@ -42,6 +46,10 @@ impl TextRendererState {
             atlas,
             layers: Vec::new(),
             buffers: Vec::new(),
+            last_resolution: None,
+            last_scale: 0.0,
+            last_layer_ends: Vec::new(),
+            needs_trim: false,
         }
     }
 
@@ -56,52 +64,93 @@ impl TextRendererState {
         scale: f32,
         resolution: Resolution,
     ) -> Result<(), RendererError> {
-        self.viewport.update(queue, resolution);
-        let mut font_system = fonts();
-        let commands = display_list
-            .commands
-            .iter()
-            .filter_map(|command| match command {
-                DisplayCommand::Text(command) => Some(command),
-                _ => None,
-            });
-        for (index, command) in commands.enumerate() {
-            let unchanged = self.buffers.get(index).is_some_and(|entry| {
-                entry.command == *command && (entry.scale - scale).abs() < f32::EPSILON
-            });
-            if unchanged {
-                continue;
-            }
-            let mut buffer = Buffer::new(
-                &mut font_system,
-                Metrics::new(command.size * scale, command.line_height * scale),
-            );
-            buffer.set_size(Some(command.width * scale), Some(command.height * scale));
-            buffer.set_wrap(Wrap::WordOrGlyph);
-            buffer.set_text(
-                &command.text,
-                &attrs(command.family, command.weight),
-                Shaping::Advanced,
-                Some(match command.align {
-                    TextAlign::Left => Align::Left,
-                    TextAlign::Center => Align::Center,
-                    TextAlign::Right => Align::Right,
-                }),
-            );
-            buffer.shape_until_scroll(&mut font_system, false);
-            let entry = TextBufferEntry {
-                buffer,
-                command: command.clone(),
-                scale,
-            };
-            if index < self.buffers.len() {
-                self.buffers[index] = entry;
-            } else {
-                self.buffers.push(entry);
+        let resolution_changed = self.last_resolution != Some(resolution);
+        let scale_changed = (self.last_scale - scale).abs() >= f32::EPSILON;
+        let layers_changed = self.last_layer_ends.as_slice() != layer_ends;
+        let text_count = layer_ends.last().copied().unwrap_or_default();
+
+        // Fast check without acquiring the global font mutex when static chrome
+        // text has not changed between browser frames.
+        let mut any_text_changed =
+            text_count != self.buffers.len() || scale_changed || layers_changed;
+        if !any_text_changed {
+            for (index, command) in display_list
+                .commands
+                .iter()
+                .filter_map(|command| match command {
+                    DisplayCommand::Text(command) => Some(command),
+                    _ => None,
+                })
+                .enumerate()
+            {
+                let unchanged = self.buffers.get(index).is_some_and(|entry| {
+                    entry.command == *command && (entry.scale - scale).abs() < f32::EPSILON
+                });
+                if !unchanged {
+                    any_text_changed = true;
+                    break;
+                }
             }
         }
-        let text_count = layer_ends.last().copied().unwrap_or_default();
-        self.buffers.truncate(text_count);
+
+        if resolution_changed {
+            self.viewport.update(queue, resolution);
+            self.last_resolution = Some(resolution);
+        }
+        if !any_text_changed && !resolution_changed {
+            return Ok(());
+        }
+
+        let mut font_system = fonts();
+        if any_text_changed {
+            let commands = display_list
+                .commands
+                .iter()
+                .filter_map(|command| match command {
+                    DisplayCommand::Text(command) => Some(command),
+                    _ => None,
+                });
+            for (index, command) in commands.enumerate() {
+                let unchanged = self.buffers.get(index).is_some_and(|entry| {
+                    entry.command == *command && (entry.scale - scale).abs() < f32::EPSILON
+                });
+                if unchanged {
+                    continue;
+                }
+                let mut buffer = Buffer::new(
+                    &mut font_system,
+                    Metrics::new(command.size * scale, command.line_height * scale),
+                );
+                buffer.set_size(Some(command.width * scale), Some(command.height * scale));
+                buffer.set_wrap(Wrap::WordOrGlyph);
+                buffer.set_text(
+                    &command.text,
+                    &attrs(command.family, command.weight),
+                    Shaping::Advanced,
+                    Some(match command.align {
+                        TextAlign::Left => Align::Left,
+                        TextAlign::Center => Align::Center,
+                        TextAlign::Right => Align::Right,
+                    }),
+                );
+                buffer.shape_until_scroll(&mut font_system, false);
+                let entry = TextBufferEntry {
+                    buffer,
+                    command: command.clone(),
+                    scale,
+                };
+                if index < self.buffers.len() {
+                    self.buffers[index] = entry;
+                } else {
+                    self.buffers.push(entry);
+                }
+            }
+            self.buffers.truncate(text_count);
+            self.last_scale = scale;
+            self.last_layer_ends.clear();
+            self.last_layer_ends.extend_from_slice(layer_ends);
+        }
+
         let mut start = 0;
         for (layer, &end) in layer_ends.iter().enumerate() {
             if layer == self.layers.len() {
@@ -125,6 +174,7 @@ impl TextRendererState {
                 .map_err(|error| RendererError::Text(error.to_string()))?;
             start = end;
         }
+        self.needs_trim = true;
         Ok(())
     }
 
@@ -204,7 +254,9 @@ impl TextRendererState {
     }
 
     pub(in crate::render::gpu) fn trim(&mut self) {
-        self.atlas.trim();
+        if std::mem::take(&mut self.needs_trim) {
+            self.atlas.trim();
+        }
     }
 }
 

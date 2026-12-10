@@ -58,10 +58,17 @@ fn recv_header_start(
     let flags = libc::MSG_CMSG_CLOEXEC;
     #[cfg(not(target_os = "linux"))]
     let flags = 0;
-    let result = unsafe { libc::recvmsg(reader.as_raw_fd(), &mut message, flags) };
-    if result < 0 {
-        return Err(io::Error::last_os_error());
-    }
+    let result = loop {
+        let result = unsafe { libc::recvmsg(reader.as_raw_fd(), &mut message, flags) };
+        if result < 0 {
+            let error = io::Error::last_os_error();
+            if error.kind() == io::ErrorKind::Interrupted {
+                continue;
+            }
+            return Err(error);
+        }
+        break result;
+    };
     let mut fds = unsafe { received_fds(&message) }.into_iter();
     if message.msg_flags & libc::MSG_CTRUNC != 0 {
         return Err(io::Error::new(

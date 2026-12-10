@@ -11,7 +11,7 @@ use winit::event_loop::DndAction;
 
 use super::Command;
 use super::objects::{Offer, OfferTypes};
-use super::state::{State, receive};
+use super::state::{State, receive_pipes, request_pipes};
 use crate::clipboard::content::{TEXT, read_plan};
 use crate::clipboard::{ClipboardContent, DropEvent};
 use crate::osr::protocol::DragContent;
@@ -69,12 +69,13 @@ impl State {
         self.next_drag += 1;
         let id = self.next_drag;
         if accepted {
-            let connection = self.connection.clone();
             let source = Offer::Data(offer.clone());
+            let pipes = request_pipes(&self.connection, &source, plan);
             let commands = self.channels.commands.clone();
             let mut wake = self.channels.wake.try_clone().ok();
             thread::spawn(move || {
-                let content = receive(&connection, &source, plan)
+                let content = pipes
+                    .and_then(receive_pipes)
                     .map(|content| drag_content(&content))
                     .unwrap_or_default();
                 let _ = commands.send(Command::DragData { drag: id, content });

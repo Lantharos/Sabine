@@ -132,6 +132,7 @@ impl PendingDialogs {
 /// away unanswered.
 pub struct DialogReply {
     answer: AlertReply,
+    default: usize,
     cancel: usize,
 }
 
@@ -139,22 +140,26 @@ impl Future for DialogReply {
     type Output = DialogAnswer;
 
     fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        let cancel = self.cancel;
+        let (default, cancel) = (self.default, self.cancel);
         Pin::new(&mut self.answer)
             .poll(context)
-            .map(|answer| dialog_answer(answer, cancel))
+            .map(|answer| dialog_answer(answer, default, cancel))
     }
 }
 
 /// An alert's answer as a dialog's: its cancel button when it went away
 /// unanswered, and no text when it was cancelled.
-pub(crate) fn dialog_answer(answer: Option<AlertAnswer>, cancel: usize) -> DialogAnswer {
+pub(crate) fn dialog_answer(
+    answer: Option<AlertAnswer>,
+    default: usize,
+    cancel: usize,
+) -> DialogAnswer {
     let button = answer.as_ref().map_or(cancel, |answer| answer.index);
     DialogAnswer {
         button,
         value: answer
             .and_then(|answer| answer.field)
-            .filter(|_| button != cancel),
+            .filter(|_| button != cancel || default == cancel),
     }
 }
 
@@ -165,6 +170,7 @@ impl BridgeEventEmitter {
             answer: AlertReply {
                 answer: self.send_alert(window, &Alert::from(dialog), false),
             },
+            default: dialog.default_button,
             cancel: dialog.cancel_button,
         }
     }

@@ -71,24 +71,20 @@ impl AppUpdates {
     }
 
     pub fn state(&self) -> UpdateState {
-        self.inner.state.lock().unwrap().clone()
+        lock(&self.inner.state).clone()
     }
 
     /// Calls `listener` with every change to the state: a check starting,
     /// a release found, download progress, a finished download or a failure.
     pub fn on_change(&self, listener: impl Fn(&UpdateState) + Send + Sync + 'static) {
-        self.inner
-            .listeners
-            .lock()
-            .unwrap()
-            .push(Arc::new(listener));
+        lock(&self.inner.listeners).push(Arc::new(listener));
     }
 
     /// Looks for a release newer than the running app, and answers it. A
     /// release that is already downloaded counts.
     pub fn check(&self) -> SabineResult<Option<AppUpdate>> {
         let updater = self.updater()?;
-        let _busy = self.inner.busy.lock().unwrap();
+        let _busy = lock(&self.inner.busy);
         if let Some(downloaded) = updater.downloaded().map_err(failed)? {
             let update = update_of(&downloaded);
             self.set(UpdateState::downloaded(update.clone()));
@@ -98,15 +94,19 @@ impl AppUpdates {
         match updater.check() {
             Ok(Some(offer)) => {
                 let update = offered(&offer);
-                *self.inner.offer.lock().unwrap() = Some(offer);
+                *lock(&self.inner.offer) = Some(offer);
                 self.set(UpdateState::available(update.clone()));
                 Ok(Some(update))
             }
             Ok(None) => {
+                *lock(&self.inner.offer) = None;
                 self.set(UpdateState::new(UpdateStatus::Idle));
                 Ok(None)
             }
-            Err(error) => Err(self.fail(None, failed(error))),
+            Err(error) => {
+                *lock(&self.inner.offer) = None;
+                Err(self.fail(None, failed(error)))
+            }
         }
     }
 
@@ -117,16 +117,12 @@ impl AppUpdates {
             self.check()?;
         }
         let updater = self.updater()?;
-        let _busy = self.inner.busy.lock().unwrap();
+        let _busy = lock(&self.inner.busy);
         let state = self.state();
         if state.status == UpdateStatus::Downloaded {
             return Ok(state.update.expect("a downloaded state has its update"));
         }
-        let offer = self
-            .inner
-            .offer
-            .lock()
-            .unwrap()
+        let offer = lock(&self.inner.offer)
             .clone()
             .ok_or_else(|| SabineError::Update("No newer release is available".into()))?;
         let update = offered(&offer);
@@ -169,17 +165,22 @@ impl AppUpdates {
     }
 
     fn keep_checking(&self) {
-        let updates = self.clone();
+        let weak = Arc::downgrade(&self.inner);
         let spawned = std::thread::Builder::new()
             .name("sabine-updates".into())
             .spawn(move || {
                 loop {
+                    let Some(inner) = weak.upgrade() else {
+                        return;
+                    };
+                    let updates = AppUpdates { inner };
                     let found = updates.check();
                     if let Ok(Some(_)) = found
                         && updates.state().status == UpdateStatus::Available
                     {
                         let _ = updates.download();
                     }
+                    drop(updates);
                     std::thread::sleep(CHECK_INTERVAL);
                 }
             });
@@ -202,16 +203,20 @@ impl AppUpdates {
     }
 
     fn set(&self, state: UpdateState) {
-        *self.inner.state.lock().unwrap() = state.clone();
+        *lock(&self.inner.state) = state.clone();
         self.inner.emitter.emit(
             STATE_EVENT,
             serde_json::to_value(&state).expect("the state is JSON"),
         );
-        let listeners = self.inner.listeners.lock().unwrap().clone();
+        let listeners = lock(&self.inner.listeners).clone();
         for listener in listeners {
             listener(&state);
         }
     }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|error| error.into_inner())
 }
 
 fn updater(config: &SabineWindowConfig) -> Option<AppUpdater> {

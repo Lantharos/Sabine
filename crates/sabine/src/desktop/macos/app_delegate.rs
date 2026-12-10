@@ -124,10 +124,14 @@ impl AppEvents {
 
 impl Drop for AppEvents {
     fn drop(&mut self) {
-        UiQueue.run(|| {
-            NSApplication::sharedApplication(main_queue_thread()).setDelegate(None);
+        let clear = |main_thread| {
+            NSApplication::sharedApplication(main_thread).setDelegate(None);
             DELEGATE.with(|delegate| delegate.borrow_mut().take());
-        });
+        };
+        match MainThreadMarker::new() {
+            Some(main_thread) => clear(main_thread),
+            None => UiQueue.run(move || clear(main_queue_thread())),
+        }
     }
 }
 

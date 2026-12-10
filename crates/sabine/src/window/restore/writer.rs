@@ -85,13 +85,19 @@ impl WriterThread {
 }
 
 /// The last of the changes that arrive until they pause, or `None` once the
-/// window's state is to be forgotten.
+/// window's state is to be forgotten. Caps total wait at 2 seconds so rapid
+/// updates never starve disk persistence.
 fn settled(mut change: Change, changes: &Receiver<Change>) -> Option<Option<Vec<u8>>> {
+    let deadline = std::time::Instant::now() + Duration::from_secs(2);
     loop {
         let Change::Keep(contents) = change else {
             return None;
         };
-        match changes.recv_timeout(SETTLE) {
+        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+        if remaining.is_zero() {
+            return Some(contents);
+        }
+        match changes.recv_timeout(SETTLE.min(remaining)) {
             Ok(next) => change = next,
             Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
                 return Some(contents);

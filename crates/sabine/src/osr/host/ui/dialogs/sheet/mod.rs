@@ -77,7 +77,7 @@ enum SheetOrigin {
 enum PageReply {
     /// As `dialog.message` and its kin do: the button picked, its cancel
     /// button when the alert went away unanswered.
-    Dialog { cancel: usize },
+    Dialog { default: usize, cancel: usize },
     /// As `dialog.alert` does: the button and the field's text, or null.
     Alert,
 }
@@ -186,8 +186,10 @@ impl OsrNativeHost {
         match serde_json::from_str::<MessageDialog>(request.payload) {
             Ok(dialog) => {
                 let alert = Alert::from(&dialog);
-                let cancel = dialog.cancel_button.min(alert.buttons.len() - 1);
-                self.queue_page_alert(request, alert, false, PageReply::Dialog { cancel });
+                let last = alert.buttons.len() - 1;
+                let default = dialog.default_button.min(last);
+                let cancel = dialog.cancel_button.min(last);
+                self.queue_page_alert(request, alert, false, PageReply::Dialog { default, cancel });
             }
             Err(error) => self.send_bridge_response(
                 request.browser_id,
@@ -346,8 +348,8 @@ impl OsrNativeHost {
                 reply,
             } => {
                 let reply = match reply {
-                    PageReply::Dialog { cancel } => {
-                        serde_json::json!(dialog_answer(answer, cancel))
+                    PageReply::Dialog { default, cancel } => {
+                        serde_json::json!(dialog_answer(answer, default, cancel))
                     }
                     PageReply::Alert => serde_json::json!(answer),
                 };

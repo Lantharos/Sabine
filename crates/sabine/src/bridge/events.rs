@@ -186,7 +186,21 @@ struct WindowHost<'a> {
 impl WindowHost<'_> {
     fn read_requests(&self, stdout: ChildStdout, mut ready: impl FnMut()) {
         let mut reader = BufReader::new(stdout);
-        while let Ok(Some(frame)) = Frame::read(&mut reader) {
+        loop {
+            let frame = match Frame::read(&mut reader) {
+                Ok(Some(frame)) => frame,
+                Ok(None) => break,
+                Err(error) => {
+                    sabine_runtime::report_error(
+                        "bridge",
+                        format!(
+                            "stopped reading window {} bridge frames: {error}",
+                            self.window
+                        ),
+                    );
+                    break;
+                }
+            };
             let line = frame.line.as_str();
             #[cfg(target_os = "linux")]
             if line == CLOSING_LINE {
