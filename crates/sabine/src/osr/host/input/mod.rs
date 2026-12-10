@@ -63,8 +63,6 @@ impl OsrNativeHost {
     }
 
     pub(super) fn on_proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
-        #[cfg(target_os = "macos")]
-        self.recover_gpu(event_loop);
         #[cfg(windows)]
         {
             self.forward_system_keys();
@@ -92,8 +90,6 @@ impl OsrNativeHost {
         id: WindowId,
         event: WindowEvent,
     ) {
-        #[cfg(target_os = "macos")]
-        self.recover_gpu(event_loop);
         #[cfg(target_os = "linux")]
         if matches!(event, WindowEvent::Destroyed) {
             self.closing_pages.retain(|(closed, _)| *closed != id);
@@ -216,8 +212,6 @@ impl OsrNativeHost {
     }
 
     pub(super) fn on_about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) -> Option<Instant> {
-        #[cfg(target_os = "macos")]
-        self.recover_gpu(event_loop);
         let deadline = self.drive_deadlines(event_loop);
         self.sync_window_state();
         self.refresh_displays(event_loop);

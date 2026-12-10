@@ -56,7 +56,6 @@ pub(super) fn parse_accel_frame(
         y,
         format: read_u32(&rest[0..4]),
         resource_id: read_u64(&rest[20..28]),
-        resource_slot: read_u32(&rest[28..32]),
         slot_token: read_u64(&rest[40..48]),
         resource: None,
     };

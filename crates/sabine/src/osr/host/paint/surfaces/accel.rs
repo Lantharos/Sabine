@@ -3,8 +3,6 @@ use crate::osr::control::SlotRelease;
 use crate::osr::protocol::{OsrAccelFrame, OsrSurface};
 #[cfg(not(windows))]
 use crate::render::ImageId;
-#[cfg(target_os = "macos")]
-use crate::render::{ExternalSlot, RendererError};
 
 use crate::osr::host::native::OsrNativeHost;
 #[cfg(not(windows))]
@@ -13,10 +11,9 @@ use crate::osr::host::types::SurfaceGeometry;
 /// What became of an accelerated frame.
 #[cfg(not(windows))]
 enum Installed {
-    /// The window needs a chrome redraw (e.g. synced resize commit or macOS GPU draw).
+    /// The window needs a chrome redraw (e.g. synced resize commit).
     Window,
     /// The compositor shows it straight away without a chrome redraw.
-    #[cfg(target_os = "linux")]
     Subsurface,
     Rejected,
 }
@@ -56,64 +53,22 @@ impl OsrNativeHost {
             return Installed::Rejected;
         }
         let image = self.image_id(&frame.surface);
+        if image == ImageId::Main && self.holds_last_frame() {
+            drop(release_slot);
+            return Installed::Rejected;
+        }
         #[cfg(target_os = "linux")]
-        {
-            if image == ImageId::Main && self.holds_last_frame() {
-                drop(release_slot);
-                return Installed::Rejected;
-            }
-            if self.present_wayland_dmabuf(frame, &image, release_slot) {
-                return if image == ImageId::Main && self.pending_resize_paint.is_some() {
-                    Installed::Window
-                } else {
-                    Installed::Subsurface
-                };
-            }
-            Installed::Rejected
-        }
+        let presented = self.present_wayland_dmabuf(frame, &image, release_slot);
         #[cfg(target_os = "macos")]
-        if self.install_accel_texture(frame, &image, release_slot) {
-            Installed::Window
-        } else {
-            Installed::Rejected
+        let presented = self.present_macos_iosurface(frame, &image, release_slot);
+        if presented {
+            return if image == ImageId::Main && self.pending_resize_paint.is_some() {
+                Installed::Window
+            } else {
+                Installed::Subsurface
+            };
         }
-    }
-
-    #[cfg(target_os = "macos")]
-    fn install_accel_texture(
-        &mut self,
-        frame: &OsrAccelFrame,
-        image: &ImageId,
-        release_slot: SlotRelease,
-    ) -> bool {
-        let Some(renderer) = self.renderer.as_mut() else {
-            return false;
-        };
-        let slot = ExternalSlot {
-            index: frame.resource_slot,
-            resource_id: frame.resource_id,
-            size: (frame.coded_width, frame.coded_height),
-        };
-        let installed = renderer.set_external_bgra_texture(
-            image,
-            slot,
-            |device| crate::osr::accel::import_texture(device, frame),
-            (frame.visible_x, frame.visible_y),
-            (frame.visible_width, frame.visible_height),
-            release_slot,
-        );
-        if let Err(error) = &installed {
-            let import_unsupported =
-                matches!(error, RendererError::Texture(_)) && !renderer.lost_device();
-            sabine_runtime::report_error(
-                "render",
-                format!("could not show a browser frame: {error}"),
-            );
-            if import_unsupported {
-                self.paint_in_software("the window could not import the browser's frames");
-            }
-        }
-        installed.is_ok()
+        Installed::Rejected
     }
 
     #[cfg(not(windows))]

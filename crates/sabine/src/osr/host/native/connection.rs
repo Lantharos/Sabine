@@ -29,10 +29,6 @@ impl OsrNativeHost {
     pub(in crate::osr::host) fn mark_closed(&mut self) {
         self.unmap_window();
         self.drop_connection();
-        #[cfg(target_os = "macos")]
-        {
-            self.parked_renderer = None;
-        }
         self.closed = true;
     }
 
@@ -47,6 +43,7 @@ impl OsrNativeHost {
         #[cfg(target_os = "macos")]
         {
             self.surface_broker = None;
+            self.clear_macos_layers();
         }
         #[cfg(windows)]
         self.clear_windows_layers();

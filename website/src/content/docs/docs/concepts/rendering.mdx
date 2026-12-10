@@ -7,17 +7,15 @@ sidebar:
 
 import { Aside, TabItem, Tabs } from "@astrojs/starlight/components";
 
-Chromium never draws into a Sabine window directly. It renders every page off screen, and the window host composes those frames into the native window with its own GPU renderer, or on Linux hands them to the desktop's compositor while the window draws nothing over the page. This is the same on every platform: there is no windowed mode and no other web engine. What differs is how a frame moves from Chromium's GPU process into the window's GPU device without being copied through the CPU.
+Chromium never draws into a Sabine window directly. It renders every page off screen, and the window host hands those frames directly to each desktop's native compositor — Wayland subsurfaces on Linux, DirectComposition visuals on Windows, and Core Animation layers on macOS. This is the same on every platform: there is no windowed mode, no extra GPU rendering engine in the window host, and no other web engine. What differs is how each platform moves Chromium's GPU frame into its native compositor without copying it through the CPU.
 
 Each platform has exactly one paint policy. Apps don't choose a renderer, a transport or Chromium's graphics flags.
 
 ## The pieces
 
 - **Chromium** draws each page on the GPU and hands every frame to the browser process, the Sabine host, through CEF's accelerated paint callback.
-- **The Sabine host** copies the part of the frame that changed into a texture Sabine owns, and tells the window which texture holds the new frame.
-- **The window host** samples that texture directly in its renderer, built on wgpu: Vulkan on Linux, D3D12 on Windows and Metal on macOS. On Linux it uses OpenGL only when no Vulkan adapter can present to the window.
-
-The GPU instance is shared by every window in a process and survives window recreation, so a recreated window reuses the driver connection instead of initializing the driver again. A new instance replaces it only after a lost device, or when it no longer finds an adapter.
+- **The Sabine host** copies the part of the frame that changed into a surface Sabine owns (a dma-buf on Linux, a DirectComposition flip-model swapchain on Windows, or an IOSurface on macOS), and tells the window about new surfaces and layout changes.
+- **The window host** stacks five native compositor layers: native video (`media`) at the bottom, the window's `backdrop` (solid background, opaque underlays, rounded media cutouts, and Sabine titlebar), the `main` page surface, stacked `overlays` (guests and popups), and topmost native `ui` chrome (loading splash, tooltips, context menus, permission prompts, and sheets). The `backdrop` and `ui` layers are rasterized on the CPU only when their display list changes, and `ui` is detached when empty.
 
 ## WebGPU
 
@@ -27,9 +25,9 @@ Pages can use WebGPU on every platform. On Linux, Chromium offers it only throug
 
 CEF lends its frame to the callback and gives it back to Chromium's pool as soon as the callback returns, and Chromium starts drawing the next frame into it right away. A window that sampled Chromium's texture later could show a half-drawn frame. So the host copies each frame, on the GPU, into one of four slots Sabine owns for each surface, and the window samples the slot:
 
-1. Chromium paints. The host picks a free slot and copies into it only the area that changed since that slot last received a frame.
-2. The slot's texture travels to the window once, the first time it is used. Later frames only name the slot.
-3. The window imports the texture once, samples it without copying, and acknowledges the slot only after the GPU work that read it has finished. A frame the desktop's compositor shows itself, as on Linux, is acknowledged once the compositor gives it back.
+1. Chromium paints. The host picks a free slot (or the surface's DirectComposition swapchain on Windows) and copies into it only the area that changed since it last received a frame.
+2. The slot's surface travels to the window once, the first time it is used. Later frames only name the slot or flip the swapchain directly.
+3. The window hands the surface straight to the desktop compositor without re-rendering it, and acknowledges the slot once the compositor gives the buffer back.
 4. The host never reuses a slot before its acknowledgement.
 
 When the window falls behind, a newer frame for the same surface replaces the queued one and its slot is released at once. When every slot is in use, the host drops the intermediate frame and asks for the newest paint once a slot frees up. It never falls back to reading pixels back to the CPU.
@@ -43,7 +41,7 @@ Slots belong to one browser and are released when it closes, or replaced when th
 
 Chromium renders into dma-bufs. The host imports each one into Vulkan with its DRM format modifier and copies it into one of four Sabine-owned dma-bufs per surface. The copy runs on the GPU the desktop composites on, which Chromium renders on too, matched by its DRM device node, so laptops whose page renders on one GPU never copy every frame across to another. Chromium's pooled buffers are imported once and reused.
 
-Each owned dma-buf reaches the window once, as a file descriptor on the socket with its modifier, stride and offset. The window samples it through wgpu's Vulkan device.
+Each owned dma-buf reaches the window once, as a file descriptor on the socket with its modifier, stride and offset. The window imports it through `zwp_linux_dmabuf_v1` and attaches it directly to the Wayland subsurface for the main page, popup, or guest — with `wp_viewport` cropping and scaling. Backdrop and UI chrome layers attach `wl_shm` buffers only when changed (using a 1×1 buffer for a plain backdrop and detaching the UI subsurface when empty).
 
 Synchronization depends on the driver:
 
@@ -60,11 +58,11 @@ Sabine runs only in Wayland sessions, and Chromium uses its Wayland platform. Ch
   </TabItem>
   <TabItem label="Windows">
 
-Chromium renders with ANGLE on D3D11, on the adapter the window composites on: the window passes its DXGI adapter LUID to Chromium. The host opens each of Chromium's pooled textures once on D3D11, keeps up to eight for each surface until the pool moves to another size, and copies the changed area into one of four Sabine-owned D3D12 shared textures per surface. A handle value Chromium reuses for a new texture is told apart by the kernel object it names. Chromium's frames may be BGRA or RGBA.
+Chromium renders with ANGLE on D3D11, on the adapter the window composites on: the window passes its DXGI adapter LUID to Chromium. The host opens each of Chromium's pooled textures once on D3D11, keeps up to eight for each surface until the pool moves to another size, and copies the visible frame directly into a Sabine-owned DirectComposition flip-model swapchain (`CreateSwapChainForCompositionSurfaceHandle`) for that surface (main page, popup, or guest). A handle value Chromium reuses for a new texture is told apart by the kernel object it names. Chromium's frames may be BGRA or RGBA.
 
-Chromium creates its texture without a keyed mutex and fences only between its own devices, so nothing would make its next draw wait for Sabine's copy. The host therefore waits on a D3D11 fence until the copy has finished before it returns, checking the fence's value rather than trusting its event. A copy that doesn't finish within a second counts as a lost device.
+Chromium creates its texture without a keyed mutex and fences only between its own devices, so nothing would make its next draw wait for Sabine's copy. The host therefore waits on a D3D11 fence until the copy has finished before it flips the swapchain and returns, checking the fence's value rather than trusting its event. A copy that doesn't finish within a second counts as a lost device.
 
-Each owned texture's handle is duplicated straight into the window's process, once, with the first frame that uses it. Windows of one app that share a browser process each receive their own handles. The window opens each texture on wgpu's D3D12 device and keeps it until the host retires it on resize or browser close. Acknowledgements are sent by a completion worker after submitted GPU work stops using a texture, so the last frame retires even while the window is idle or closing. A GPU wait that fails for five seconds starts device recovery without blocking the window.
+Each swapchain's DirectComposition surface handle is duplicated straight into the window's process once when the swapchain is created. The window binds it directly to the visual for that surface in its DirectComposition tree (`media` → `backdrop` → `main` → `overlays` → `ui`). Steady-state frames flip straight into DWM with zero per-frame IPC when geometry hasn't changed. Backdrop, UI chrome, and software-paint fallback frames upload via `IDCompositionSurface` through a lightweight D3D11 device.
 
 If the window's device lands on a different adapter than the browser's, Sabine restarts the browser on the window's adapter. `SABINE_TRACE=1` prints the compositor adapter and the LUID passed to Chromium.
 
@@ -73,16 +71,16 @@ If the window's device lands on a different adapter than the browser's, Sabine r
 
 Chromium renders into IOSurfaces. The host wraps each of Chromium's pooled surfaces as a Metal texture once, keeps up to eight for each surface until the pool moves to another size, blits the changed area into one of four Sabine-owned IOSurfaces per surface, and waits for the blit to finish before it returns: Chromium reuses its surface without checking whether it is still in use, so a copy that was only scheduled could read the next frame.
 
-Each owned IOSurface reaches the window once, as a Mach port sent to a bootstrap service set up for that window's connection. Messages carry the window's socket token and anything else is discarded. Frames then refer to the surface by its id. A frame that names a surface whose announcement is still on its way waits for it briefly; every other frame goes straight through. The window wraps each surface as a Metal texture once and acknowledges it after GPU work stops sampling it.
+Each owned IOSurface reaches the window once, as a Mach port sent to a bootstrap service set up for that window's connection. Messages carry the window's socket token and anything else is discarded. Frames then refer to the surface by its id. A frame that names a surface whose announcement is still on its way waits for it briefly; every other frame goes straight through. The window assigns each `IOSurface` directly to the `CALayer.contents` of its Core Animation layer (`media` → `backdrop` → `main` → `overlays` → `ui`) inside a disabled-actions `CATransaction`, with `contentsRect` cropping and `contentsScale` matching the display scale. Backdrop and UI chrome layers upload `CGImage` snapshots only when changed.
 
   </TabItem>
 </Tabs>
 
-| Platform | Frames | Window renderer |
+| Platform | Frames | Window compositor |
 | --- | --- | --- |
-| Linux | Chromium dma-buf, copied into four acknowledged dma-buf slots per surface, fenced | wgpu on Vulkan |
-| Windows | Chromium D3D11 texture, copied into four acknowledged D3D12 shared textures per surface | wgpu on D3D12, presented through DirectComposition |
-| macOS | Chromium IOSurface, copied into four acknowledged IOSurface slots per surface | wgpu on Metal |
+| Linux | Chromium dma-buf, copied into four acknowledged dma-buf slots per surface, fenced | Wayland subsurfaces (`zwp_linux_dmabuf_v1` + `wl_shm` chrome) |
+| Windows | Chromium D3D11 texture, copied into a DirectComposition flip-model swapchain per surface | DirectComposition visuals (`IDCompositionDevice` + `IDCompositionSurface` chrome) |
+| macOS | Chromium IOSurface, copied into four acknowledged IOSurface slots per surface | Core Animation layers (`CALayer` + `IOSurface` + `CGImage` chrome) |
 
 ## Damage
 
@@ -92,12 +90,12 @@ Chromium reports which rectangle of a page changed, and that is all Sabine copie
 - Slots on Linux and Windows, and the window's textures for software paints, are allocated in 256-pixel steps and only made smaller once a frame needs far less, so resizing a window reuses them instead of allocating new ones for every size.
 - On Linux, Chromium reports damage against the frame before, so a frame that follows one the host never copied is copied whole.
 - Chromium changes some pixels without reporting them, such as the edges of icons and rounded corners when an animated layer comes or goes. Once a page has painted nothing for 100 milliseconds, the Linux host copies what it painted since it last paused again, with a 32-pixel margin, from the buffer Chromium drew it into, so the window settles on the page exactly as drawn. Before CEF 158, or where the driver attaches no fences to dma-bufs, a frame may have been copied half drawn, so the whole frame is copied again instead.
-- Every frame names the area that changed since the surface's frame before it. A page in a [subsurface on Linux](#the-page-in-a-subsurface-on-linux) tells the compositor only about that area, unless the frame before never reached the compositor.
-- Software paints upload only their dirty rectangles.
+- Every frame names the area that changed since the surface's frame before it. On Linux, each Wayland subsurface tells the compositor only about that damaged region, unless the frame before never reached the compositor.
+- Software paints apply only their dirty rectangles into the surface buffer before uploading.
 
-Composing the window is cheap by comparison: a redraw draws a handful of textured quads for the page, its popups, its guests and Sabine's own chrome, and changed pixels only travel as far as the page textures. The window redraws only when a paint, the titlebar, a tooltip or a menu changes. Its display list, vertex data and surface ids are reused between redraws, and GPU vertex buffers grow geometrically, so a redraw allocates nothing.
+Composing the window is handled directly by the OS compositor: each browser surface lives on its own native layer, and the window only rasterizes its `backdrop` or `ui` layer when a titlebar, opaque region, tooltip, loading splash, dialog, or menu actually changes.
 
-Each window composes these surfaces:
+Each window composes these browser surfaces:
 
 - the main page
 - the page's popup, such as an open `<select>`
@@ -127,17 +125,17 @@ In software, Chromium hands over BGRA dirty rectangles. Sabine moves them withou
 - A paint that finds every slot still in use is dropped, and Chromium paints that surface again as soon as a slot comes back.
 - Every rectangle in a batch refers to the batch's single byte buffer. Rectangles outside the surface are left out; a paint is dropped only when its pixels are cut short.
 
-The window uploads each changed rectangle from those bytes into the surface's GPU texture. wgpu stages the upload once on its way to the GPU, with no other copy on the CPU.
+The window applies each changed rectangle into the surface's BGRA pixel buffer and uploads it to the surface's native layer (`wl_shm` on Linux, `IDCompositionSurface` on Windows, `CGImage` on macOS).
 
 ## Presenting
 
 Presenting never blocks the window's thread:
 
-| Platform | Present mode |
+| Platform | Presentation path |
 | --- | --- |
-| Linux | Mailbox where the driver offers it, otherwise FIFO. Each frame asks the compositor for a frame callback, and further redraws wait for it. |
-| Windows | Mailbox, into a visual of the window's own DirectComposition tree |
-| macOS | Immediate while windowed, since the window server composites the layer at the display's pace anyway; FIFO in fullscreen, so a layer the display scans out directly doesn't tear |
+| Linux | Direct Wayland subsurfaces committed with `zwp_linux_dmabuf_v1` buffers and `wp_presentation` timing |
+| Windows | DirectComposition flip-model swapchains (`DXGI_SWAP_EFFECT_FLIP_DISCARD`) bound directly to per-surface visuals |
+| macOS | Core Animation `CALayer` trees updated inside disabled-actions `CATransaction`s, composited by WindowServer |
 
 Frame pacing follows the monitor's current display mode, and updates when the window moves, changes scale or size, or regains focus. An explicit `active_frame_rate` overrides it.
 
@@ -150,18 +148,6 @@ A Wayland window shows a new size from its next commit. After the desktop config
 On Windows and macOS, the window resizes its surface and presents the last frame at its original logical size right away, while Chromium catches up.
 
 Resize messages coalesce to the newest size on Chromium's UI thread. Frames that Chromium painted for a size the page is moving away from are discarded, so the window never stretches a stale frame or shows a half laid-out one.
-
-## The page in a subsurface on Linux
-
-A Linux window without Sabine's own titlebar or a loading screen hands the page's frames to the desktop compositor as they are: each frame is a dma-buf shown in a subsurface of the window, over the window's own buffer with its background color. The compositor composes the window anyway, so a frame costs the window no drawing of its own and its GPU device stays idle while a page animates.
-
-The window's first frame shows this way too, so the window doesn't wait for its graphics device to appear. The device starts once that frame is on screen, so it never competes with Chromium for the first frame.
-
-Whenever the window has something to draw over or around the page, such as a popup, a guest, a tooltip, a menu, a dialog, native video or a resize in progress, the page moves into the window's device for as long as that lasts. The window asks Chromium for a fresh frame, and the subsurface comes down with the first window frame that draws it, in one commit. Once the window draws nothing over the page again, the next page frame goes back to the subsurface as soon as the compositor has it, together with a window frame that leaves the page out.
-
-A compositor without `linux-dmabuf`, subsurfaces or viewports, or one that can't import the frame's format, leaves every frame to the window's device.
-
-On every platform the window's graphics device starts on a thread of its own, so the browser's connection, bridge calls and page events keep flowing while drivers start. Only what the platform ties to the window's thread happens there: on macOS, AppKit lets only the main thread create the window's Metal surface, while the adapter, device and pipelines are made on the other thread.
 
 ## Transparency
 
@@ -178,17 +164,11 @@ Native video plays on a surface beneath the page, so it needs a transparent wind
 
 ## Lost graphics devices
 
-A graphics device can disappear, such as when the driver resets or is updated while the app runs. The window then recreates its renderer through a new graphics instance, since the old one keeps listing the adapters from before the reset. It releases the old instance first: NVIDIA's Vulkan driver crashes when an older instance is destroyed while a newer one has a window surface.
+A graphics device can disappear, such as when the driver resets or is updated while the app runs. Because the window host composites directly through the OS compositor rather than holding its own 3D renderer, driver resets are isolated to the browser host's copy device:
 
-While the driver is still restarting and no adapter is available, the window looks for one every 250 milliseconds for up to 20 seconds, each attempt on a thread of its own, so the window keeps handling input and the browser's messages in the meantime. Sabine then asks Chromium to repaint its main page, popups and guests. The page keeps its state and its bridge connection.
+On Linux, when a copy fails on a lost device, the browser's Vulkan copy device opens a new device through a new Vulkan instance, imports Chromium's dma-bufs again into new Sabine-owned slots, and repaints every page whole. While no device is available it tries again at most every 250 milliseconds for up to 20 seconds, and then gives up for good: every page falls back to software painting.
 
-On Linux, when a copy fails on a lost device, the browser's Vulkan copy device opens a new device through a new Vulkan instance, imports Chromium's dma-bufs again into new Sabine-owned slots, and repaints every page whole. While no device is available it tries again at most every 250 milliseconds for up to 20 seconds, and then gives up for good: every page falls back to software painting. A window whose frames fail to import because its own device was lost waits for its renderer to come back instead.
-
-On Windows, when the browser's copy device finds itself removed, or finds Chromium's frames on another adapter, it opens a new device and replaces every shared texture. If the window comes back on a different adapter, Sabine restarts the browser on that adapter, which reloads the page.
-
-Recovery is limited to three losses per minute. After that, the window closes with a diagnostic asking you to restart the application.
-
-Before the window host exits, it waits for its renderer and any device still starting, so the graphics device is destroyed before the process ends: drivers such as NVIDIA's crash when a device is destroyed while they tear down their own state at exit.
+On Windows, when the browser's copy device finds itself removed, or finds Chromium's frames on another adapter, it opens a new D3D11 device and recreates its DirectComposition swapchains, announcing the new surface handles to the window host. If the window comes back on a different adapter, Sabine restarts the browser on that adapter, which reloads the page.
 
 ## Compositor restarts
 
@@ -198,7 +178,7 @@ Chromium needs a compositor connection even though it renders off screen, and it
 
 ## Hidden and slow windows
 
-A window that is out of sight stops painting: Chromium stops rendering it, and the window ignores paints until it is visible again and keeps its last frame while Chromium repaints. A Linux window that is unmapped while hidden lets go of only its Wayland surface: its graphics device keeps its pipelines, text and textures, so it reappears with its last frame without starting a device again. See [Lifecycle](/docs/windows/lifecycle/) for suspending and freezing.
+A window that is out of sight stops painting: Chromium stops rendering it, and the window ignores paints until it is visible again and keeps its last frame while Chromium repaints. A Linux window that is unmapped while hidden drops its Wayland surfaces and reconnects them cleanly when shown again without restarting Chromium. See [Lifecycle](/docs/windows/lifecycle/) for suspending and freezing.
 
 A page that never shows a frame is reported rather than left without a trace. When a page is still loading after 30 seconds, and when a page loaded 10 seconds ago without a frame the window could show, Sabine writes to standard error and to the window log with the size, scale and painting mode the window needs against what the browser painted. The window keeps its painting mode and stays open, so a frame that arrives later still shows.
 

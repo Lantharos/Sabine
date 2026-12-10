@@ -1,4 +1,4 @@
-//! AVFoundation playback in layers stacked beneath the window's Metal layer.
+//! AVFoundation playback in layers stacked beneath the window's composition stage.
 
 mod companion;
 mod observer;
@@ -7,13 +7,12 @@ mod selection;
 
 use std::rc::Rc;
 
-use objc2::{ClassType, MainThreadMarker, rc::Retained};
+use objc2::{MainThreadMarker, rc::Retained};
 use objc2_app_kit::NSView;
 use objc2_av_foundation::{AVLayerVideoGravityResizeAspect, AVPlayerLayer};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_core_graphics::CGColor;
-use objc2_foundation::NSObjectProtocol;
-use objc2_quartz_core::{CALayer, CAMetalLayer, CATransaction};
+use objc2_quartz_core::{CALayer, CATransaction};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
 
@@ -45,15 +44,13 @@ impl Backend for AvFoundation {
             return Err("native media needs an AppKit window".to_string());
         };
         let view = unsafe { handle.ns_view.cast::<NSView>().as_ref() };
+        view.setWantsLayer(true);
         let root = view.layer().ok_or("the window has no layer")?;
         let stage = CALayer::new();
         transaction(|| {
             stage.setGeometryFlipped(!root.contentsAreFlipped());
             stage.setFrame(root.bounds());
-            match metal_layer(&root) {
-                Some(metal) => root.insertSublayer_below(&stage, Some(&metal)),
-                None => root.addSublayer(&stage),
-            }
+            root.insertSublayer_atIndex(&stage, 0);
         });
         self.stage = Some(stage);
         Ok(())
@@ -152,14 +149,6 @@ fn transaction(change: impl FnOnce()) {
     CATransaction::setDisableActions(true);
     change();
     CATransaction::commit();
-}
-
-/// The layer wgpu renders the window into, which the stage sits beneath.
-fn metal_layer(root: &CALayer) -> Option<Retained<CALayer>> {
-    unsafe { root.sublayers() }?
-        .iter()
-        .filter(|layer| layer.isKindOfClass(CAMetalLayer::class()))
-        .last()
 }
 
 fn cg_rect(rect: Rect) -> CGRect {

@@ -2,9 +2,10 @@ mod connection;
 mod control;
 mod geometry;
 mod launch;
+#[cfg(target_os = "macos")]
+mod macos_compositor;
 #[cfg(target_os = "linux")]
 mod parent;
-mod renderer;
 #[cfg(target_os = "linux")]
 mod wayland;
 mod window;
@@ -32,11 +33,7 @@ use crate::osr::control::{ControlRelay, ControlWriter};
 
 use crate::SabineWindowChrome;
 use crate::osr::transport::IpcStream;
-use crate::render::DisplayList;
-#[cfg(target_os = "macos")]
-use crate::render::GpuRenderer;
-#[cfg(not(target_os = "macos"))]
-use crate::render::{BgraImage, ImageId};
+use crate::render::{BgraImage, DisplayList, ImageId};
 use sabine_platform::WindowEffect;
 
 use super::config::OsrHostConfig;
@@ -57,24 +54,19 @@ pub(super) struct OsrNativeHost {
     /// window handle is destroyed on drop.
     pub(super) menus: super::ui::menus::app::Menus,
     pub(super) window: Option<Arc<dyn WinitWindow>>,
-    #[cfg(target_os = "macos")]
-    pub(super) renderer: Option<GpuRenderer>,
     /// Counts the windows this host created, so work started for a window
     /// that is gone is ignored.
     pub(super) window_generation: u64,
-    #[cfg(target_os = "macos")]
-    pub(super) renderer_starting: bool,
     /// The compositor went away and the window waits for the one that
     /// takes over its display.
     #[cfg(target_os = "linux")]
     pub(super) display_lost: bool,
-    #[cfg(target_os = "macos")]
-    pub(super) gpu_starts: Vec<std::thread::JoinHandle<()>>,
     #[cfg(target_os = "linux")]
     pub(super) wayland: Option<wayland::WaylandCompositor>,
     #[cfg(windows)]
     pub(super) windows: Option<windows_compositor::WindowsCompositor>,
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "macos")]
+    pub(super) macos: Option<macos_compositor::MacosCompositor>,
     pub(super) software_surfaces: std::collections::HashMap<ImageId, BgraImage>,
     /// The pages of closed windows, kept until winit has destroyed the window
     /// itself, so the compositor's close animation still shows them.
@@ -102,10 +94,6 @@ pub(super) struct OsrNativeHost {
     pub(super) connection_deadline: Option<Instant>,
     pub(super) recovery_deadline: Option<Instant>,
     pub(super) recoveries: VecDeque<Instant>,
-    #[cfg(target_os = "macos")]
-    pub(super) gpu_recoveries: VecDeque<Instant>,
-    #[cfg(target_os = "macos")]
-    pub(super) gpu_reconnect: Option<super::paint::GpuReconnect>,
     /// The graphics adapter Chromium was started on.
     #[cfg(windows)]
     pub(super) browser_adapter: Option<String>,
@@ -114,12 +102,8 @@ pub(super) struct OsrNativeHost {
     pub(super) scale_factor: f64,
     pub(super) main_surface: Option<SurfaceGeometry>,
     pub(super) main_load_ready: bool,
-    /// The window's graphics device while it has no window.
-    #[cfg(target_os = "macos")]
-    pub(super) parked_renderer: Option<GpuRenderer>,
     pub(super) overlays: super::paint::Overlays,
     pub(super) display_list: DisplayList,
-    #[cfg(not(target_os = "macos"))]
     pub(super) ui_display_list: DisplayList,
     pub(super) page_drag_regions: Vec<WindowRegionRect>,
     pub(super) page_drag_exclusion_regions: Vec<WindowRegionRect>,
@@ -269,20 +253,15 @@ impl OsrNativeHost {
             receiver,
             proxy,
             window: None,
-            #[cfg(target_os = "macos")]
-            renderer: None,
             window_generation: 0,
-            #[cfg(target_os = "macos")]
-            renderer_starting: false,
             #[cfg(target_os = "linux")]
             display_lost: false,
-            #[cfg(target_os = "macos")]
-            gpu_starts: Vec::new(),
             #[cfg(target_os = "linux")]
             wayland: None,
             #[cfg(windows)]
             windows: None,
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(target_os = "macos")]
+            macos: None,
             software_surfaces: std::collections::HashMap::new(),
             #[cfg(target_os = "linux")]
             closing_pages: Vec::new(),
@@ -304,10 +283,6 @@ impl OsrNativeHost {
             connection_deadline: None,
             recovery_deadline: None,
             recoveries: VecDeque::new(),
-            #[cfg(target_os = "macos")]
-            gpu_recoveries: VecDeque::new(),
-            #[cfg(target_os = "macos")]
-            gpu_reconnect: None,
             #[cfg(windows)]
             browser_adapter: None,
             failure: None,
@@ -315,11 +290,8 @@ impl OsrNativeHost {
             scale_factor: 1.0,
             main_surface: None,
             main_load_ready: false,
-            #[cfg(target_os = "macos")]
-            parked_renderer: None,
             overlays: Default::default(),
             display_list: DisplayList::default(),
-            #[cfg(not(target_os = "macos"))]
             ui_display_list: DisplayList::default(),
             page_drag_regions: Vec::new(),
             page_drag_exclusion_regions: Vec::new(),

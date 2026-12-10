@@ -102,9 +102,6 @@ windows = { workspace = true, features = [
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-bytemuck.workspace = true
-glyphon.workspace = true
-wgpu = { workspace = true, features = ["metal"] }
 accesskit_macos.workspace = true
 shell-words = "1.1.1"
 objc2.workspace = true
@@ -112,7 +109,6 @@ objc2-app-kit = { workspace = true, features = ["block2", "NSAlert", "NSApplicat
 objc2-foundation = { workspace = true, features = ["NSArray", "NSAttributedString", "NSBundle", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSKeyValueObserving", "NSNotification", "NSString", "NSURL", "NSValue"] }
 objc2-core-foundation.workspace = true
 objc2-io-surface.workspace = true
-objc2-metal.workspace = true
 objc2-av-foundation.workspace = true
 objc2-core-graphics.workspace = true
 objc2-core-media.workspace = true

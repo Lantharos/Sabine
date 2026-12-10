@@ -46,10 +46,6 @@ impl OsrNativeHost {
         self.effect_regions_dirty = true;
         self.relayout_media();
         self.sync_accessibility_window();
-        #[cfg(target_os = "macos")]
-        if let (Some(renderer), Some(window)) = (self.renderer.as_mut(), self.window.as_ref()) {
-            renderer.set_fullscreen(window.fullscreen().is_some());
-        }
         self.queue_resize_paint();
         if self.presented {
             self.render();

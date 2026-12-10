@@ -93,11 +93,6 @@ pub(super) enum OsrHostEvent {
     SheetPaste(String),
     /// The window's own Chromium of a connection exited.
     BrowserExited(u64, std::process::ExitStatus),
-    #[cfg(target_os = "macos")]
-    RendererStarted(
-        u64,
-        Box<Result<crate::render::GpuRenderer, crate::render::RendererError>>,
-    ),
     #[cfg(target_os = "linux")]
     WaylandCompositor(u64, super::native::CompositorOutcome),
     #[cfg(target_os = "linux")]
@@ -125,8 +120,6 @@ impl OsrHostEvent {
                 Some(*generation)
             }
             Self::HostControl(_) | Self::BrowserExited(..) => None,
-            #[cfg(target_os = "macos")]
-            Self::RendererStarted(..) => None,
             #[cfg(target_os = "linux")]
             Self::WaylandCompositor(..) | Self::DroppedFilesReached(..) => None,
             #[cfg(not(target_os = "macos"))]

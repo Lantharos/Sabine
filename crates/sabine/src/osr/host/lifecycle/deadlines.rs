@@ -30,10 +30,6 @@ impl OsrNativeHost {
             self.force_close(event_loop);
             return None;
         }
-        #[cfg(target_os = "macos")]
-        let gpu_reconnect = self.gpu_reconnect_deadline();
-        #[cfg(not(target_os = "macos"))]
-        let gpu_reconnect = None;
         connection
             .into_iter()
             .chain([
@@ -44,7 +40,6 @@ impl OsrNativeHost {
                 self.watch_reveal_hold(),
                 self.drive_resize_paint(),
                 self.drive_freeze(),
-                gpu_reconnect,
             ])
             .flatten()
             .min()

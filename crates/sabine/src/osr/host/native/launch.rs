@@ -295,12 +295,7 @@ impl OsrNativeHost {
             }
         }
         #[cfg(target_os = "macos")]
-        for renderer in [&mut self.renderer, &mut self.parked_renderer]
-            .into_iter()
-            .flatten()
-        {
-            renderer.clear_images();
-        }
+        self.clear_macos_layers();
         if self.config.visible {
             self.start_loading();
         }

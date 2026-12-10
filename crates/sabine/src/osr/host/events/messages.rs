@@ -59,36 +59,16 @@ impl OsrNativeHost {
                 }
             }
             #[cfg(not(windows))]
-            OsrMessage::AccelRetired(resource_ids) => {
-                #[cfg(target_os = "macos")]
-                for renderer in self
-                    .renderer
-                    .as_mut()
-                    .into_iter()
-                    .chain(self.parked_renderer.as_mut())
-                {
-                    renderer.forget_external_resources(&resource_ids);
-                }
-                #[cfg(not(target_os = "macos"))]
-                let _ = resource_ids;
-            }
+            OsrMessage::AccelRetired(_resource_ids) => {}
             OsrMessage::AccelUnavailable => {
                 self.paint_in_software("the browser could not share its frames");
             }
             OsrMessage::PopupHidden => {
                 self.clear_overlay(POPUP_OVERLAY_ID);
-                #[cfg(target_os = "macos")]
-                {
-                    repaint.redraw = true;
-                }
             }
             OsrMessage::GuestHidden(id) => {
                 if !id.is_empty() {
                     self.clear_overlay(&id);
-                    #[cfg(target_os = "macos")]
-                    {
-                        repaint.redraw = true;
-                    }
                 }
             }
             OsrMessage::GuestOrder(order) => {
@@ -98,9 +78,7 @@ impl OsrNativeHost {
                 #[cfg(windows)]
                 self.sync_windows_overlay_order();
                 #[cfg(target_os = "macos")]
-                {
-                    repaint.redraw = true;
-                }
+                self.sync_macos_overlay_order();
             }
             OsrMessage::DraggableRegionsChanged { drag, exclusion } => {
                 self.page_drag_regions = drag;
@@ -180,7 +158,7 @@ impl OsrNativeHost {
                 crate::osr::host::trace_host(&self.config, "browser.load_ready");
                 self.main_load_ready = true;
                 self.note_main_load_ready();
-                #[cfg(target_os = "linux")]
+                #[cfg(not(windows))]
                 if self.presented {
                     self.send_control("repaint\n");
                 }

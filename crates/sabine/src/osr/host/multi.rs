@@ -1,5 +1,3 @@
-#[cfg(target_os = "macos")]
-use std::thread::JoinHandle;
 use std::{
     collections::HashMap,
     io::{Read, Write},
@@ -46,7 +44,7 @@ enum HostProcessEvent {
 
 /// Hosts every OSR window of an app inside a single `--sabine-osr-host`
 /// process so windows share one winit event loop, display connection,
-/// `wgpu::Instance`, font system, and stdio bridge.
+/// font system, and stdio bridge.
 pub(super) struct MultiWindowHost {
     windows: Vec<OsrNativeHost>,
     proxy: EventLoopProxy,
@@ -59,8 +57,6 @@ pub(super) struct MultiWindowHost {
     #[cfg(target_os = "linux")]
     display_lost: bool,
     pub(super) failure: Option<String>,
-    #[cfg(target_os = "macos")]
-    gpu_starts: Vec<JoinHandle<()>>,
     #[cfg(target_os = "linux")]
     closing_pages: Vec<(WinitWindowId, super::native::WaylandCompositor)>,
 }
@@ -103,19 +99,9 @@ impl MultiWindowHost {
             #[cfg(target_os = "linux")]
             display_lost: false,
             failure: None,
-            #[cfg(target_os = "macos")]
-            gpu_starts: Vec::new(),
             #[cfg(target_os = "linux")]
             closing_pages: Vec::new(),
         }
-    }
-
-    #[cfg(target_os = "macos")]
-    pub(super) fn take_gpu_starts(&mut self) -> Vec<JoinHandle<()>> {
-        for window in &mut self.windows {
-            self.gpu_starts.extend(window.take_gpu_starts());
-        }
-        std::mem::take(&mut self.gpu_starts)
     }
 
     fn process_host_events(&mut self, event_loop: &dyn ActiveEventLoop) {
@@ -205,8 +191,6 @@ impl MultiWindowHost {
             if let Ok(mut map) = self.relays.lock() {
                 map.remove(&window_id);
             }
-            #[cfg(target_os = "macos")]
-            self.gpu_starts.extend(window.take_gpu_starts());
             #[cfg(target_os = "linux")]
             self.closing_pages.append(&mut window.closing_pages);
             let failure = window.failure.take();

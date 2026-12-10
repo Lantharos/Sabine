@@ -17,7 +17,6 @@ pub(crate) struct BgraImage {
     pub(crate) bytes: Vec<u8>,
 }
 
-#[cfg_attr(target_os = "macos", allow(dead_code))]
 impl BgraImage {
     pub(crate) fn new(width: u32, height: u32) -> Self {
         let len = (width as usize)

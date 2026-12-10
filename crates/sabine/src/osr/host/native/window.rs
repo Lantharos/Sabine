@@ -173,7 +173,12 @@ impl OsrNativeHost {
         self.send_screen_origin();
         self.send_controls_overlay();
         self.refresh_appearance();
-        self.start_rendering(event_loop);
+        #[cfg(target_os = "linux")]
+        self.start_wayland_compositor();
+        #[cfg(windows)]
+        self.start_windows_compositor();
+        #[cfg(target_os = "macos")]
+        self.start_macos_compositor();
     }
 
     #[cfg(target_os = "linux")]
@@ -264,9 +269,7 @@ impl OsrNativeHost {
         #[cfg(windows)]
         self.clear_windows_layers();
         #[cfg(target_os = "macos")]
-        if let Some(renderer) = &mut self.renderer {
-            renderer.clear_images();
-        }
+        self.clear_macos_layers();
         self.pending_resize_paint = None;
         self.drop_presented_window();
     }
@@ -298,11 +301,6 @@ impl OsrNativeHost {
             self.put_kestrel_alerts_away();
         }
         self.release_shortcut_inhibitor();
-        #[cfg(target_os = "macos")]
-        {
-            self.park_renderer();
-            self.renderer_starting = false;
-        }
         #[cfg(windows)]
         {
             self.detach_windows_compositor();
@@ -312,6 +310,7 @@ impl OsrNativeHost {
         }
         #[cfg(target_os = "macos")]
         {
+            self.detach_macos_compositor();
             self.tablet.detach();
             self.put_sheet_away();
         }

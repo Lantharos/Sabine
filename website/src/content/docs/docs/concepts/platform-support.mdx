@@ -11,8 +11,8 @@ Sabine supports three desktops: Linux on Wayland, Windows, and macOS on Apple Si
 
 | Platform | Architectures | Requirements |
 | --- | --- | --- |
-| Linux | x86_64, ARM64 | A Wayland session. A GPU with Vulkan, or OpenGL where no Vulkan adapter can present. User namespaces for Chromium's sandbox. |
-| Windows | x86_64, ARM64 | Windows 10 or 11 with Direct3D 12 |
+| Linux | x86_64, ARM64 | A Wayland session. A GPU with Vulkan for accelerated dma-buf sharing (or software paint fallback). User namespaces for Chromium's sandbox. |
+| Windows | x86_64, ARM64 | Windows 10 or 11 with Direct3D 11 and DirectComposition |
 | macOS | Apple Silicon | macOS 12 or later |
 
 Not supported: X11 sessions, including XWayland-only setups; Intel Macs; mobile platforms. There is no fallback to another web engine or to windowed Chromium on any platform.
@@ -41,7 +41,7 @@ Sabine talks to the desktop through standard protocols and portals. Features who
 
 | Feature | Linux | Windows | macOS |
 | --- | --- | --- | --- |
-| [Rendering path](/docs/concepts/rendering/) | dma-buf frames, Vulkan | D3D11 frames shared into D3D12, DirectComposition | IOSurface frames, Metal |
+| [Rendering path](/docs/concepts/rendering/) | dma-buf frames, Wayland subsurfaces | D3D11 frames, DirectComposition swapchains | IOSurface frames, Core Animation layers |
 | Software paint fallback | Yes | Yes | Yes |
 | [Glass](/docs/windows/glass-and-effects/) | Blur, on compositors with `ext_background_effect_v1` | Acrylic, plus `Blur`, `Mica`, `MicaAlt` | Under-window material, plus `HudWindow`, `Sidebar` |
 | [Window chrome](/docs/windows/window-chrome/) | Page draws controls | Page draws controls; rounded frameless corners on Windows 11 | System traffic lights over the page |

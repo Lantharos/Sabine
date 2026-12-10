@@ -112,11 +112,6 @@ impl OsrNativeHost {
                     self.browser_exited(event_loop, generation, status);
                     Flow::Continue
                 }
-                #[cfg(target_os = "macos")]
-                OsrHostEvent::RendererStarted(generation, renderer) => {
-                    self.renderer_started(generation, *renderer);
-                    Flow::Continue
-                }
                 #[cfg(target_os = "linux")]
                 OsrHostEvent::SharedRuntimeOpened(generation, opened) => {
                     self.shared_runtime_opened(generation, opened);

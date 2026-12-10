@@ -100,61 +100,31 @@ impl OsrNativeHost {
         let Some(id) = self.overlays.remove_entry(overlay_id) else {
             return;
         };
+        self.software_surfaces
+            .remove(&ImageId::Overlay(Arc::clone(&id)));
         #[cfg(target_os = "linux")]
-        {
-            self.software_surfaces
-                .remove(&ImageId::Overlay(Arc::clone(&id)));
-            if let Some(wayland) = &self.wayland {
-                wayland.hide_layer(crate::osr::host::native::LayerId::Overlay(id));
-            }
+        if let Some(wayland) = &self.wayland {
+            wayland.hide_layer(crate::osr::host::native::LayerId::Overlay(id));
         }
         #[cfg(windows)]
-        {
-            self.software_surfaces
-                .remove(&ImageId::Overlay(Arc::clone(&id)));
-            self.hide_windows_overlay(&id);
-        }
+        self.hide_windows_overlay(&id);
         #[cfg(target_os = "macos")]
-        for renderer in self
-            .renderer
-            .as_mut()
-            .into_iter()
-            .chain(self.parked_renderer.as_mut())
-        {
-            renderer.remove_image(&ImageId::Overlay(Arc::clone(&id)));
-        }
+        self.hide_macos_overlay(&id);
     }
 
     pub(in crate::osr::host) fn clear_overlays(&mut self) {
-        #[cfg(target_os = "linux")]
-        {
-            for id in self.overlays.ids() {
-                self.software_surfaces
-                    .remove(&ImageId::Overlay(Arc::clone(id)));
-                if let Some(wayland) = &self.wayland {
-                    wayland.hide_layer(crate::osr::host::native::LayerId::Overlay(Arc::clone(id)));
-                }
+        for id in self.overlays.ids() {
+            self.software_surfaces
+                .remove(&ImageId::Overlay(Arc::clone(id)));
+            #[cfg(target_os = "linux")]
+            if let Some(wayland) = &self.wayland {
+                wayland.hide_layer(crate::osr::host::native::LayerId::Overlay(Arc::clone(id)));
             }
         }
         #[cfg(windows)]
-        {
-            for id in self.overlays.ids() {
-                self.software_surfaces
-                    .remove(&ImageId::Overlay(Arc::clone(id)));
-            }
-            self.clear_windows_overlays();
-        }
+        self.clear_windows_overlays();
         #[cfg(target_os = "macos")]
-        for renderer in self
-            .renderer
-            .as_mut()
-            .into_iter()
-            .chain(self.parked_renderer.as_mut())
-        {
-            for id in self.overlays.ids() {
-                renderer.remove_image(&ImageId::Overlay(Arc::clone(id)));
-            }
-        }
+        self.clear_macos_overlays();
         self.overlays.clear();
     }
 
@@ -181,7 +151,11 @@ impl OsrNativeHost {
             if inserted {
                 self.sync_wayland_overlay_order();
             }
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(target_os = "macos")]
+            if inserted {
+                self.sync_macos_overlay_order();
+            }
+            #[cfg(windows)]
             let _ = inserted;
         }
     }

@@ -53,11 +53,6 @@ impl Color {
         let [r, g, b, _] = self.to_rgba8();
         format!("0xFF{r:02X}{g:02X}{b:02X}")
     }
-
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub(crate) fn linear_rgb(self) -> [f32; 3] {
-        [self.r, self.g, self.b].map(srgb_to_linear)
-    }
 }
 
 /// A color for each of the desktop's light and dark appearances.
@@ -85,28 +80,14 @@ impl SchemeColor {
     }
 }
 
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn srgb_to_linear(component: f32) -> f32 {
-    let component = component.clamp(0.0, 1.0);
-    if component <= 0.04045 {
-        component / 12.92
-    } else {
-        ((component + 0.055) / 1.055).powf(2.4)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::Color;
 
     #[test]
-    fn rgb8_round_trips_and_converts_to_linear_gpu_values() {
+    fn rgb8_round_trips() {
         let color = Color::rgb8(17, 34, 51);
         assert_eq!(color.to_rgba8(), [17, 34, 51, 255]);
         assert_eq!(color.to_opaque_argb_hex(), "0xFF112233");
-        let linear = color.linear_rgb();
-        assert!(linear[0] < color.r);
-        assert!(linear[1] < color.g);
-        assert!(linear[2] < color.b);
     }
 }

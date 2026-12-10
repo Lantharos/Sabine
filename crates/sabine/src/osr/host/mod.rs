@@ -53,13 +53,7 @@ pub(crate) fn run() -> Result<(), String> {
                 .map_err(|error| error.to_string())
         });
     let failure = host.failure.take();
-    #[cfg(target_os = "macos")]
-    let gpu_starts = host.take_gpu_starts();
     drop(host);
-    #[cfg(target_os = "macos")]
-    for start in gpu_starts {
-        let _ = start.join();
-    }
     ran?;
     failure.map_or(Ok(()), Err)
 }

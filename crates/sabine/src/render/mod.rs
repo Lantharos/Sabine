@@ -3,11 +3,7 @@ mod bgra;
 mod composition;
 pub(crate) mod cpu;
 mod display_list;
-#[cfg(target_os = "macos")]
-mod gpu;
 mod pixel_rect;
-#[cfg(target_os = "macos")]
-mod rect_pipeline;
 pub(crate) mod text;
 
 pub(crate) use bgra::{BgraImage, BgraRect};
@@ -17,10 +13,6 @@ pub use display_list::{
     DisplayCommand, DisplayList, ImageCommand, ImageId, LineCommand, RectCommand,
     RoundedRectCommand, TextAlign, TextCommand, TextFont, TextWeight,
 };
-#[cfg(target_os = "macos")]
-pub(crate) use gpu::ExternalSlot;
-#[cfg(target_os = "macos")]
-pub use gpu::{GpuRenderer, RendererError};
 pub(crate) use pixel_rect::PixelRect;
 pub(crate) use text::load_fonts;
 

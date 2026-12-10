@@ -330,12 +330,10 @@ pub(crate) struct OsrAccelFrame {
     pub sequence: u64,
     pub x: i32,
     pub y: i32,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub format: u32,
     /// Stable identity of the Sabine-owned texture this frame was copied into.
     pub resource_id: u64,
-    /// Producer slot holding that texture; imports are kept per slot.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub resource_slot: u32,
     /// Producer slot released only after the compositor finishes sampling it.
     pub slot_token: u64,
     pub resource: Option<crate::osr::accel::SharedResource>,
