@@ -7,10 +7,6 @@ use sabine_service::{
 use serde::Deserialize;
 use std::{path::PathBuf, process::ExitCode};
 
-/// Exit code returned by `sabine-service dialog failure --reopen` when the
-/// user chose to reopen the app.
-const REOPEN_CODE: u8 = 10;
-
 #[derive(Parser)]
 #[command(
     name = "sabine-service",
@@ -94,8 +90,6 @@ enum DialogCommand {
     Failure {
         title: String,
         error: String,
-        #[arg(long)]
-        reopen: bool,
     },
     Confirm {
         title: String,
@@ -294,22 +288,13 @@ fn run_dialog(command: DialogCommand) -> Result<ExitCode, Box<dyn std::error::Er
             sabine_dialog::show_notice(&title, &message, sabine_icon)?;
             Ok(ExitCode::SUCCESS)
         }
-        DialogCommand::Failure {
-            title,
-            error,
-            reopen,
-        } => {
-            let chosen_reopen = sabine_dialog::show_failure(sabine_dialog::Failure {
+        DialogCommand::Failure { title, error } => {
+            sabine_dialog::show_failure(sabine_dialog::Failure {
                 title: &title,
                 error: &error,
                 icon: sabine_icon,
-                reopen,
             })?;
-            Ok(if chosen_reopen {
-                ExitCode::from(REOPEN_CODE)
-            } else {
-                ExitCode::SUCCESS
-            })
+            Ok(ExitCode::SUCCESS)
         }
         DialogCommand::Confirm {
             title,
@@ -366,7 +351,6 @@ fn run_dialog(command: DialogCommand) -> Result<ExitCode, Box<dyn std::error::Er
                         title: "Sabine setup failed",
                         error: &error,
                         icon: sabine_icon,
-                        reopen: false,
                     });
                     Ok(ExitCode::from(3))
                 }
@@ -375,7 +359,6 @@ fn run_dialog(command: DialogCommand) -> Result<ExitCode, Box<dyn std::error::Er
                         title: "Sabine setup could not continue",
                         error: &error,
                         icon: sabine_icon,
-                        reopen: false,
                     });
                     Ok(ExitCode::FAILURE)
                 }

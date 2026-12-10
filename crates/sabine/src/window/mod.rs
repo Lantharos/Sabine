@@ -37,7 +37,6 @@ pub(crate) use placement::overlay_position;
 pub(crate) use placement::{centered_window_position, remembered_size, screen_share_size};
 pub use style::Color as SabineColor;
 
-use crate::launch::bootstrap::Reopen;
 use crate::{error::SabineResult, host::SabineProcess};
 
 /// Cross-platform Sabine window builder.
@@ -92,11 +91,7 @@ impl SabineWindow {
                     println!("Could not configure the application: {error}");
                     std::process::exit(1);
                 }
-                crate::launch::bootstrap::show_failure(
-                    "The app couldn't start",
-                    &error,
-                    Reopen::Never,
-                );
+                crate::launch::bootstrap::show_failure("The app couldn't start", &error);
                 std::process::exit(1);
             }
         };
@@ -110,7 +105,6 @@ impl SabineWindow {
                         crate::launch::bootstrap::show_failure(
                             &format!("{name} stopped unexpectedly"),
                             &error,
-                            Reopen::Offer,
                         );
                         std::process::exit(1);
                     }
@@ -121,11 +115,7 @@ impl SabineWindow {
             ) => std::process::exit(0),
             Err(crate::SabineError::SetupFailed) => std::process::exit(1),
             Err(error) => {
-                crate::launch::bootstrap::show_failure(
-                    &format!("{name} couldn't open"),
-                    &error,
-                    Reopen::Offer,
-                );
+                crate::launch::bootstrap::show_failure(&format!("{name} couldn't open"), &error);
                 std::process::exit(1);
             }
         }

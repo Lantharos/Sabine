@@ -58,6 +58,4 @@ pub struct Failure<'a> {
     /// The error, shown among the window's details.
     pub error: &'a str,
     pub icon: IconHook,
-    /// Whether to offer opening the app again.
-    pub reopen: bool,
 }

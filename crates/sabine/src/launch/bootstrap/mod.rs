@@ -18,7 +18,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-pub(crate) use failure::{REOPEN_ARG, Reopen, show_failure};
+pub(crate) use failure::show_failure;
 
 /// Runs the mode Sabine started this process in, whose arguments Sabine
 /// wrote itself.
@@ -28,9 +28,6 @@ pub(crate) fn run_from_args(raw_args: &[OsString]) -> bool {
         .any(|arg| arg == crate::updates::APPLY_UPDATE_ARG)
     {
         crate::updates::apply_standalone_update(raw_args);
-    }
-    if let Some(index) = raw_args.iter().position(|arg| arg == REOPEN_ARG) {
-        failure::reopen(&raw_args[index + 1..]);
     }
     false
 }

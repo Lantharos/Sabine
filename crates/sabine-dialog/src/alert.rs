@@ -41,24 +41,12 @@ pub fn show_notice(title: &str, message: &str, _icon: IconHook) -> Result<(), St
 }
 
 /// Says something went wrong, with the error and recent activity from
-/// Sabine's logs among its details, and returns whether people chose to open
-/// the app again.
-pub fn show_failure(failure: Failure) -> Result<bool, String> {
-    let message = if failure.reopen {
-        "Something went wrong. Opening it again usually works."
-    } else {
-        "Something went wrong."
-    };
+/// Sabine's logs among its details.
+pub fn show_failure(failure: Failure) -> Result<(), String> {
+    let message = "Something went wrong.";
     let alert = new_alert(failure.title, message)?;
     let main_thread = MainThreadMarker::from(&*alert);
-    if failure.reopen {
-        alert.addButtonWithTitle(&NSString::from_str("Open Again"));
-        alert
-            .addButtonWithTitle(&NSString::from_str("Close"))
-            .setKeyEquivalent(&NSString::from_str("\u{1b}"));
-    } else {
-        alert.addButtonWithTitle(&NSString::from_str("Close"));
-    }
+    alert.addButtonWithTitle(&NSString::from_str("Dismiss"));
     let show_logs = alert.addButtonWithTitle(&NSString::from_str("Show Logs"));
     let opener = LogsOpener::new(main_thread, alert.clone(), message.to_owned());
     unsafe {
@@ -69,8 +57,8 @@ pub fn show_failure(failure: Failure) -> Result<bool, String> {
         main_thread,
         &diagnostics::details(failure.error),
     )));
-    let chosen = alert.runModal();
-    Ok(failure.reopen && chosen == NSAlertFirstButtonReturn)
+    alert.runModal();
+    Ok(())
 }
 
 /// An alert in front of the other apps, which this process may have no

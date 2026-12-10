@@ -3,7 +3,7 @@ use std::{io, path::PathBuf, process::Stdio};
 use sabine_runtime::background_command;
 use sabine_service::AppUpdater;
 
-use crate::launch::bootstrap::{Reopen, show_failure};
+use crate::launch::bootstrap::show_failure;
 use crate::launch::executable::launch_executable;
 
 pub(crate) const APPLY_UPDATE_ARG: &str = "--sabine-apply-update";
@@ -68,7 +68,6 @@ pub(crate) fn apply_standalone_update(args: &[std::ffi::OsString]) -> ! {
         show_failure(
             "The update couldn't be installed",
             &"the update helper was started without its arguments",
-            Reopen::Never,
         );
         std::process::exit(1);
     };
@@ -76,10 +75,10 @@ pub(crate) fn apply_standalone_update(args: &[std::ffi::OsString]) -> ! {
         sabine_runtime::wait_for_exit(pid);
     }
     if let Err(error) = sabine_service::apply_standalone_update(pending.as_ref(), target.as_ref()) {
-        show_failure("The update couldn't be installed", &error, Reopen::Never);
+        show_failure("The update couldn't be installed", &error);
     }
     if let Err(error) = background_command(target).stdin(Stdio::null()).spawn() {
-        show_failure("The app couldn't start again", &error, Reopen::Never);
+        show_failure("The app couldn't start again", &error);
     }
     std::process::exit(0);
 }

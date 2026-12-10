@@ -71,7 +71,6 @@ pub fn uninstall_with_prompt() -> ServiceResult<()> {
             title: "Sabine couldn't be uninstalled",
             error: &error,
             icon: sabine_icon,
-            reopen: false,
         })
         .map_err(ServiceError::Update)?;
     }
