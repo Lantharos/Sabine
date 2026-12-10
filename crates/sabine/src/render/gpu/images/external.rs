@@ -122,7 +122,7 @@ impl GpuRenderer {
     pub(in crate::render::gpu) fn retire_external_texture(&mut self, id: &ImageId) {
         if let Some(release) = self.external_texture_releases.remove(id) {
             self.queue.on_submitted_work_done(move || drop(release));
-            self.submission_poller.notify();
+            self.shared.submission_poller.notify();
         }
     }
 

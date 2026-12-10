@@ -1,9 +1,15 @@
 use std::{
     collections::HashMap,
     io::{BufRead, Write},
-    sync::{Arc, Mutex, mpsc},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+        mpsc,
+    },
     thread::JoinHandle,
 };
+
+use sabine_platform::{AppearanceWatcher, DisplayWatcher};
 
 use winit::{
     application::ApplicationHandler,
@@ -13,7 +19,7 @@ use winit::{
 };
 
 use super::config::OsrHostConfig;
-use super::native::OsrNativeHost;
+use super::native::{OsrNativeHost, SharedHostServices};
 use super::types::HostControl;
 use crate::bridge::frame::{
     ALL_WINDOWS, Frame, HOST_FORCE_CLOSE_PREFIX, HOST_OPEN_PREFIX, HOST_QUIT_LINE,
@@ -45,7 +51,12 @@ pub(super) struct MultiWindowHost {
     proxy: EventLoopProxy,
     events: mpsc::Receiver<HostProcessEvent>,
     relays: Arc<Mutex<HashMap<u32, ControlRelay>>>,
+    appearance: Arc<AppearanceWatcher>,
+    display_generation: Arc<AtomicU64>,
+    _display_watcher: DisplayWatcher,
     surfaces_ready: bool,
+    #[cfg(target_os = "linux")]
+    display_lost: bool,
     pub(super) failure: Option<String>,
     gpu_starts: Vec<JoinHandle<()>>,
     #[cfg(target_os = "linux")]
@@ -59,6 +70,10 @@ impl MultiWindowHost {
         if let Ok(mut map) = relays.lock() {
             map.insert(first_id, first_relay.clone());
         }
+        let appearance_proxy = proxy.clone();
+        let appearance = Arc::new(AppearanceWatcher::start(move || appearance_proxy.wake_up()));
+        let display_generation = Arc::new(AtomicU64::new(1));
+        let display_watcher = start_display_watcher(Arc::clone(&display_generation), proxy.clone());
         let (host_sender, host_receiver) = mpsc::channel();
         start_parent_reader(host_sender, proxy.clone(), Arc::clone(&relays));
         let (sender, receiver) = mpsc::sync_channel(8);
@@ -68,14 +83,23 @@ impl MultiWindowHost {
             first_relay,
             sender,
             receiver,
-            proxy.clone(),
+            SharedHostServices {
+                proxy: proxy.clone(),
+                appearance: Arc::clone(&appearance),
+                display_generation: Arc::clone(&display_generation),
+            },
         );
         Self {
             windows: vec![first],
             proxy,
             events: host_receiver,
             relays,
+            appearance,
+            display_generation,
+            _display_watcher: display_watcher,
             surfaces_ready: false,
+            #[cfg(target_os = "linux")]
+            display_lost: false,
             failure: None,
             gpu_starts: Vec::new(),
             #[cfg(target_os = "linux")]
@@ -105,7 +129,11 @@ impl MultiWindowHost {
                         relay,
                         sender,
                         receiver,
-                        self.proxy.clone(),
+                        SharedHostServices {
+                            proxy: self.proxy.clone(),
+                            appearance: Arc::clone(&self.appearance),
+                            display_generation: Arc::clone(&self.display_generation),
+                        },
                     );
                     if self.surfaces_ready {
                         host.initialize(event_loop);
@@ -198,6 +226,13 @@ impl MultiWindowHost {
 impl ApplicationHandler for MultiWindowHost {
     fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
         self.surfaces_ready = true;
+        #[cfg(target_os = "linux")]
+        if self.display_lost {
+            self.display_lost = false;
+            self.display_generation.fetch_add(1, Ordering::Release);
+            self._display_watcher =
+                start_display_watcher(Arc::clone(&self.display_generation), self.proxy.clone());
+        }
         for window in &mut self.windows {
             window.initialize(event_loop);
         }
@@ -208,6 +243,7 @@ impl ApplicationHandler for MultiWindowHost {
     #[cfg(target_os = "linux")]
     fn destroy_surfaces(&mut self, _event_loop: &dyn ActiveEventLoop) {
         self.surfaces_ready = false;
+        self.display_lost = true;
         for window in &mut self.windows {
             window.on_destroy_surfaces();
         }
@@ -264,6 +300,13 @@ impl ApplicationHandler for MultiWindowHost {
             event_loop.set_control_flow(soonest.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
         }
     }
+}
+
+fn start_display_watcher(generation: Arc<AtomicU64>, proxy: EventLoopProxy) -> DisplayWatcher {
+    DisplayWatcher::start(move || {
+        generation.fetch_add(1, Ordering::Release);
+        proxy.wake_up();
+    })
 }
 
 /// Reads the initial `SABINE_HOST_OPEN\t<window_id>\t<config_json>` line from

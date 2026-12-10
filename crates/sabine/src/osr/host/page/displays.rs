@@ -1,50 +1,40 @@
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 
-use sabine_platform::{Display, DisplayWatcher};
-use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
+use sabine_platform::Display;
+use winit::event_loop::ActiveEventLoop;
 
 use super::BridgeRequest;
 use crate::osr::host::native::OsrNativeHost;
 use crate::window::DISPLAYS_LINE;
 
-/// The displays connected to the computer, read again whenever the desktop
-/// says they changed.
+/// The displays connected to the computer, read again whenever the shared
+/// host watcher bumps its generation counter.
 pub(in crate::osr::host) struct Displays {
     current: Vec<Display>,
-    changed: Arc<AtomicBool>,
-    _watcher: DisplayWatcher,
+    seen_generation: u64,
+    generation: Arc<AtomicU64>,
 }
 
 impl Displays {
-    pub(in crate::osr::host) fn watch(proxy: EventLoopProxy) -> Self {
-        let changed = Arc::new(AtomicBool::new(true));
-        let watched = Arc::clone(&changed);
-        let watcher = DisplayWatcher::start(move || {
-            watched.store(true, Ordering::Release);
-            proxy.wake_up();
-        });
+    pub(in crate::osr::host) fn new(generation: Arc<AtomicU64>) -> Self {
         Self {
             current: Vec::new(),
-            changed,
-            _watcher: watcher,
+            seen_generation: 0,
+            generation,
         }
     }
 }
 
 impl OsrNativeHost {
-    /// Watches the displays of the compositor that took over the display.
-    #[cfg(target_os = "linux")]
-    pub(in crate::osr::host) fn watch_new_displays(&mut self) {
-        self.displays = Displays::watch(self.proxy.clone());
-    }
-
     /// Reads the displays again once the desktop said they changed, and tells
     /// the page and the app when they did.
     pub(in crate::osr::host) fn refresh_displays(&mut self, event_loop: &dyn ActiveEventLoop) {
-        if !self.displays.changed.swap(false, Ordering::Acquire) {
+        let generation = self.displays.generation.load(Ordering::Acquire);
+        if self.displays.seen_generation == generation {
             return;
         }
+        self.displays.seen_generation = generation;
         let displays = sabine_platform::displays(event_loop);
         if displays == self.displays.current {
             return;

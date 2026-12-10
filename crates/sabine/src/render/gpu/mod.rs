@@ -15,7 +15,7 @@ mod surface;
 pub(crate) use draw::load_fonts;
 pub(crate) use images::ExternalSlot;
 
-use device::{health, instance, retirement};
+use device::{SharedGpu, health, instance, retirement};
 use draw::Pipelines;
 use draw::geometry::{Draw, FrameGeometry};
 use draw::text::TextRendererState;
@@ -58,13 +58,15 @@ pub struct GpuRenderer {
     external_imports: HashMap<ImageId, Vec<images::ImportedTexture>>,
     #[cfg(target_os = "linux")]
     producer_waits: Option<device::ProducerWaits>,
-    submission_poller: retirement::SubmissionPoller,
     #[cfg(windows)]
     software_adapter: bool,
     scale_factor: f32,
     #[cfg(target_os = "macos")]
     present_modes: Vec<wgpu::PresentMode>,
     surface_alpha_is_opaque: bool,
+    /// Declared last so per-window GPU resources drop before the shared device
+    /// and its retirement poller tear down when the last window closes.
+    shared: Arc<SharedGpu>,
 }
 
 pub(super) struct CachedTexture {
@@ -112,27 +114,51 @@ impl GpuRenderer {
         transparent: bool,
         wake: impl Fn() + Send + Sync + 'static,
     ) -> Result<Self, RendererError> {
-        let connection = instance::connect(&source, connecting).await?;
-        Self::connected(window, source, connection, transparent, wake).await
-    }
-
-    async fn connected(
-        window: Arc<dyn Window>,
-        source: instance::SurfaceSource,
-        instance::GpuConnection {
+        if connecting.afresh {
+            SharedGpu::clear();
+        } else if let Some(shared) = SharedGpu::current() {
+            #[cfg(target_os = "macos")]
+            {
+                let capabilities = connecting.surface.get_capabilities(&shared.adapter);
+                if !capabilities.formats.is_empty() {
+                    return Self::with_shared(
+                        window,
+                        source,
+                        connecting.surface,
+                        shared,
+                        transparent,
+                    );
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            if let Ok(surface) = source.create(&shared.instance) {
+                let capabilities = surface.get_capabilities(&shared.adapter);
+                if !capabilities.formats.is_empty() {
+                    return Self::with_shared(window, source, surface, shared, transparent);
+                }
+            }
+        }
+        let instance::GpuConnection {
             instance,
             surface,
             adapter,
-        }: instance::GpuConnection,
-        transparent: bool,
-        wake: impl Fn() + Send + Sync + 'static,
-    ) -> Result<Self, RendererError> {
-        let size = window.surface_size();
+        } = instance::connect(&source, connecting).await?;
         let (device, queue) = request_device(&adapter).await?;
-
         let health = health::DeviceHealth::watch(&device, wake);
         let submission_poller = retirement::SubmissionPoller::new(&device, &queue, health.clone())?;
-        let capabilities = surface.get_capabilities(&adapter);
+        let shared = SharedGpu::new(instance, adapter, device, queue, health, submission_poller);
+        Self::with_shared(window, source, surface, shared, transparent)
+    }
+
+    fn with_shared(
+        window: Arc<dyn Window>,
+        source: instance::SurfaceSource,
+        surface: wgpu::Surface<'static>,
+        shared: Arc<SharedGpu>,
+        transparent: bool,
+    ) -> Result<Self, RendererError> {
+        let size = window.surface_size();
+        let capabilities = surface.get_capabilities(&shared.adapter);
         let format = capabilities
             .formats
             .iter()
@@ -151,7 +177,7 @@ impl GpuRenderer {
             let presentation = "DirectComposition";
             #[cfg(not(target_os = "windows"))]
             let presentation = "native";
-            let adapter_info = adapter.get_info();
+            let adapter_info = shared.adapter.get_info();
             eprintln!(
                 "Sabine GPU: adapter={:?} type={:?} backend={:?} driver={:?} presentation={presentation} surface alpha={alpha_mode:?} transparent={transparent}",
                 adapter_info.name,
@@ -173,12 +199,20 @@ impl GpuRenderer {
         };
         let scale_factor = window.scale_factor() as f32;
         let mut target = WindowTarget::new(window, source, surface);
-        target.configure(&device, &surface_config);
+        target.configure(&shared.device, &surface_config);
+        let shared_pipelines = shared.pipelines(format);
         let pipelines = Pipelines::new(
-            &device,
-            format,
+            &shared.device,
+            shared_pipelines,
             [surface_config.width as f32, surface_config.height as f32],
         );
+
+        let instance = shared.instance.clone();
+        let health = Arc::clone(&shared.health);
+        let device = shared.device.clone();
+        let queue = shared.queue.clone();
+        #[cfg(windows)]
+        let software_adapter = shared.software_adapter;
 
         Ok(Self {
             instance,
@@ -196,14 +230,14 @@ impl GpuRenderer {
             texture_cache: HashMap::new(),
             external_texture_releases: HashMap::new(),
             external_imports: HashMap::new(),
-            submission_poller,
             #[cfg(windows)]
-            software_adapter: adapter.get_info().device_type == wgpu::DeviceType::Cpu,
+            software_adapter,
             scale_factor,
             #[cfg(target_os = "macos")]
             present_modes: capabilities.present_modes,
             surface_alpha_is_opaque,
             target: Some(target),
+            shared,
         })
     }
 
@@ -369,7 +403,7 @@ impl GpuRenderer {
                         let Some(vertex_buffer) = &image_vertex_buffer else {
                             continue;
                         };
-                        pass.set_pipeline(&self.pipelines.image);
+                        pass.set_pipeline(self.pipelines.image());
                         pass.set_bind_group(1, &image.bind_group, &[]);
                         pass.set_vertex_buffer(0, vertex_buffer.slice(..));
                         pass.draw(image.vertices.clone(), 0..1);
@@ -391,7 +425,7 @@ impl GpuRenderer {
             .as_mut()
             .is_some_and(device::ProducerWaits::submitted)
         {
-            self.submission_poller.notify();
+            self.shared.submission_poller.notify();
         }
         self.present(frame);
         if let Some(text) = &mut self.text {
@@ -429,6 +463,6 @@ impl Drop for GpuRenderer {
         }
         let releases = std::mem::take(&mut self.external_texture_releases);
         self.queue.on_submitted_work_done(move || drop(releases));
-        self.submission_poller.notify();
+        self.shared.submission_poller.notify();
     }
 }

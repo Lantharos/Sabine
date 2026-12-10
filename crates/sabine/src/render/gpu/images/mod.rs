@@ -46,7 +46,7 @@ impl GpuRenderer {
             .collect::<Vec<_>>();
         if !releases.is_empty() {
             self.queue.on_submitted_work_done(move || drop(releases));
-            self.submission_poller.notify();
+            self.shared.submission_poller.notify();
         }
         self.external_imports.clear();
         self.texture_cache.clear();

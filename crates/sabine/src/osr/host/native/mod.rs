@@ -16,7 +16,7 @@ use std::{
     cell::Cell,
     collections::{BTreeSet, VecDeque},
     io::Write,
-    sync::{Arc, mpsc},
+    sync::{Arc, atomic::AtomicU64, mpsc},
     time::Instant,
 };
 
@@ -196,7 +196,7 @@ pub(super) struct OsrNativeHost {
     #[cfg(target_os = "linux")]
     pub(super) memory: Option<crate::window::restore::WindowMemory>,
     pub(super) title: super::lifecycle::controls::WindowTitle,
-    pub(super) appearance: sabine_platform::AppearanceWatcher,
+    pub(super) appearance: Arc<sabine_platform::AppearanceWatcher>,
     pub(super) published_appearance: Option<(sabine_platform::Appearance, BackdropMaterial)>,
     pub(super) displays: super::page::Displays,
     pub(super) notifier: Option<sabine_platform::Notifier>,
@@ -209,6 +209,12 @@ pub(super) struct OsrNativeHost {
     pub(super) accelerated_launch: bool,
 }
 
+pub(super) struct SharedHostServices {
+    pub(super) proxy: EventLoopProxy,
+    pub(super) appearance: Arc<sabine_platform::AppearanceWatcher>,
+    pub(super) display_generation: Arc<AtomicU64>,
+}
+
 impl OsrNativeHost {
     pub(super) fn new(
         window_id: u32,
@@ -216,8 +222,13 @@ impl OsrNativeHost {
         relay: ControlRelay,
         sender: mpsc::SyncSender<OsrHostEvent>,
         receiver: mpsc::Receiver<OsrHostEvent>,
-        proxy: EventLoopProxy,
+        shared: SharedHostServices,
     ) -> Self {
+        let SharedHostServices {
+            proxy,
+            appearance,
+            display_generation,
+        } = shared;
         #[cfg(target_os = "linux")]
         let memory = crate::osr::host::page::window_memory(&config);
         let input_latency = super::input::InputLatency::traced(&config);
@@ -238,9 +249,8 @@ impl OsrNativeHost {
         } else {
             LifecycleState::Suspended
         };
-        let appearance_proxy = proxy.clone();
         let title = super::lifecycle::controls::WindowTitle::new(Arc::clone(&config.title));
-        let displays = super::page::Displays::watch(proxy.clone());
+        let displays = super::page::Displays::new(display_generation);
         Self {
             window_id,
             closed: false,
@@ -370,9 +380,7 @@ impl OsrNativeHost {
             memory,
             title,
             displays,
-            appearance: sabine_platform::AppearanceWatcher::start(move || {
-                appearance_proxy.wake_up()
-            }),
+            appearance,
             published_appearance: None,
             notifier: None,
             #[cfg(target_os = "windows")]

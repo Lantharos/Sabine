@@ -70,11 +70,10 @@ static INSTANCE: Mutex<Option<wgpu::Instance>> = Mutex::new(None);
 /// from any thread.
 pub(in crate::render::gpu) struct Connecting {
     #[cfg(target_os = "macos")]
-    instance: wgpu::Instance,
+    pub(in crate::render::gpu) instance: wgpu::Instance,
     #[cfg(target_os = "macos")]
-    surface: wgpu::Surface<'static>,
-    #[cfg(not(target_os = "macos"))]
-    afresh: bool,
+    pub(in crate::render::gpu) surface: wgpu::Surface<'static>,
+    pub(in crate::render::gpu) afresh: bool,
 }
 
 /// Prepares to connect through the instance earlier windows of this process
@@ -94,7 +93,11 @@ pub(in crate::render::gpu) fn prepare(
         .clone();
     drop(shared);
     let surface = source.create(&instance)?;
-    Ok(Connecting { instance, surface })
+    Ok(Connecting {
+        instance,
+        surface,
+        afresh,
+    })
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -108,7 +111,9 @@ pub(in crate::render::gpu) fn prepare(
 #[cfg(target_os = "macos")]
 pub(in crate::render::gpu) async fn connect(
     _source: &SurfaceSource,
-    Connecting { instance, surface }: Connecting,
+    Connecting {
+        instance, surface, ..
+    }: Connecting,
 ) -> Result<GpuConnection, RendererError> {
     adapter_for(instance, surface).await
 }

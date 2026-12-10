@@ -49,7 +49,7 @@ impl GpuRenderer {
             .map_async(wgpu::MapMode::Read, move |result| {
                 done(result.ok().and_then(|()| readback.finish()));
             });
-        self.submission_poller.notify();
+        self.shared.submission_poller.notify();
     }
 
     fn start_readback(&mut self, id: &ImageId) -> Option<Readback> {
