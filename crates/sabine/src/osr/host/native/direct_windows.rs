@@ -2,10 +2,12 @@
 //
 // Normal page frames present straight into the browser host's own
 // DirectComposition swapchain visual sitting above `page`. When an overlay,
-// tooltip, popup, sheet, media hole, or splash needs `wgpu` composition,
-// the window asks the browser for a shared-texture frame, draws `page` once
-// with it, and clears the direct visual in the commit that follows so the
-// transition never flickers.
+// tooltip, popup, sheet, or splash needs `wgpu` composition, the window asks
+// the browser for a shared-texture frame, draws `page` once with it, and clears
+// the direct visual in the commit that follows so the transition never
+// flickers. Native media visuals sit beneath `page`, which draws any rounded
+// cutout through `opaque_rects` while `direct` keeps presenting the page
+// directly above it.
 
 use std::sync::Arc;
 
@@ -114,7 +116,6 @@ impl OsrNativeHost {
             && self.popup_menu.is_none()
             && self.permission_prompt.is_none()
             && !self.sheets.is_open()
-            && self.media.holes().next().is_none()
             && self.loading.is_none_or(|loading| !loading.splash_shown())
             && self.loading_fade.is_none()
             && !self.holds_last_frame()

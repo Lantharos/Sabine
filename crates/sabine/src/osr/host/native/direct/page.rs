@@ -114,15 +114,15 @@ impl OsrNativeHost {
         }
     }
 
-    /// Whether the window draws nothing over or around the page but its
-    /// backdrop, so the page can stay in its subsurface.
+    /// Whether the window draws nothing over the page, so the page can stay
+    /// in its subsurface (the window's own surface still paints backdrop,
+    /// opaque regions, and media cutouts beneath it).
     fn page_stays_direct(&self) -> bool {
         self.overlays.is_empty()
             && self.tooltip.as_ref().is_none_or(|tooltip| !tooltip.shown)
             && self.popup_menu.is_none()
             && self.permission_prompt.is_none()
             && !self.sheets.is_open()
-            && self.media.holes().next().is_none()
             && self.loading.is_none_or(|loading| !loading.splash_shown())
             && self.loading_fade.is_none()
             && !self.holds_last_frame()
