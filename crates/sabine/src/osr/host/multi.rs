@@ -153,7 +153,7 @@ impl MultiWindowHost {
                     if window_id == ALL_WINDOWS {
                         let count = self.windows.len();
                         let mut controls = Some(control);
-                        for index in 0..count {
+                        for (index, window) in self.windows.iter_mut().enumerate() {
                             let Some(control) = (if index + 1 == count {
                                 controls.take()
                             } else {
@@ -161,7 +161,7 @@ impl MultiWindowHost {
                             }) else {
                                 break;
                             };
-                            let _ = self.windows[index].apply_host_control(event_loop, control);
+                            let _ = window.apply_host_control(event_loop, control);
                         }
                     } else if let Some(window) = self
                         .windows
