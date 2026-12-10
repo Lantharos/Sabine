@@ -6,7 +6,15 @@ use crate::osr::host::native::OsrNativeHost;
 impl OsrNativeHost {
     pub(in crate::osr::host) fn surface_resized(&mut self, size: PhysicalSize<u32>) {
         self.sync_active_frame_rate();
-        let minimized = size.width == 0 || size.height == 0;
+        // A minimized window on Windows keeps a client area of its caption
+        // bar's size (160x28) when its frame is drawn by the app, not 0x0.
+        let minimized = size.width == 0
+            || size.height == 0
+            || (cfg!(windows)
+                && self
+                    .window
+                    .as_ref()
+                    .is_some_and(|window| window.is_minimized() == Some(true)));
         #[cfg(windows)]
         self.set_occluded(minimized || self.cloaking.cloaked());
         if minimized {
