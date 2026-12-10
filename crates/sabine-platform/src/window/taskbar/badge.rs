@@ -39,8 +39,11 @@ fn label_coverage(size: i32, label: &str) -> Option<Vec<u8>> {
     let mut text = label.encode_utf16().collect::<Vec<_>>();
     unsafe {
         let dc = CreateCompatibleDC(None);
-        let (bitmap, bits) = bitmap(Some(dc), size)?;
-        let previous = SelectObject(dc, bitmap.into());
+        let Some((bitmap, bits)) = bitmap(Some(dc), size) else {
+            let _ = DeleteDC(dc);
+            return None;
+        };
+        let previous_bitmap = SelectObject(dc, bitmap.into());
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, COLORREF(0x00ff_ffff));
         let font = fitted_font(dc, size, &text);
@@ -62,18 +65,25 @@ fn label_coverage(size: i32, label: &str) -> Option<Vec<u8>> {
             .iter()
             .map(|pixel| pixel[1])
             .collect();
-        SelectObject(dc, previous);
-        if let Some(font) = font {
+        if let Some((font, previous_font)) = font {
+            SelectObject(dc, previous_font);
             let _ = DeleteObject(font.into());
         }
+        SelectObject(dc, previous_bitmap);
         let _ = DeleteObject(bitmap.into());
         let _ = DeleteDC(dc);
         Some(coverage)
     }
 }
 
-/// The largest bold Segoe UI the label fits the disc in, left selected.
-unsafe fn fitted_font(dc: HDC, size: i32, text: &[u16]) -> Option<HFONT> {
+/// The largest bold Segoe UI the label fits the disc in, left selected along
+/// with the previously selected GDI object so the caller can restore it before
+/// deleting the font.
+unsafe fn fitted_font(
+    dc: HDC,
+    size: i32,
+    text: &[u16],
+) -> Option<(HFONT, windows::Win32::Graphics::Gdi::HGDIOBJ)> {
     let widest = size * 9 / 10;
     (size / 3..=size * 3 / 4).rev().find_map(|height| unsafe {
         let font = CreateFontW(
@@ -96,7 +106,7 @@ unsafe fn fitted_font(dc: HDC, size: i32, text: &[u16]) -> Option<HFONT> {
         let mut extent = SIZE::default();
         let _ = GetTextExtentPoint32W(dc, text, &mut extent);
         if extent.cx <= widest || height == size / 3 {
-            return Some(font);
+            return Some((font, previous));
         }
         SelectObject(dc, previous);
         let _ = DeleteObject(font.into());

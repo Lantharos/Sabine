@@ -98,7 +98,7 @@ mod platform {
         async fn connect(requester: &'a Requester) -> zbus::Result<Self> {
             let connection = Connection::session().await?;
             if let Some(app_id) = &requester.app_id {
-                portal::register_host_app(&connection, app_id).await?;
+                let _ = portal::register_host_app(&connection, app_id).await;
             }
             Ok(Self {
                 proxy: portal::proxy(&connection, OPEN_URI).await?,

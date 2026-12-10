@@ -54,6 +54,9 @@ impl OsrNativeHost {
             .pane
             .as_ref()
             .is_some_and(|pane| pane.send(show).is_ok());
+        if !sent {
+            self.touch_keyboard.pane = None;
+        }
         self.touch_keyboard.shown = show && sent;
     }
 }
@@ -65,12 +68,14 @@ fn start_input_pane(window: isize) -> mpsc::Sender<bool> {
     let started = std::thread::Builder::new()
         .name("sabine-touch-keyboard".to_string())
         .spawn(move || {
-            let pane = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }
-                .ok()
-                .and_then(|()| windows_core::factory::<InputPane, IInputPaneInterop>())
-                .and_then(|interop| unsafe {
+            let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
+            let pane = if initialized {
+                windows_core::factory::<InputPane, IInputPaneInterop>().and_then(|interop| unsafe {
                     interop.GetForWindow::<InputPane>(HWND(window as _))
-                });
+                })
+            } else {
+                Err(windows_core::Error::from_thread())
+            };
             let pane = match pane {
                 Ok(pane) => pane,
                 Err(error) => {
@@ -78,6 +83,9 @@ fn start_input_pane(window: isize) -> mpsc::Sender<bool> {
                         "input",
                         format!("the touch keyboard is unavailable: {error}"),
                     );
+                    if initialized {
+                        unsafe { windows::Win32::System::Com::CoUninitialize() };
+                    }
                     return;
                 }
             };
@@ -90,6 +98,8 @@ fn start_input_pane(window: isize) -> mpsc::Sender<bool> {
                     );
                 }
             }
+            drop(pane);
+            unsafe { windows::Win32::System::Com::CoUninitialize() };
         });
     if let Err(error) = started {
         sabine_runtime::report_error(

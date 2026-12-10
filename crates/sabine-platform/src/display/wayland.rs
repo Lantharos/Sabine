@@ -1,7 +1,13 @@
+use std::collections::HashMap;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 use std::thread;
 use std::time::Duration;
 
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
+use wayland_client::protocol::wl_callback::WlCallback;
 use wayland_client::protocol::wl_output::{self, WlOutput};
 use wayland_client::protocol::wl_registry::{self, WlRegistry};
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle, delegate_noop};
@@ -17,25 +23,69 @@ const SETTLE: Duration = Duration::from_millis(100);
 const OUTPUT_VERSION: u32 = 4;
 
 /// Wakes the window whenever the compositor adds, removes or changes an
-/// output, over a connection of its own that ends with the compositor.
-pub struct DisplayWatcher;
+/// output, over a connection of its own that ends when dropped.
+pub struct DisplayWatcher {
+    stopped: Arc<AtomicBool>,
+    wake_stop: Option<(Connection, QueueHandle<Outputs>)>,
+    thread: Option<thread::JoinHandle<()>>,
+}
 
 impl DisplayWatcher {
     pub fn start(wake: impl Fn() + Send + Sync + 'static) -> Self {
-        thread::spawn(move || {
-            let _ = watch(&wake);
-        });
-        Self
+        let stopped = Arc::new(AtomicBool::new(false));
+        let Ok(connection) = Connection::connect_to_env() else {
+            return Self {
+                stopped,
+                wake_stop: None,
+                thread: None,
+            };
+        };
+        let Ok((globals, queue)) = registry_queue_init::<Outputs>(&connection) else {
+            return Self {
+                stopped,
+                wake_stop: None,
+                thread: None,
+            };
+        };
+        let wake_stop = Some((connection.clone(), queue.handle()));
+        let thread_stopped = Arc::clone(&stopped);
+        let thread = thread::Builder::new()
+            .name("sabine-displays".into())
+            .spawn(move || {
+                let _ = watch(globals, queue, &thread_stopped, &wake);
+            })
+            .ok();
+        Self {
+            stopped,
+            wake_stop,
+            thread,
+        }
     }
 }
 
-fn watch(wake: &impl Fn()) -> Result<(), String> {
-    let connection = Connection::connect_to_env().map_err(|error| error.to_string())?;
-    let (globals, mut queue) =
-        registry_queue_init::<Outputs>(&connection).map_err(|error| error.to_string())?;
+impl Drop for DisplayWatcher {
+    fn drop(&mut self) {
+        self.stopped.store(true, Ordering::Release);
+        if let Some((connection, handle)) = self.wake_stop.take() {
+            let _ = connection.display().sync(&handle, ());
+            let _ = connection.flush();
+        }
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+fn watch(
+    globals: wayland_client::globals::GlobalList,
+    mut queue: wayland_client::EventQueue<Outputs>,
+    stopped: &AtomicBool,
+    wake: &impl Fn(),
+) -> Result<(), String> {
     let handle = queue.handle();
     let mut outputs = Outputs {
         manager: globals.bind(&handle, 1..=3, ()).ok(),
+        bound: HashMap::new(),
         changed: false,
     };
     for global in globals.contents().clone_list() {
@@ -43,12 +93,22 @@ fn watch(wake: &impl Fn()) -> Result<(), String> {
             outputs.watch(globals.registry(), global.name, global.version, &handle);
         }
     }
-    loop {
+    queue
+        .roundtrip(&mut outputs)
+        .map_err(|error| error.to_string())?;
+    outputs.changed = false;
+    while !stopped.load(Ordering::Acquire) {
         queue
             .blocking_dispatch(&mut outputs)
             .map_err(|error| error.to_string())?;
+        if stopped.load(Ordering::Acquire) {
+            break;
+        }
         if outputs.changed {
             thread::sleep(SETTLE);
+            if stopped.load(Ordering::Acquire) {
+                break;
+            }
             queue
                 .roundtrip(&mut outputs)
                 .map_err(|error| error.to_string())?;
@@ -56,6 +116,8 @@ fn watch(wake: &impl Fn()) -> Result<(), String> {
             wake();
         }
     }
+    outputs.destroy_all();
+    Ok(())
 }
 
 pub(super) fn rects(monitor: &MonitorHandle) -> Option<(DisplayRect, Option<DisplayRect>)> {
@@ -74,6 +136,7 @@ pub(super) fn rects(monitor: &MonitorHandle) -> Option<(DisplayRect, Option<Disp
 
 struct Outputs {
     manager: Option<ZxdgOutputManagerV1>,
+    bound: HashMap<u32, (WlOutput, Option<ZxdgOutputV1>)>,
     changed: bool,
 }
 
@@ -86,10 +149,45 @@ impl Outputs {
         handle: &QueueHandle<Self>,
     ) {
         let output = registry.bind::<WlOutput, _, _>(name, version.min(OUTPUT_VERSION), handle, ());
-        if let Some(manager) = &self.manager {
-            manager.get_xdg_output(&output, handle, ());
+        let xdg = self
+            .manager
+            .as_ref()
+            .map(|manager| manager.get_xdg_output(&output, handle, ()));
+        if let Some((old_output, old_xdg)) = self.bound.insert(name, (output, xdg)) {
+            if let Some(old_xdg) = old_xdg {
+                old_xdg.destroy();
+            }
+            if old_output.version() >= 3 {
+                old_output.release();
+            }
         }
         self.changed = true;
+    }
+
+    fn remove(&mut self, name: u32) {
+        if let Some((output, xdg)) = self.bound.remove(&name) {
+            if let Some(xdg) = xdg {
+                xdg.destroy();
+            }
+            if output.version() >= 3 {
+                output.release();
+            }
+            self.changed = true;
+        }
+    }
+
+    fn destroy_all(&mut self) {
+        for (_, (output, xdg)) in self.bound.drain() {
+            if let Some(xdg) = xdg {
+                xdg.destroy();
+            }
+            if output.version() >= 3 {
+                output.release();
+            }
+        }
+        if let Some(manager) = self.manager.take() {
+            manager.destroy();
+        }
     }
 }
 
@@ -110,7 +208,7 @@ impl Dispatch<WlRegistry, GlobalListContents> for Outputs {
             } if interface == WlOutput::interface().name => {
                 outputs.watch(registry, name, version, handle);
             }
-            wl_registry::Event::GlobalRemove { .. } => outputs.changed = true,
+            wl_registry::Event::GlobalRemove { name } => outputs.remove(name),
             _ => {}
         }
     }
@@ -147,3 +245,4 @@ impl Dispatch<ZxdgOutputV1, ()> for Outputs {
 }
 
 delegate_noop!(Outputs: ignore ZxdgOutputManagerV1);
+delegate_noop!(Outputs: ignore WlCallback);

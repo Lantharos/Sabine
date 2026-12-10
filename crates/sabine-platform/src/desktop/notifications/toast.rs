@@ -108,10 +108,14 @@ impl Backend {
                 },
             ))
             .map_err(|error| error.to_string())?;
-        if let Some(previous) = self.shown.lock().insert(id, toast.clone()) {
+        if let Some(previous) = self.shown.lock().insert(id.clone(), toast.clone()) {
             let _ = notifier.Hide(&previous);
         }
-        notifier.Show(&toast).map_err(|error| error.to_string())
+        if let Err(error) = notifier.Show(&toast) {
+            self.shown.forget(&id, Some(&toast));
+            return Err(error.to_string());
+        }
+        Ok(())
     }
 }
 

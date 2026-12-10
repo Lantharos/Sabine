@@ -327,6 +327,9 @@ impl Drop for State {
         self.dmabuf.destroy();
         self.viewporter.destroy();
         self.subcompositor.destroy();
+        if let Some(backend) = wayland_client::Proxy::backend(&self.surface).upgrade() {
+            let _ = backend.flush();
+        }
     }
 }
 

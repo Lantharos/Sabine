@@ -11,6 +11,7 @@ impl OsrNativeHost {
         crate::osr::host::trace_host(&self.config, "display.lost");
         self.display_lost = true;
         self.drop_presented_window();
+        self.closing_pages.clear();
         self.media.disconnect();
         self.clipboard = None;
         self.input_panel = InputPanelState::Unconnected;

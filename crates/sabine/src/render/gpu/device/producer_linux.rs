@@ -173,7 +173,11 @@ impl ProducerWaits {
         }
         let _ = fence.into_raw_fd();
         if let Some(hal_queue) = unsafe { self.queue.as_hal::<Vulkan>() } {
-            hal_queue.add_wait_semaphore(semaphore, None, vk::PipelineStageFlags::FRAGMENT_SHADER);
+            hal_queue.add_wait_semaphore(
+                semaphore,
+                None,
+                vk::PipelineStageFlags::FRAGMENT_SHADER | vk::PipelineStageFlags::TRANSFER,
+            );
         }
         self.staged.push(semaphore);
     }

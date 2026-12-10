@@ -110,6 +110,7 @@ impl State {
         {
             buffer.release = None;
         }
+        self.forget_retired_buffers();
     }
 }
 

@@ -5,6 +5,7 @@
 use std::ffi::c_void;
 use std::ptr::NonNull;
 
+use dispatch2::DispatchQueue;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_core_foundation::{CFRetained, CFRunLoop, CFRunLoopSource, kCFRunLoopDefaultMode};
@@ -50,10 +51,31 @@ impl Sources {
 
 impl Drop for Sources {
     fn drop(&mut self) {
-        if let Some(source) = self.source.take() {
-            source.invalidate();
+        let source = self
+            .source
+            .take()
+            .map(|source| CFRetained::into_raw(source).as_ptr() as usize);
+        let reporter = self.reporter as usize;
+        // Invalidate and free on the main run loop so an in-flight IOKit
+        // callback cannot race with freeing the reporter.
+        let cleanup = move || {
+            if let Some(source) = source.and_then(|ptr| NonNull::new(ptr as *mut CFRunLoopSource)) {
+                let source = unsafe { CFRetained::from_raw(source) };
+                source.invalidate();
+            }
+            drop(unsafe { Box::from_raw(reporter as *mut Reporter) });
+        };
+        let on_main = match (CFRunLoop::current(), CFRunLoop::main()) {
+            (Some(current), Some(main)) => {
+                std::ptr::eq(CFRetained::as_ptr(&current), CFRetained::as_ptr(&main))
+            }
+            _ => false,
+        };
+        if on_main {
+            cleanup();
+        } else {
+            DispatchQueue::main().exec_async(cleanup);
         }
-        drop(unsafe { Box::from_raw(self.reporter) });
     }
 }
 

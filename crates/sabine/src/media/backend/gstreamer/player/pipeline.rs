@@ -64,6 +64,9 @@ impl Pipeline {
             let mixer = match mixing.then(|| make(gst, c"audiomixer")).transpose() {
                 Ok(mixer) => mixer.map(|element| Mixer::new(gst, element)),
                 Err(error) => {
+                    if !pictures.is_null() {
+                        (gst.gst_object_unref)(pictures);
+                    }
                     (gst.gst_object_unref)(playbin);
                     return Err(error);
                 }

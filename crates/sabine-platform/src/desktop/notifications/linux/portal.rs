@@ -51,10 +51,8 @@ impl Portal {
         if !notification.body.is_empty() {
             shown.insert("body", Variant::from(notification.body.as_str()));
         }
-        if let Some(icon) = notification
-            .icon
-            .as_deref()
-            .and_then(|path| std::fs::read(path).ok())
+        if let Some(path) = notification.icon.clone()
+            && let Ok(Ok(icon)) = tokio::task::spawn_blocking(move || std::fs::read(path)).await
         {
             shown.insert("icon", Variant::from(("bytes", Variant::from(icon))));
         }
@@ -83,7 +81,15 @@ impl Portal {
             .call::<_, _, ()>("AddNotification", &(notification.id.as_str(), shown))
             .await
             .map_err(|error| error.to_string())?;
-        self.buttons().insert(notification.id, ids);
+        {
+            let mut buttons = self.buttons();
+            // The portal never reports passive dismissals, so bound the map
+            // to keep long-running apps from growing it forever.
+            if buttons.len() >= 256 && !buttons.contains_key(&notification.id) {
+                buttons.clear();
+            }
+            buttons.insert(notification.id, ids);
+        }
         Ok(())
     }
 
@@ -117,20 +123,22 @@ impl Portal {
                 reply,
             } = Parameter::read(parameter);
             let event = if name == DEFAULT_ACTION {
+                self.buttons().remove(&id);
                 Some(NotificationEvent::Clicked {
                     id,
                     activation_token,
                 })
             } else {
-                name.strip_prefix(BUTTON_ACTION)
+                let action = name
+                    .strip_prefix(BUTTON_ACTION)
                     .and_then(|place| place.parse::<usize>().ok())
-                    .and_then(|place| self.buttons().get(&id)?.get(place).cloned())
-                    .map(|action| NotificationEvent::Action {
-                        id,
-                        action,
-                        reply,
-                        activation_token,
-                    })
+                    .and_then(|place| self.buttons().remove(&id)?.get(place).cloned());
+                action.map(|action| NotificationEvent::Action {
+                    id,
+                    action,
+                    reply,
+                    activation_token,
+                })
             };
             if let Some(event) = event {
                 events(event);

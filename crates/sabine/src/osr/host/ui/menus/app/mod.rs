@@ -43,6 +43,13 @@ pub(in crate::osr::host) struct Menus {
     native: Option<windows::MenuBar>,
 }
 
+impl Menus {
+    #[cfg(windows)]
+    pub(in crate::osr::host) fn detach_window(&mut self) {
+        self.native = None;
+    }
+}
+
 impl OsrNativeHost {
     pub(in crate::osr::host) fn set_app_menu(&mut self, items: Vec<MenuItem>) {
         self.menus.bar = items;

@@ -16,7 +16,7 @@ impl OsrNativeHost {
     /// Answers a page asking for a picture of a guest once the guest's frame
     /// is back from the GPU, without holding up the window meanwhile.
     pub(in crate::osr::host) fn capture_guest(
-        &self,
+        &mut self,
         browser_id: &str,
         request_id: &str,
         guest_id: &str,
@@ -31,14 +31,15 @@ impl OsrNativeHost {
         };
         let Some((renderer, (id, _))) = self
             .renderer
-            .as_ref()
+            .as_mut()
             .zip(self.overlays.get_key_value(guest_id))
         else {
             respond(Err(NO_FRAME.to_string()));
             return;
         };
-        renderer.read_bgra_image_later(&ImageId::Overlay(Arc::clone(id)), move |frame| {
-            std::thread::spawn(move || {
+        let overlay_id = Arc::clone(id);
+        renderer.read_bgra_image_later(&ImageId::Overlay(overlay_id), move |frame| {
+            sabine_platform::async_runtime().spawn_blocking(move || {
                 respond(
                     frame
                         .ok_or_else(|| NO_FRAME.to_string())

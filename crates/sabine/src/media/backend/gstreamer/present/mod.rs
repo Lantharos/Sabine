@@ -121,7 +121,10 @@ impl Presenter {
         if handle.is_null() {
             return None;
         }
-        let sample = unsafe { self.read_sample(Handle(handle)) };
+        let Some(sample) = (unsafe { self.read_sample(Handle(handle)) }) else {
+            unsafe { (gst.gst_mini_object_unref)(handle) };
+            return None;
+        };
         let previous = self
             .sample
             .replace(sample)
@@ -130,13 +133,21 @@ impl Presenter {
         (previous != Some(size)).then_some(size)
     }
 
-    unsafe fn read_sample(&self, handle: Handle) -> Sample {
+    unsafe fn read_sample(&self, handle: Handle) -> Option<Sample> {
         let gst = self.gst;
         let (mut width, mut height) = (0, 0);
         let (mut aspect_numerator, mut aspect_denominator) = (1, 1);
         unsafe {
             let buffer = (gst.gst_sample_get_buffer)(handle.0);
-            let structure = (gst.gst_caps_get_structure)((gst.gst_sample_get_caps)(handle.0), 0);
+            let caps = (gst.gst_sample_get_caps)(handle.0);
+            if buffer.is_null() || caps.is_null() {
+                return None;
+            }
+            let structure = (gst.gst_caps_get_structure)(caps, 0);
+            let memory = (gst.gst_buffer_peek_memory)(buffer, 0);
+            if structure.is_null() || memory.is_null() {
+                return None;
+            }
             (gst.gst_structure_get_int)(structure, c"width".as_ptr(), &mut width);
             (gst.gst_structure_get_int)(structure, c"height".as_ptr(), &mut height);
             (gst.gst_structure_get_fraction)(
@@ -145,25 +156,27 @@ impl Presenter {
                 &mut aspect_numerator,
                 &mut aspect_denominator,
             );
-            Sample {
+            if width <= 0 || height <= 0 {
+                return None;
+            }
+            let aspect = if aspect_numerator > 0 && aspect_denominator > 0 {
+                f64::from(aspect_numerator) / f64::from(aspect_denominator)
+            } else {
+                1.0
+            };
+            Some(Sample {
                 gst,
                 handle,
                 picture: Picture {
-                    texture: (gst.gst_gl_memory_get_texture_id)((gst.gst_buffer_peek_memory)(
-                        buffer, 0,
-                    )),
+                    texture: (gst.gst_gl_memory_get_texture_id)(memory),
                     texture_size: (width, height),
-                    display_size: (
-                        f64::from(width) * f64::from(aspect_numerator)
-                            / f64::from(aspect_denominator),
-                        f64::from(height),
-                    ),
+                    display_size: (f64::from(width) * aspect, f64::from(height)),
                 },
                 sync: Handle((gst.gst_buffer_get_meta)(
                     buffer,
                     (gst.gst_gl_sync_meta_api_get_type)(),
                 )),
-            }
+            })
         }
     }
 

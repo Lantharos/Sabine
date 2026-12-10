@@ -17,17 +17,22 @@ pub(super) fn material_mask(
     height: i32,
     transparent_holes: &[WindowRegionRect],
 ) -> Option<Retained<NSImage>> {
+    if width <= 0 || height <= 0 {
+        return None;
+    }
     let regions = &options.regions;
     if regions.blur.is_none() && regions.opaque.is_none() && transparent_holes.is_empty() {
         return None;
     }
-    let shown = rects(
-        &regions
-            .blur
-            .clone()
-            .unwrap_or_else(WindowRegion::full)
-            .resolved_rects(width, height),
-    );
+    let full;
+    let blur = match regions.blur.as_ref() {
+        Some(blur) => blur,
+        None => {
+            full = WindowRegion::full();
+            &full
+        }
+    };
+    let shown = rects(&blur.resolved_rects(width, height));
     let hidden = regions
         .opaque
         .as_ref()
@@ -53,6 +58,9 @@ pub(super) fn material_mask(
 }
 
 unsafe fn fill(rects: &[NSRect], operation: NSCompositingOperation) {
+    if rects.is_empty() {
+        return;
+    }
     unsafe {
         NSRectFillListUsingOperation(NonNull::from(rects).cast(), rects.len() as isize, operation);
     }

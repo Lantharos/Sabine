@@ -6,7 +6,7 @@
 // still arrives as a normal window message with the right modifiers and text.
 // Shift is never swallowed or the OS would type the wrong characters.
 
-use std::cell::RefCell;
+use std::{cell::RefCell, marker::PhantomData, rc::Rc};
 
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
@@ -44,14 +44,16 @@ struct Hook {
     handle: HHOOK,
     window: HWND,
     last_key_down: u32,
-    on_key: Box<dyn Fn(SystemKey)>,
+    on_key: Rc<dyn Fn(SystemKey)>,
 }
 
 thread_local! {
     static HOOK: RefCell<Option<Hook>> = const { RefCell::new(None) };
 }
 
-pub(super) struct WindowsInhibitor;
+pub(super) struct WindowsInhibitor {
+    _not_send: PhantomData<*const ()>,
+}
 
 impl WindowsInhibitor {
     pub(super) fn new(window: HWND, on_key: impl Fn(SystemKey) + 'static) -> Result<Self, String> {
@@ -67,9 +69,11 @@ impl WindowsInhibitor {
             handle,
             window,
             last_key_down: 0,
-            on_key: Box::new(on_key),
+            on_key: Rc::new(on_key),
         }));
-        Ok(Self)
+        Ok(Self {
+            _not_send: PhantomData,
+        })
     }
 }
 
@@ -102,9 +106,10 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
         let info = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
         let captured = HOOK.with_borrow_mut(|hook| {
             hook.as_mut()
-                .is_some_and(|hook| hook.capture(wparam.0 as u32, info))
+                .and_then(|hook| hook.capture(wparam.0 as u32, info))
         });
-        if captured {
+        if let Some((on_key, system_key)) = captured {
+            on_key(system_key);
             return LRESULT(1);
         }
     }
@@ -112,32 +117,34 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
 }
 
 impl Hook {
-    fn capture(&mut self, message: u32, info: &KBDLLHOOKSTRUCT) -> bool {
-        let Some(key) = captured_key(VIRTUAL_KEY(info.vkCode as u16)) else {
-            return false;
-        };
+    fn capture(
+        &mut self,
+        message: u32,
+        info: &KBDLLHOOKSTRUCT,
+    ) -> Option<(Rc<dyn Fn(SystemKey)>, SystemKey)> {
+        let key = captured_key(VIRTUAL_KEY(info.vkCode as u16))?;
         if unsafe { GetForegroundWindow() } != self.window {
-            return false;
+            return None;
         }
         let pressed = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
         let repeat = pressed && self.last_key_down == info.vkCode;
         self.last_key_down = if pressed { info.vkCode } else { 0 };
-        let Some(modifiers) = update_keyboard_state(info.vkCode as usize, pressed) else {
-            return false;
-        };
+        let modifiers = update_keyboard_state(info.vkCode as usize, pressed)?;
         let extended = if info.flags.contains(LLKHF_EXTENDED) {
             EXTENDED_SCAN_CODE
         } else {
             0
         };
-        (self.on_key)(SystemKey {
-            key,
-            scan_code: (info.scanCode & 0xFF) | extended,
-            pressed,
-            repeat,
-            modifiers,
-        });
-        true
+        Some((
+            Rc::clone(&self.on_key),
+            SystemKey {
+                key,
+                scan_code: (info.scanCode & 0xFF) | extended,
+                pressed,
+                repeat,
+                modifiers,
+            },
+        ))
     }
 }
 

@@ -124,18 +124,22 @@ struct Shown {
 }
 
 fn run(window: HWND, commands: mpsc::Receiver<Command>) {
-    let list = unsafe {
-        CoInitializeEx(None, COINIT_APARTMENTTHREADED)
-            .ok()
-            .and_then(|()| {
-                CoCreateInstance::<_, ITaskbarList3>(&TaskbarList, None, CLSCTX_INPROC_SERVER)
-            })
-            .and_then(|list| list.HrInit().map(|()| list))
+    let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
+    let list = if initialized {
+        unsafe {
+            CoCreateInstance::<_, ITaskbarList3>(&TaskbarList, None, CLSCTX_INPROC_SERVER)
+                .and_then(|list| list.HrInit().map(|()| list))
+        }
+    } else {
+        Err(windows::core::Error::from_thread())
     };
     let list = match list {
         Ok(list) => list,
         Err(error) => {
             sabine_runtime::report_error("window", format!("the taskbar is unavailable: {error}"));
+            if initialized {
+                unsafe { windows::Win32::System::Com::CoUninitialize() };
+            }
             return;
         }
     };
@@ -165,6 +169,8 @@ fn run(window: HWND, commands: mpsc::Receiver<Command>) {
         }
     }
     shown.forget_icon();
+    drop(shown);
+    unsafe { windows::Win32::System::Com::CoUninitialize() };
 }
 
 impl Shown {

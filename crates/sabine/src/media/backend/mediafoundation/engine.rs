@@ -231,7 +231,11 @@ unsafe fn read_cue(cue: &IMFTimedTextCue) -> Cue {
         let text = (0..cue.GetLineCount())
             .filter_map(|index| cue.GetLine(index).ok())
             .filter_map(|line| line.GetText().ok())
-            .filter_map(|text| text.to_string().ok())
+            .filter_map(|text| {
+                let result = (!text.is_null()).then(|| text.to_string().ok()).flatten();
+                windows::Win32::System::Com::CoTaskMemFree(Some(text.0.cast()));
+                result
+            })
             .collect::<Vec<_>>()
             .join("\n");
         let start = cue.GetStartTime();

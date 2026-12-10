@@ -35,7 +35,12 @@ unsafe fn read_cue(gst: &Gst, sample: *mut c_void) -> Option<Cue> {
     if unsafe { (gst.gst_buffer_map)(buffer, &mut map, types::MAP_READ) } == 0 {
         return None;
     }
-    let raw = String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(map.data, map.size) })
+    let bytes = if map.size == 0 || map.data.is_null() {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(map.data, map.size) }
+    };
+    let raw = String::from_utf8_lossy(bytes)
         .trim_end_matches('\0')
         .to_string();
     unsafe { (gst.gst_buffer_unmap)(buffer, &mut map) };
@@ -59,7 +64,14 @@ unsafe fn read_cue(gst: &Gst, sample: *mut c_void) -> Option<Cue> {
 
 unsafe fn is_markup(gst: &Gst, sample: *mut c_void) -> bool {
     unsafe {
-        let structure = (gst.gst_caps_get_structure)((gst.gst_sample_get_caps)(sample), 0);
+        let caps = (gst.gst_sample_get_caps)(sample);
+        if caps.is_null() {
+            return false;
+        }
+        let structure = (gst.gst_caps_get_structure)(caps, 0);
+        if structure.is_null() {
+            return false;
+        }
         let format = (gst.gst_structure_get_string)(structure, c"format".as_ptr());
         !format.is_null() && CStr::from_ptr(format).to_bytes() == b"pango-markup"
     }

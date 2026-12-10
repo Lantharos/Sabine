@@ -5,7 +5,7 @@
 // event says so. The hook is out of context, so Windows calls it from this
 // thread's message loop, and it is limited to this thread's windows.
 
-use std::{cell::RefCell, collections::HashMap};
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::Win32::{
@@ -23,7 +23,7 @@ use winit::window::Window;
 
 struct Watch {
     window: HWND,
-    on_change: Box<dyn Fn(bool)>,
+    on_change: Rc<dyn Fn(bool)>,
 }
 
 thread_local! {
@@ -63,7 +63,7 @@ impl CloakWatch {
                 hook.0 as isize,
                 Watch {
                     window: HWND(handle.hwnd.get() as *mut std::ffi::c_void),
-                    on_change: Box::new(on_change),
+                    on_change: Rc::new(on_change),
                 },
             )
         });
@@ -90,11 +90,13 @@ unsafe extern "system" fn cloak_event(
     if object != OBJID_WINDOW.0 || child != CHILDID_SELF as i32 {
         return;
     }
-    WATCHES.with_borrow(|watches| {
-        if let Some(watch) = watches.get(&(hook.0 as isize))
-            && watch.window == window
-        {
-            (watch.on_change)(event == EVENT_OBJECT_CLOAKED);
-        }
+    let on_change = WATCHES.with_borrow(|watches| {
+        watches
+            .get(&(hook.0 as isize))
+            .filter(|watch| watch.window == window)
+            .map(|watch| Rc::clone(&watch.on_change))
     });
+    if let Some(on_change) = on_change {
+        on_change(event == EVENT_OBJECT_CLOAKED);
+    }
 }

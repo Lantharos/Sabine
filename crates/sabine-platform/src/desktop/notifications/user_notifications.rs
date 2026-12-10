@@ -191,6 +191,9 @@ impl Backend {
         let category = format!("{CATEGORY}.{:016x}", hasher.finish());
         let mut categories = self.categories();
         if !categories.contains_key(&category) {
+            if categories.len() >= 64 {
+                categories.clear();
+            }
             categories.insert(category.clone(), actions);
             self.register_categories(&categories);
         }

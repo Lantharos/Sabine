@@ -94,13 +94,23 @@ impl OsrNativeHost {
         let Some(id) = self.overlays.remove_entry(overlay_id) else {
             return;
         };
-        if let Some(renderer) = &mut self.renderer {
-            renderer.remove_image(&ImageId::Overlay(id));
+        for renderer in self
+            .renderer
+            .as_mut()
+            .into_iter()
+            .chain(self.parked_renderer.as_mut())
+        {
+            renderer.remove_image(&ImageId::Overlay(Arc::clone(&id)));
         }
     }
 
     pub(in crate::osr::host) fn clear_overlays(&mut self) {
-        if let Some(renderer) = &mut self.renderer {
+        for renderer in self
+            .renderer
+            .as_mut()
+            .into_iter()
+            .chain(self.parked_renderer.as_mut())
+        {
             for id in self.overlays.ids() {
                 renderer.remove_image(&ImageId::Overlay(Arc::clone(id)));
             }

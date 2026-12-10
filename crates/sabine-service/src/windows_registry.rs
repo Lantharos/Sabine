@@ -33,7 +33,8 @@ pub fn current_user_value(key: &str, name: &str) -> Option<String> {
     if status != ERROR_SUCCESS {
         return None;
     }
-    let mut buffer = vec![0u16; size as usize / 2];
+    let mut buffer = vec![0u16; (size as usize).div_ceil(2)];
+    size = (buffer.len() * 2) as u32;
     let status = unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,

@@ -68,12 +68,16 @@ window.sabine.bridge = {
     if (pending.size >= 128) {
       throw new Error("Sabine bridge request capacity is exhausted");
     }
-    const id = String(nextId++);
     const payload = JSON.stringify(params);
     const bytes = body === undefined ? undefined
       : body instanceof Blob ? await body.arrayBuffer()
       : ArrayBuffer.isView(body) ? body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength)
       : body;
+    signal?.throwIfAborted();
+    if (pending.size >= 128) {
+      throw new Error("Sabine bridge request capacity is exhausted");
+    }
+    const id = String(nextId++);
     return new Promise((resolve, reject) => {
       const cleanup = () => {
         pending.delete(id);

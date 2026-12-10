@@ -13,6 +13,7 @@ use crate::WindowRegionRect;
 /// it needs a global monitor too, since the moves then go to other apps.
 pub(super) struct ClickThrough {
     window: Retained<NSWindow>,
+    view: Retained<NSView>,
     region: Rc<RefCell<Vec<WindowRegionRect>>>,
     monitors: Vec<Retained<AnyObject>>,
 }
@@ -23,6 +24,7 @@ impl ClickThrough {
         let region = Rc::<RefCell<Vec<WindowRegionRect>>>::default();
         let follow = {
             let window = window.clone();
+            let view = view.clone();
             let region = Rc::clone(&region);
             move || pass_through_outside(&window, &view, &region.borrow())
         };
@@ -46,6 +48,7 @@ impl ClickThrough {
         .collect();
         Some(Self {
             window,
+            view,
             region,
             monitors,
         })
@@ -53,6 +56,7 @@ impl ClickThrough {
 
     pub(super) fn set_region(&self, region: Vec<WindowRegionRect>) {
         *self.region.borrow_mut() = region;
+        pass_through_outside(&self.window, &self.view, &self.region.borrow());
     }
 }
 

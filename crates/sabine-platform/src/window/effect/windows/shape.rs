@@ -64,7 +64,11 @@ pub(super) fn drop_frame(hwnd: HWND) {
 pub(super) fn set_window_shape(hwnd: HWND, rects: Option<&[RECT]>) {
     let region = rects.map(create_region);
     unsafe {
-        SetWindowRgn(hwnd, region, true);
+        if SetWindowRgn(hwnd, region, true) == 0
+            && let Some(region) = region
+        {
+            let _ = windows::Win32::Graphics::Gdi::DeleteObject(region.into());
+        }
     }
 }
 

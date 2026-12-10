@@ -35,7 +35,7 @@ impl GpuRenderer {
     /// Copies the visible part of image `id` back from the GPU and hands it
     /// to `done` once it is there, on the thread that waits for the GPU.
     pub(crate) fn read_bgra_image_later(
-        &self,
+        &mut self,
         id: &ImageId,
         done: impl FnOnce(Option<BgraImage>) + Send + 'static,
     ) {
@@ -52,7 +52,7 @@ impl GpuRenderer {
         self.submission_poller.notify();
     }
 
-    fn start_readback(&self, id: &ImageId) -> Option<Readback> {
+    fn start_readback(&mut self, id: &ImageId) -> Option<Readback> {
         if self.check_device().is_err() {
             return None;
         }
@@ -96,6 +96,10 @@ impl GpuRenderer {
             },
         );
         self.queue.submit([encoder.finish()]);
+        #[cfg(target_os = "linux")]
+        if let Some(waits) = &mut self.producer_waits {
+            waits.submitted();
+        }
         let rgba = matches!(
             entry.texture.format(),
             wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Rgba8UnormSrgb

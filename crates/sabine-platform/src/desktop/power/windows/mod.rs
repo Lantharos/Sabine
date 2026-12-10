@@ -69,7 +69,7 @@ impl Watcher {
                 let _ = started.send(Some(window.0 as isize));
                 let registrations = Registrations::register(window);
                 let mut message = MSG::default();
-                while unsafe { GetMessageW(&mut message, None, 0, 0) }.as_bool() {
+                while unsafe { GetMessageW(&mut message, None, 0, 0) }.0 > 0 {
                     unsafe { DispatchMessageW(&message) };
                 }
                 drop(registrations);

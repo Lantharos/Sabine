@@ -45,6 +45,9 @@ pub(super) struct OsrNativeHost {
     pub(super) sender: mpsc::SyncSender<OsrHostEvent>,
     pub(super) receiver: mpsc::Receiver<OsrHostEvent>,
     pub(super) proxy: EventLoopProxy,
+    /// Declared before `window` so Windows detaches its menu bar before the
+    /// window handle is destroyed on drop.
+    pub(super) menus: super::ui::menus::app::Menus,
     pub(super) window: Option<Arc<dyn WinitWindow>>,
     pub(super) renderer: Option<GpuRenderer>,
     /// Counts the windows this host created, so work started for a window
@@ -167,7 +170,6 @@ pub(super) struct OsrNativeHost {
     pub(super) permissions: super::page::PagePermissions,
     pub(super) permission_prompt: Option<super::ui::dialogs::permission_prompt::PermissionPrompt>,
     pub(super) sheets: super::ui::dialogs::sheet::Sheets,
-    pub(super) menus: super::ui::menus::app::Menus,
     #[cfg(target_os = "linux")]
     pub(super) pending_activation_token: Option<winit::window::ActivationToken>,
     pub(super) drag: super::input::DragState,

@@ -52,11 +52,15 @@ pub(super) async fn get(app_id: &str, key: &str) -> Result<Option<String>, Strin
     }
     let value = unsafe {
         let credential = &*credential;
-        std::slice::from_raw_parts(
-            credential.CredentialBlob,
-            credential.CredentialBlobSize as usize,
-        )
-        .to_vec()
+        if credential.CredentialBlobSize == 0 || credential.CredentialBlob.is_null() {
+            Vec::new()
+        } else {
+            std::slice::from_raw_parts(
+                credential.CredentialBlob,
+                credential.CredentialBlobSize as usize,
+            )
+            .to_vec()
+        }
     };
     unsafe { CredFree(credential.cast()) };
     String::from_utf8(value).map(Some).map_err(|_| {

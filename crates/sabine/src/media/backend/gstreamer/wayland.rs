@@ -112,6 +112,14 @@ impl MediaWayland {
     }
 }
 
+impl Drop for MediaWayland {
+    fn drop(&mut self) {
+        self.viewporter.destroy();
+        self.subcompositor.destroy();
+        let _ = self.connection.flush();
+    }
+}
+
 impl Drop for Placement {
     fn drop(&mut self) {
         self.subsurface.destroy();

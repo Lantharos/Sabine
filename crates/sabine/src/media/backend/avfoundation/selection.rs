@@ -160,10 +160,12 @@ pub(super) fn apply(item: &AVPlayerItem, groups: &Groups, tracks: &Tracks) {
 /// The ids of the tracks the item is playing.
 pub(super) fn selected(item: &AVPlayerItem, groups: &Groups) -> Vec<String> {
     let current = unsafe { item.currentMediaSelection() };
+    let video_type = unsafe { AVMediaTypeVideo };
     let video = unsafe { item.tracks() }
         .iter()
         .filter(|track| unsafe { track.isEnabled() })
         .filter_map(|track| unsafe { track.assetTrack() })
+        .filter(|track| video_type.is_some_and(|video| *unsafe { track.mediaType() } == *video))
         .map(|track| format!("video-{}", unsafe { track.trackID() }))
         .collect::<Vec<_>>();
     let options = GROUPS.into_iter().filter_map(|group| {

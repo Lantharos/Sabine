@@ -91,7 +91,7 @@ fn listen(wake: Wake, created: &mpsc::Sender<isize>) {
     unsafe { SetWindowLongPtrW(window, GWLP_USERDATA, wake as isize) };
     let _ = created.send(window.0 as isize);
     let mut message = MSG::default();
-    while unsafe { GetMessageW(&mut message, None, 0, 0) }.as_bool() {
+    while unsafe { GetMessageW(&mut message, None, 0, 0) }.0 > 0 {
         unsafe { DispatchMessageW(&message) };
     }
     drop(unsafe { Box::from_raw(wake) });

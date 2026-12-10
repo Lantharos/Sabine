@@ -120,7 +120,9 @@ fn update(change: impl FnOnce(&mut Bookmarks)) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let temporary = path.with_extension(format!("xbel.{}.tmp", std::process::id()));
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let unique = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let temporary = path.with_extension(format!("xbel.{}.{unique}.tmp", std::process::id()));
     fs::write(&temporary, updated)?;
     fs::rename(&temporary, &path).inspect_err(|_| {
         let _ = fs::remove_file(&temporary);

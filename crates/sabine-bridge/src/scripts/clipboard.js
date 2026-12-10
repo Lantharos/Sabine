@@ -189,6 +189,7 @@
       if (middlePaste) return;
       const { target } = event;
       const plain = plainPaste;
+      plainPaste = false;
       read("clipboard").then((items) => deliverPaste(target, items, plain), () => {});
     }, true);
     addEventListener("mouseup", (event) => {

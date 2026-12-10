@@ -162,12 +162,20 @@ impl SurfaceBroker {
         }
         let registry = Arc::new(SurfaceRegistry::default());
         let token = token.as_bytes().to_vec();
-        let receiver = thread::Builder::new()
+        let receiver = match thread::Builder::new()
             .name("sabine-surfaces".into())
             .spawn({
                 let registry = Arc::clone(&registry);
                 move || receive_surfaces(port, &token, &registry)
-            })?;
+            }) {
+            Ok(receiver) => receiver,
+            Err(error) => {
+                unsafe {
+                    mach_port_mod_refs(mach_task_self(), port, MACH_PORT_RIGHT_RECEIVE, -1);
+                }
+                return Err(error);
+            }
+        };
         Ok(Self {
             service_name,
             port,

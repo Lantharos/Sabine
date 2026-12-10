@@ -32,11 +32,13 @@ impl BridgeRegistry {
     }
 
     pub fn register_descriptor(&mut self, command: BridgeCommandDescriptor) {
-        if !self
+        if let Some(existing) = self
             .commands
-            .iter()
-            .any(|existing| existing.name == command.name)
+            .iter_mut()
+            .find(|existing| existing.name == command.name)
         {
+            *existing = command;
+        } else {
             self.commands.push(command);
         }
     }

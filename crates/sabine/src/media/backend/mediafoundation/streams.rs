@@ -62,8 +62,8 @@ fn subtitle_tracks(text: Option<&IMFTimedText>) -> Vec<Track> {
             Track {
                 id: format!("{SUBTITLE}{}", track.GetId()),
                 kind: Kind::Subtitle,
-                language: track.GetLanguage().ok().and_then(borrowed),
-                label: track.GetLabel().ok().and_then(borrowed),
+                language: track.GetLanguage().ok().and_then(owned_com_text),
+                label: track.GetLabel().ok().and_then(owned_com_text),
                 codec: None,
                 preferred: false,
             }
@@ -152,6 +152,14 @@ fn attribute(media: &IMFMediaEngineEx, stream: u32, key: &GUID) -> Option<Value>
     unsafe { media.GetStreamAttribute(stream, key) }
         .ok()
         .map(Value)
+}
+
+fn owned_com_text(text: PWSTR) -> Option<String> {
+    let result = borrowed(text);
+    if !text.is_null() {
+        unsafe { windows::Win32::System::Com::CoTaskMemFree(Some(text.0.cast())) };
+    }
+    result
 }
 
 fn borrowed(text: PWSTR) -> Option<String> {

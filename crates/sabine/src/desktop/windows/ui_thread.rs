@@ -43,18 +43,22 @@ pub(in crate::desktop) struct UiThread {
 pub(in crate::desktop) struct UiQueue {
     tasks: crossbeam_channel::Sender<Task>,
     window: isize,
+    alive: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl UiThread {
     pub(in crate::desktop) fn start() -> Result<Self, String> {
         let (sender, tasks) = crossbeam_channel::unbounded::<Task>();
         let (started, window) = crossbeam_channel::bounded(1);
+        let alive = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let thread_alive = std::sync::Arc::clone(&alive);
         let thread = thread::Builder::new()
             .name("sabine-desktop".into())
             .spawn(move || {
                 let window = match create_window() {
                     Ok(window) => window,
                     Err(error) => {
+                        thread_alive.store(false, std::sync::atomic::Ordering::Release);
                         let _ = started.send(Err(error.to_string()));
                         return;
                     }
@@ -62,12 +66,13 @@ impl UiThread {
                 TASKS.with(|current| *current.borrow_mut() = Some(tasks));
                 let _ = started.send(Ok(window.0 as isize));
                 let mut message = MSG::default();
-                while unsafe { GetMessageW(&mut message, None, 0, 0) }.as_bool() {
+                while unsafe { GetMessageW(&mut message, None, 0, 0) }.0 > 0 {
                     unsafe {
                         let _ = TranslateMessage(&message);
                         DispatchMessageW(&message);
                     }
                 }
+                thread_alive.store(false, std::sync::atomic::Ordering::Release);
                 unsafe {
                     let _ = DestroyWindow(window);
                 }
@@ -78,6 +83,7 @@ impl UiThread {
             queue: UiQueue {
                 tasks: sender,
                 window,
+                alive,
             },
             thread: Some(thread),
         })
@@ -105,6 +111,9 @@ impl UiQueue {
     }
 
     fn post(&self, message: u32) {
+        if !self.alive.load(std::sync::atomic::Ordering::Acquire) {
+            return;
+        }
         unsafe {
             let _ = PostMessageW(
                 Some(HWND(self.window as *mut _)),

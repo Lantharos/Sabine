@@ -292,6 +292,7 @@ impl OsrNativeHost {
         self.renderer_starting = false;
         #[cfg(windows)]
         {
+            self.menus.detach_window();
             self.touch_keyboard.forget_window();
             self.forget_cloaking();
         }

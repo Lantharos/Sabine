@@ -40,14 +40,16 @@ pub(super) struct WindowSurface {
     size: (i32, i32),
 }
 
-static DISPLAY: Mutex<Option<Result<Arc<Display>, String>>> = Mutex::new(None);
+static DISPLAY: Mutex<Option<Arc<Display>>> = Mutex::new(None);
 
 pub(super) fn display(gst: &'static Gst, wayland: Handle) -> Result<Arc<Display>, String> {
-    DISPLAY
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .get_or_insert_with(|| Display::open(gst, wayland).map(Arc::new))
-        .clone()
+    let mut cached = DISPLAY.lock().unwrap_or_else(|error| error.into_inner());
+    if let Some(display) = cached.as_ref() {
+        return Ok(Arc::clone(display));
+    }
+    let display = Arc::new(Display::open(gst, wayland)?);
+    *cached = Some(Arc::clone(&display));
+    Ok(display)
 }
 
 /// Lets go of the EGL display, which closes once its last presenter is gone,

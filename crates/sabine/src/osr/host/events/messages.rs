@@ -43,7 +43,12 @@ impl OsrNativeHost {
                 }
             }
             OsrMessage::AccelRetired(resource_ids) => {
-                if let Some(renderer) = self.renderer.as_mut() {
+                for renderer in self
+                    .renderer
+                    .as_mut()
+                    .into_iter()
+                    .chain(self.parked_renderer.as_mut())
+                {
                     renderer.forget_external_resources(&resource_ids);
                 }
             }
