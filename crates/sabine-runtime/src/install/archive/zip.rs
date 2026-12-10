@@ -1,6 +1,6 @@
 use std::{
     fs::{self, File},
-    io::{self, Read},
+    io::{self, Read, Seek},
     path::{Path, PathBuf},
 };
 
@@ -8,7 +8,7 @@ use super::{Expansion, invalid, links::Link, safe_path};
 
 /// Unpacks every entry of a zip archive except its symbolic links, which it
 /// returns to be created once nothing else can be written through them.
-pub(super) fn extract(input: File, destination: &Path) -> io::Result<Vec<Link>> {
+pub(super) fn extract(input: impl Read + Seek, destination: &Path) -> io::Result<Vec<Link>> {
     let mut archive = ::zip::ZipArchive::new(input)?;
     let mut expansion = Expansion::default();
     let mut links = Vec::new();
@@ -55,7 +55,11 @@ pub(super) fn extract(input: File, destination: &Path) -> io::Result<Vec<Link>> 
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
-                file.set_permissions(fs::Permissions::from_mode(mode & 0o777))?;
+                let perms = match mode & 0o777 {
+                    0 => 0o644,
+                    bits => bits,
+                };
+                file.set_permissions(fs::Permissions::from_mode(perms))?;
             }
         }
     }

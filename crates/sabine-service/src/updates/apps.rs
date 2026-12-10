@@ -256,12 +256,22 @@ impl SabineService {
         let installed = self.app(id)?.manifest.version;
         let ready = !version_is_newer(&downloaded.version, &installed)
             || self
-                .pending_app_update(id)?
+                .pending_app_update_for(id, &installed)?
                 .is_some_and(|pending| pending.version == downloaded.version);
         Ok(ready.then_some(downloaded))
     }
 
     pub fn pending_app_update(&self, id: &str) -> ServiceResult<Option<PendingAppUpdate>> {
+        validate_app_id(id)?;
+        let app = self.app(id)?;
+        self.pending_app_update_for(id, &app.manifest.version)
+    }
+
+    fn pending_app_update_for(
+        &self,
+        id: &str,
+        installed_version: &str,
+    ) -> ServiceResult<Option<PendingAppUpdate>> {
         validate_app_id(id)?;
         let path = pending_path(&self.root, id);
         if !path.is_file() {
@@ -274,8 +284,7 @@ impl SabineService {
                     source: error,
                 }
             })?;
-        let app = self.app(id)?;
-        Ok(version_is_newer(&pending.version, &app.manifest.version).then_some(pending))
+        Ok(version_is_newer(&pending.version, installed_version).then_some(pending))
     }
 
     pub fn apply_pending_app_update(
@@ -315,8 +324,13 @@ impl SabineService {
         offer: &AppUpdateOffer,
         artifact: PathBuf,
     ) -> ServiceResult<PendingAppUpdate> {
-        let staged_at = self
-            .pending_app_update(id)?
+        let previous = self.pending_app_update(id)?;
+        if let Some(previous) = &previous
+            && previous.artifact != artifact
+        {
+            let _ = sabine_runtime::remove_file_if_present(&previous.artifact);
+        }
+        let staged_at = previous
             .filter(|pending| pending.version == offer.version && pending.staged_at > 0)
             .map_or_else(unix_timestamp, |pending| pending.staged_at);
         let pending = PendingAppUpdate {
@@ -360,6 +374,9 @@ impl SabineService {
         self.activate_managed_update(id, version, sabine, installed_executable.clone())?;
         #[cfg(target_os = "linux")]
         crate::app::succession::hand_over(id, &installed_executable);
+        if let Some(releases) = release_dir.parent() {
+            prune_old_managed_releases(releases, &release_dir, executable);
+        }
         Ok(())
     }
 
@@ -403,13 +420,34 @@ pub(super) fn download_verified(
     progress: impl FnMut(DownloadProgress),
 ) -> ServiceResult<()> {
     std::fs::create_dir_all(path.parent().expect("downloads have a folder"))?;
-    if path.is_file() && verify_sha256(path, &artifact.sha256).is_err() {
+    if path.is_file() {
+        if verify_sha256(path, &artifact.sha256).is_ok() {
+            return Ok(());
+        }
         std::fs::remove_file(path)?;
     }
-    if !path.is_file() {
-        download_artifact(&update_download_url(&artifact.url), path, None, progress)?;
-    }
+    download_artifact(&update_download_url(&artifact.url), path, None, progress)?;
     verify_sha256(path, &artifact.sha256)
+}
+
+fn prune_old_managed_releases(releases: &Path, current: &Path, executable: &Path) {
+    let Ok(entries) = std::fs::read_dir(releases) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path == current
+            || entry.file_name().to_string_lossy().starts_with('.')
+            || !entry.file_type().is_ok_and(|kind| kind.is_dir())
+        {
+            continue;
+        }
+        let running =
+            std::fs::File::open(path.join(executable)).is_ok_and(|file| file.try_lock().is_err());
+        if !running {
+            let _ = sabine_runtime::remove_path(&path);
+        }
+    }
 }
 
 pub(super) fn downloaded_path(root: &Path, id: &str) -> PathBuf {

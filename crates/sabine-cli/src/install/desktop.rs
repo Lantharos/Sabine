@@ -193,10 +193,5 @@ pub fn install_macos_app(app: &SourceApp, wrapper: &Path) -> Result<(), String> 
         ),
     )
     .map_err(|error| error.to_string())?;
-    use std::os::unix::fs::PermissionsExt;
-    let mut permissions = std::fs::metadata(&launch)
-        .map_err(|error| error.to_string())?
-        .permissions();
-    permissions.set_mode(0o755);
-    std::fs::set_permissions(launch, permissions).map_err(|error| error.to_string())
+    sabine_runtime::make_executable(&launch).map_err(|error| error.to_string())
 }

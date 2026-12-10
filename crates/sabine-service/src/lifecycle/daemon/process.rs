@@ -10,8 +10,7 @@ pub(super) fn same_executable(left: &Path, right: &Path) -> bool {
     let right = fs::canonicalize(right).unwrap_or_else(|_| right.to_path_buf());
     #[cfg(windows)]
     {
-        left.to_string_lossy()
-            .eq_ignore_ascii_case(&right.to_string_lossy())
+        crate::windows_registry::same_path(&left, &right)
     }
     #[cfg(not(windows))]
     {
@@ -21,7 +20,16 @@ pub(super) fn same_executable(left: &Path, right: &Path) -> bool {
 
 #[cfg(target_os = "linux")]
 pub(super) fn process_executable(pid: u32) -> Option<PathBuf> {
-    fs::read_link(format!("/proc/{pid}/exe")).ok()
+    use std::os::unix::ffi::{OsStrExt, OsStringExt};
+    let path = fs::read_link(format!("/proc/{pid}/exe")).ok()?;
+    let bytes = path.as_os_str().as_bytes();
+    if let Some(stripped) = bytes.strip_suffix(b" (deleted)") {
+        Some(PathBuf::from(std::ffi::OsString::from_vec(
+            stripped.to_vec(),
+        )))
+    } else {
+        Some(path)
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -72,10 +80,13 @@ pub(super) fn process_executable(pid: u32) -> Option<PathBuf> {
 pub(super) fn terminate_process(pid: u32) -> ServiceResult<()> {
     let result = unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) };
     if result == 0 {
-        Ok(())
-    } else {
-        Err(std::io::Error::last_os_error().into())
+        return Ok(());
     }
+    let error = std::io::Error::last_os_error();
+    if error.raw_os_error() == Some(libc::ESRCH) {
+        return Ok(());
+    }
+    Err(error.into())
 }
 
 #[cfg(windows)]

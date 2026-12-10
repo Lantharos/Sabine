@@ -25,7 +25,7 @@ pub fn record_diagnostic(component: &str, message: &str) -> io::Result<()> {
         std::fs::create_dir_all(parent)?;
     }
     let mut options = OpenOptions::new();
-    options.create(true).append(true).read(true);
+    options.create(true).write(true).read(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
@@ -50,6 +50,7 @@ pub fn record_diagnostic(component: &str, message: &str) -> io::Result<()> {
         if file.metadata()?.len().saturating_add(bytes.len() as u64) > MAX_LOG_BYTES {
             discard_oldest_entries(&mut file)?;
         }
+        file.seek(SeekFrom::End(0))?;
         file.write_all(&bytes)?;
         remaining = &remaining[end..];
         if remaining.is_empty() {
@@ -70,6 +71,7 @@ fn discard_oldest_entries(file: &mut File) -> io::Result<()> {
         .position(|byte| *byte == b'\n')
         .map_or(tail.len(), |end| end + 1);
     file.set_len(0)?;
+    file.seek(SeekFrom::Start(0))?;
     file.write_all(&tail[first_whole_entry..])
 }
 
@@ -86,7 +88,7 @@ pub fn capture_diagnostics(child: &mut Child, component: &'static str) {
         return;
     };
     std::thread::spawn(move || {
-        let mut buffer = [0_u8; 4096];
+        let mut buffer = [0_u8; 16 * 1024];
         loop {
             match stderr.read(&mut buffer) {
                 Ok(0) => break,

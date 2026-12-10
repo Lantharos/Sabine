@@ -13,9 +13,7 @@ use crate::{
     },
     service_daemon_path,
 };
-use sabine_runtime::{
-    ProcessIdentity, configure_background_command, process_alive, sabine_data_dir,
-};
+use sabine_runtime::{ProcessIdentity, configure_background_command, sabine_data_dir};
 
 use super::{autostart::install_login_autostart_with, load_policy};
 

@@ -36,15 +36,8 @@ impl SystemInstall {
     /// Removes the app for every user, which needs administrator rights.
     pub(crate) fn remove(&self, id: &str) -> Result<(), String> {
         for path in &self.paths {
-            let removed = match std::fs::symlink_metadata(path) {
-                Ok(metadata) if metadata.is_dir() => {
-                    sabine_runtime::remove_directory_if_present(path)
-                }
-                Ok(_) => std::fs::remove_file(path),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-                Err(error) => Err(error),
-            };
-            removed.map_err(|error| format!("could not remove {}: {error}", path.display()))?;
+            sabine_runtime::remove_path(path)
+                .map_err(|error| format!("could not remove {}: {error}", path.display()))?;
         }
         #[cfg(target_os = "linux")]
         {

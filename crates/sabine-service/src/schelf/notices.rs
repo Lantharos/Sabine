@@ -47,8 +47,7 @@ impl SabineService {
     /// Keeps the warning about `version` of `id` from showing again.
     pub fn dismiss_store_warning(&self, id: &str, version: &str) -> ServiceResult<()> {
         let path = self.dismissed_warning_path(id)?;
-        std::fs::create_dir_all(path.parent().expect("app folders have a parent"))?;
-        std::fs::write(path, version)?;
+        sabine_runtime::write_file_atomic(&path, version.as_bytes())?;
         Ok(())
     }
 

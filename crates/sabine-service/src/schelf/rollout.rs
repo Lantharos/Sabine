@@ -13,8 +13,7 @@ pub(crate) fn bucket(directory: &Path) -> u8 {
     let mut bytes = [0_u8; 8];
     getrandom::fill(&mut bytes).expect("the operating system provides randomness");
     let bucket = (u64::from_le_bytes(bytes) % 100) as u8;
-    let _ = std::fs::create_dir_all(directory);
-    let _ = std::fs::write(path, bucket.to_string());
+    let _ = sabine_runtime::write_file_atomic(&path, bucket.to_string().as_bytes());
     bucket
 }
 

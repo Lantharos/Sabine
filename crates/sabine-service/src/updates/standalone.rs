@@ -2,7 +2,6 @@ use std::path::{Path, PathBuf};
 
 use sabine_runtime::DownloadProgress;
 
-use crate::download::verify_sha256;
 use crate::types::{
     AppInstallMode, AppUpdateConfig, AppUpdateSource, PendingAppUpdate, ServiceError,
     ServiceResult, unix_timestamp, update_artifact_target, version_is_newer,
@@ -145,6 +144,11 @@ impl StandaloneUpdates {
 /// Installs the standalone update staged at `pending` over the app at
 /// `install_target`, from a process other than the app's.
 pub fn apply_standalone_update(pending: &Path, install_target: &Path) -> ServiceResult<()> {
+    let _lock = sabine_runtime::FileLock::acquire(
+        &pending.with_file_name("update.lock"),
+        std::time::Duration::from_secs(10),
+        |_| {},
+    )?;
     let update: PendingAppUpdate =
         serde_json::from_slice(&std::fs::read(pending)?).map_err(|source| {
             ServiceError::Decode {
@@ -152,7 +156,6 @@ pub fn apply_standalone_update(pending: &Path, install_target: &Path) -> Service
                 source,
             }
         })?;
-    verify_sha256(&update.artifact, &update.sha256)?;
     run_package_installer(&update, Some(install_target))?;
     sabine_runtime::remove_file_if_present(pending)?;
     sabine_runtime::remove_file_if_present(&update.artifact)?;

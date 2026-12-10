@@ -11,9 +11,7 @@ pub fn install_system_runtime(runtime: &Path, runtimes: &Path) -> io::Result<()>
         .ok_or_else(|| io::Error::other("runtime has no directory name"))?
         .to_os_string();
     let staging = runtimes.join(".installing").join(&name);
-    if staging.exists() {
-        fs::remove_dir_all(&staging)?;
-    }
+    crate::remove_path(&staging)?;
     copy_runtime_payload(runtime, &staging)?;
     crate::prepare_runtime_assets(&staging)?;
     if !crate::discovery::host::runtime_is_valid(&staging) {
@@ -26,7 +24,7 @@ pub fn install_system_runtime(runtime: &Path, runtimes: &Path) -> io::Result<()>
     for entry in fs::read_dir(runtimes)? {
         let entry = entry?;
         if entry.file_name() != name {
-            fs::remove_dir_all(entry.path())?;
+            crate::remove_path(&entry.path())?;
         }
     }
     Ok(())

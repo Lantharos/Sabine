@@ -1,19 +1,44 @@
-use std::{fs, io, path::Path};
+use std::{
+    collections::HashSet,
+    fs, io,
+    path::{Path, PathBuf},
+};
 
-/// Copies the contents of `source` into `destination`, following links.
+/// Copies the contents of `source` into `destination`, following links while
+/// rejecting symbolic link cycles.
 pub fn copy_directory(source: &Path, destination: &Path) -> io::Result<()> {
-    fs::create_dir_all(destination)?;
-    for entry in fs::read_dir(source)? {
-        let entry = entry?;
-        let source_path = entry.path();
-        let destination_path = destination.join(entry.file_name());
-        if source_path.is_dir() {
-            copy_directory(&source_path, &destination_path)?;
-        } else {
-            fs::copy(&source_path, &destination_path)?;
-        }
+    let mut ancestors = HashSet::new();
+    copy_directory_inner(source, destination, &mut ancestors)
+}
+
+fn copy_directory_inner(
+    source: &Path,
+    destination: &Path,
+    ancestors: &mut HashSet<PathBuf>,
+) -> io::Result<()> {
+    let canonical = fs::canonicalize(source)?;
+    if !ancestors.insert(canonical.clone()) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("symbolic link loop while copying {}", source.display()),
+        ));
     }
-    Ok(())
+    let result = (|| -> io::Result<()> {
+        fs::create_dir_all(destination)?;
+        for entry in fs::read_dir(source)? {
+            let entry = entry?;
+            let source_path = entry.path();
+            let destination_path = destination.join(entry.file_name());
+            if source_path.is_dir() {
+                copy_directory_inner(&source_path, &destination_path, ancestors)?;
+            } else {
+                fs::copy(&source_path, &destination_path)?;
+            }
+        }
+        Ok(())
+    })();
+    ancestors.remove(&canonical);
+    result
 }
 
 pub fn make_executable(path: &Path) -> io::Result<()> {
@@ -42,6 +67,8 @@ pub fn remove_file_if_present(path: &Path) -> io::Result<()> {
 pub fn remove_path(path: &Path) -> io::Result<()> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() && !metadata.is_symlink() => fs::remove_dir_all(path),
+        #[cfg(windows)]
+        Ok(metadata) if metadata.is_dir() => fs::remove_dir(path),
         Ok(_) => fs::remove_file(path),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error),

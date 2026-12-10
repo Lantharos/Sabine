@@ -165,7 +165,11 @@ fn directory_inventory(
                 } else {
                     ""
                 };
-                contents.push_str(&format!(r#"<Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="{}" Target="[#MainExecutableFile]" WorkingDirectory="INSTALLFOLDER"{icon}/>"#, xml(&app.name)));
+                let shortcut_name = super::sanitize_windows_filename(&app.name, &app.id);
+                contents.push_str(&format!(
+                    r#"<Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="{}" Target="[#MainExecutableFile]" WorkingDirectory="INSTALLFOLDER"{icon}/>"#,
+                    xml(&shortcut_name)
+                ));
             }
             if main {
                 contents.push_str(&handler_registrations(app));

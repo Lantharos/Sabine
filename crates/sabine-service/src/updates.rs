@@ -40,8 +40,13 @@ impl SabineService {
                 0
             }
         };
-        let incompatible_apps = self.incompatible_apps()?;
         let apps = self.apps()?;
+        let compatibility = crate::install::system_compatibility_in(&self.root, &self.system_root);
+        let incompatible_apps = apps
+            .iter()
+            .filter(|app| !compatibility.accepts(app.manifest.sabine))
+            .map(|app| app.manifest.id.clone())
+            .collect::<Vec<_>>();
         let mut updated_apps = Vec::new();
         let mut pending_apps = Vec::new();
         let mut required_system_update: Option<crate::SystemRequirement> = None;
@@ -163,7 +168,7 @@ pub fn retry_quarantined_runtimes() -> ServiceResult<()> {
             continue;
         };
         if !quarantine_belongs_to_host(&reason, &current) {
-            std::fs::remove_file(marker)?;
+            sabine_runtime::remove_file_if_present(&marker)?;
         }
     }
     Ok(())

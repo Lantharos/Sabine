@@ -10,8 +10,6 @@ mod strip;
 pub(crate) mod system;
 
 use std::{
-    fs::OpenOptions,
-    io::Write,
     path::Path,
     thread,
     time::{Duration, Instant},
@@ -209,13 +207,10 @@ pub fn quarantine_user_runtime(runtime: &RuntimeInfo, reason: &str) -> Result<bo
     let RuntimeLocation::UserLocal(path) = &runtime.location else {
         return Ok(false);
     };
-    let mut marker = OpenOptions::new()
-        .create(true)
-        .write(true)
-        .truncate(true)
-        .open(path.join(".sabine-unusable"))?;
-    writeln!(marker, "{reason}")?;
-    marker.sync_all()?;
+    crate::write_file_atomic(
+        &path.join(".sabine-unusable"),
+        format!("{reason}\n").as_bytes(),
+    )?;
     Ok(true)
 }
 
@@ -291,7 +286,7 @@ pub fn prune_user_runtimes(keep_latest: usize) -> Result<usize, RuntimeError> {
     let mut runtimes = std::fs::read_dir(user_runtime_path())?
         .flatten()
         .map(|entry| entry.path())
-        .filter(|path| path.is_dir() && is_runtime_dir(path))
+        .filter(|path| path.is_dir() && runtime_is_valid(path))
         .collect::<Vec<_>>();
     runtimes.sort_by_key(|path| std::cmp::Reverse(runtime_sort_key(path)));
 

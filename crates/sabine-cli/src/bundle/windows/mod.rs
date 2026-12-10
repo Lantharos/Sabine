@@ -74,6 +74,7 @@ pub(super) fn nsis_script(
         .map(WindowsSigning::nsis_uninstaller)
         .unwrap_or_default();
     let (register_handlers, unregister_handlers) = handler_commands(app, &name, &executable);
+    let shortcut_name = escape(&sanitize_windows_filename(&app.name, &app.id));
     let (finish_run, start_menu, start_menu_removal) = if app.listing.listed {
         (
             format!(
@@ -85,21 +86,21 @@ pub(super) fn nsis_script(
 !define MUI_FINISHPAGE_SHOWREADME_FUNCTION AddDesktopShortcut
 Function AddDesktopShortcut
   SetShellVarContext current
-  CreateShortcut "$DESKTOP\{name}.lnk" "$INSTDIR\{executable}"
+  CreateShortcut "$DESKTOP\{shortcut_name}.lnk" "$INSTDIR\{executable}"
 FunctionEnd
 "#
             ),
             format!(
-                r#"  CreateDirectory "$SMPROGRAMS\{name}"
-  CreateShortcut "$SMPROGRAMS\{name}\{name}.lnk" "$INSTDIR\{executable}"
-  CreateShortcut "$SMPROGRAMS\{name}\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
+                r#"  CreateDirectory "$SMPROGRAMS\{shortcut_name}"
+  CreateShortcut "$SMPROGRAMS\{shortcut_name}\{shortcut_name}.lnk" "$INSTDIR\{executable}"
+  CreateShortcut "$SMPROGRAMS\{shortcut_name}\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
 "#
             ),
             format!(
-                r#"  Delete "$SMPROGRAMS\{name}\{name}.lnk"
-  Delete "$SMPROGRAMS\{name}\Uninstall.lnk"
-  RMDir "$SMPROGRAMS\{name}"
-  Delete "$DESKTOP\{name}.lnk"
+                r#"  Delete "$SMPROGRAMS\{shortcut_name}\{shortcut_name}.lnk"
+  Delete "$SMPROGRAMS\{shortcut_name}\Uninstall.lnk"
+  RMDir "$SMPROGRAMS\{shortcut_name}"
+  Delete "$DESKTOP\{shortcut_name}.lnk"
 "#
             ),
         )
@@ -386,4 +387,21 @@ fn escape(value: &str) -> String {
         .replace('"', "$\\\"")
         .replace('\r', "$\\r")
         .replace('\n', "$\\n")
+}
+
+pub(super) fn sanitize_windows_filename(name: &str, fallback: &str) -> String {
+    let cleaned = name
+        .chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '-',
+            c if c.is_control() => ' ',
+            c => c,
+        })
+        .collect::<String>();
+    let trimmed = cleaned.trim().trim_end_matches(['.', ' ']);
+    if trimmed.is_empty() {
+        fallback.to_string()
+    } else {
+        trimmed.to_string()
+    }
 }

@@ -59,10 +59,13 @@ pub fn download_to(
     if let Some(parent) = destination.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let temporary = destination.with_extension("download");
-    transfer::download_file(url, &temporary, expected_size, max_size, progress)?;
-    crate::replace_file(&temporary, destination)?;
-    Ok(())
+    let temporary = crate::unique_temp_path(destination, "download");
+    let result = transfer::download_file(url, &temporary, expected_size, max_size, progress)
+        .and_then(|()| crate::replace_file(&temporary, destination).map_err(RuntimeError::from));
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    result
 }
 
 /// Checks that `path` holds exactly `size` bytes whose SHA-1 is `expected`,

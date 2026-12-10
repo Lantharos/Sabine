@@ -108,9 +108,14 @@ pub(in crate::lifecycle) fn launch_outside_unit(
 pub(in crate::lifecycle) fn supervised_daemon_matches(expected: &Path) -> bool {
     match systemd_main_pid() {
         None => true,
-        Some(pid) => {
-            fs::canonicalize(format!("/proc/{pid}/exe")).ok() == fs::canonicalize(expected).ok()
-        }
+        Some(0) => false,
+        Some(pid) => matches!(
+            (
+                fs::canonicalize(format!("/proc/{pid}/exe")),
+                fs::canonicalize(expected),
+            ),
+            (Ok(actual), Ok(expected)) if actual == expected
+        ),
     }
 }
 

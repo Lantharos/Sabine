@@ -30,6 +30,7 @@ impl SabineService {
         if !crate::valid_app_id(id) {
             return Err(invalid("invalid app identifier"));
         }
+        let _lock = self.app_update_lock(id)?;
         let staging = self.root.join("downloads").join(id).join("store");
         sabine_runtime::remove_directory_if_present(&staging)?;
         let installed = (|| {
@@ -53,6 +54,7 @@ impl SabineService {
     /// Removes an app a store installed, with its launcher entry, icons and
     /// file types. Its data stays.
     pub fn remove_store_app(&self, id: &str) -> ServiceResult<()> {
+        let _lock = self.app_update_lock(id)?;
         let app = self.app(id)?;
         if !installed_by_store(&app) {
             return Err(invalid("the app wasn't installed by a store"));

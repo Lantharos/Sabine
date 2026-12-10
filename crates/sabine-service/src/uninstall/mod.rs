@@ -22,6 +22,11 @@ use std::time::Duration;
 
 pub fn uninstall_system(purge: bool) -> ServiceResult<bool> {
     let root = sabine_data_dir();
+    let lock = sabine_runtime::FileLock::acquire(
+        &root.join("manual-update.lock"),
+        Duration::from_secs(600),
+        |_| {},
+    )?;
     let apps = SabineService::default().apps()?;
     if !apps.is_empty() {
         return Err(ServiceError::Update(format!(
@@ -32,11 +37,6 @@ pub fn uninstall_system(purge: bool) -> ServiceResult<bool> {
                 .join(", ")
         )));
     }
-    let lock = sabine_runtime::FileLock::acquire(
-        &root.join("manual-update.lock"),
-        Duration::from_secs(600),
-        |_| {},
-    )?;
     crate::set_login_autostart(false)?;
     crate::lifecycle::stop_daemon()?;
     #[cfg(target_os = "linux")]
@@ -58,7 +58,15 @@ pub fn uninstall_system(purge: bool) -> ServiceResult<bool> {
     } else {
         root.join("bin")
     };
-    let removed_self = std::env::current_exe()?.starts_with(&removed);
+    let current_exe = std::env::current_exe()?;
+    #[cfg(windows)]
+    let removed_self = crate::windows_registry::path_within(&current_exe, &removed);
+    #[cfg(not(windows))]
+    let removed_self = current_exe.starts_with(&removed)
+        || matches!(
+            (current_exe.canonicalize(), removed.canonicalize()),
+            (Ok(exe), Ok(root)) if exe.starts_with(&root)
+        );
     if removed_self {
         self_replace::self_delete_outside_path(&removed)?;
     }

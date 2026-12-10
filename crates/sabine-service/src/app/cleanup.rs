@@ -30,7 +30,8 @@ impl SabineService {
         for app in self.stale_apps()? {
             let id = app.manifest.id.clone();
             match self.remove_stale_app(&app) {
-                Ok(()) => cleanup.removed.push(id),
+                Ok(true) => cleanup.removed.push(id),
+                Ok(false) => {}
                 Err(error) => cleanup.failures.push(format!("{id}: {error}")),
             }
         }
@@ -62,8 +63,19 @@ impl SabineService {
         Ok(stale)
     }
 
-    fn remove_stale_app(&self, app: &RegisteredApp) -> ServiceResult<()> {
+    fn remove_stale_app(&self, app: &RegisteredApp) -> ServiceResult<bool> {
         let id = &app.manifest.id;
+        let _update_lock = self.app_update_lock(id)?;
+        let still_stale = {
+            let _lock = RegistryLock::acquire(&self.root)?;
+            self.load_registry()?.apps.get(id).is_some_and(|current| {
+                current.manifest.executable == app.manifest.executable
+                    && is_stale(current, unix_timestamp())
+            })
+        };
+        if !still_stale {
+            return Ok(false);
+        }
         let directory = self.root.join("apps").join(id);
         let managed = app.manifest.executable.starts_with(&directory);
         let program_root = if managed {
@@ -76,7 +88,7 @@ impl SabineService {
         self.forget_app(id, &program_root)?;
         remove_path(&directory)?;
         if !managed {
-            return Ok(());
+            return Ok(true);
         }
         if let Some(profile) = browser_profile_path(id).parent() {
             remove_path(profile)?;
@@ -84,7 +96,7 @@ impl SabineService {
         for shared in shared_browser_profile_paths(id) {
             remove_path(&shared)?;
         }
-        Ok(())
+        Ok(true)
     }
 }
 

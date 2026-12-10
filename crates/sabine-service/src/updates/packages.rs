@@ -125,19 +125,20 @@ fn elevated_command(update: &PendingAppUpdate, installer: &[&str]) -> Command {
 
 #[cfg(target_os = "linux")]
 fn install_appimage(update: &PendingAppUpdate, target: Option<&Path>) -> ServiceResult<()> {
-    use std::os::unix::fs::PermissionsExt;
     let target = target.ok_or_else(|| {
         ServiceError::Update("AppImage update is missing its installation path".to_string())
     })?;
-    let temporary = target.with_extension("sabine-update");
-    std::fs::copy(&update.artifact, &temporary)?;
-    if let Err(error) = crate::download::verify_sha256(&temporary, &update.sha256) {
-        std::fs::remove_file(&temporary)?;
-        return Err(error);
+    let temporary = sabine_runtime::unique_temp_path(target, "sabine-update");
+    let result = (|| -> ServiceResult<()> {
+        std::fs::copy(&update.artifact, &temporary)?;
+        crate::download::verify_sha256(&temporary, &update.sha256)?;
+        sabine_runtime::make_executable(&temporary)?;
+        std::fs::File::open(&temporary)?.sync_all()?;
+        sabine_runtime::replace_file(&temporary, target)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = sabine_runtime::remove_file_if_present(&temporary);
     }
-    let mut permissions = std::fs::metadata(&temporary)?.permissions();
-    permissions.set_mode(0o755);
-    std::fs::set_permissions(&temporary, permissions)?;
-    sabine_runtime::replace_file(&temporary, target)?;
-    Ok(())
+    result
 }

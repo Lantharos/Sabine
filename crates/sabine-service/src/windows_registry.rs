@@ -108,7 +108,9 @@ pub fn same_path(left: &Path, right: &Path) -> bool {
 }
 
 fn folded(path: &Path) -> PathBuf {
-    PathBuf::from(path.to_string_lossy().to_lowercase())
+    let raw = path.to_string_lossy();
+    let stripped = raw.strip_prefix(r"\\?\").unwrap_or(&raw);
+    PathBuf::from(stripped.replace('/', "\\").to_lowercase())
 }
 
 fn check(status: WIN32_ERROR, key: &str) -> io::Result<()> {

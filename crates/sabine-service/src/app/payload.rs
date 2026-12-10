@@ -399,11 +399,13 @@ fn check_cancelled(cancelled: &mut impl FnMut() -> bool) -> ServiceResult<()> {
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> ServiceResult<T> {
+    use std::io::{BufReader, Read};
     let file = fs::File::open(path)?;
-    use std::io::Read;
-    serde_json::from_reader(file.take(16 * 1024 * 1024)).map_err(|source| ServiceError::Decode {
-        path: path.into(),
-        source,
+    serde_json::from_reader(BufReader::new(file.take(16 * 1024 * 1024))).map_err(|source| {
+        ServiceError::Decode {
+            path: path.into(),
+            source,
+        }
     })
 }
 

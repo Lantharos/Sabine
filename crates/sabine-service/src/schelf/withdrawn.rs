@@ -26,8 +26,7 @@ impl Withdrawal {
 
     /// Notes that schelf.store answered Gone at `now`.
     pub fn record(&self, now: u64) -> ServiceResult<()> {
-        std::fs::create_dir_all(self.path.parent().expect("apps have a folder"))?;
-        std::fs::write(&self.path, now.to_string())?;
+        sabine_runtime::write_file_atomic(&self.path, now.to_string().as_bytes())?;
         Ok(())
     }
 

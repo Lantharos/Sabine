@@ -131,6 +131,12 @@ impl Trust {
 
     fn cached_revocations(&self) -> Option<Revocations> {
         let file = SignedFile::load(&self.directory, REVOCATIONS)?;
+        let keys = SignedFile::load(&self.directory, STORE_KEYS).and_then(|keys| {
+            StoreKeys::verify(&self.root, &keys.body, &keys.envelope, SystemTime::now()).ok()
+        })?;
+        if !keys.signed(&file.body, &file.envelope) {
+            return None;
+        }
         Revocations::parse(&file.body).ok()
     }
 
@@ -209,9 +215,7 @@ impl SignedFile {
         let local = Self::local_path(directory, path);
         std::fs::create_dir_all(directory)?;
         sabine_runtime::write_json_atomic(&sig_path(&local), &self.envelope)?;
-        let temporary = local.with_extension("download");
-        std::fs::write(&temporary, &self.body)?;
-        sabine_runtime::replace_file(&temporary, &local)?;
+        sabine_runtime::write_file_atomic(&local, &self.body)?;
         Ok(())
     }
 

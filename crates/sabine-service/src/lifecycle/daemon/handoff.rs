@@ -6,8 +6,8 @@ use crate::{
 };
 
 use super::{
-    install_login_autostart_with, load_policy, process_alive, service_version, start_daemon_at,
-    stop_daemon, wait_for_daemon_version,
+    install_login_autostart_with, load_policy, service_version, start_daemon_at, stop_daemon,
+    wait_for_daemon_version,
 };
 
 /// Starts the helper that replaces this daemon with the staged update once
@@ -61,9 +61,7 @@ fn launch_helper(helper: &Path, arguments: &[String]) -> ServiceResult<()> {
 pub fn complete_system_update(from_pid: u32, version: &str) -> ServiceResult<()> {
     #[cfg(target_os = "macos")]
     super::super::autostart::unload_macos_daemon();
-    while process_alive(from_pid) {
-        std::thread::sleep(Duration::from_millis(100));
-    }
+    sabine_runtime::wait_for_exit(from_pid);
     start_updated_daemon(&cached_service_path())?;
     if wait_for_daemon_version(version, Duration::from_secs(20)) {
         return Ok(());

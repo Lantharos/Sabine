@@ -26,10 +26,7 @@ fn update_rollout_offset() -> u64 {
     let mut bytes = [0_u8; 8];
     getrandom::fill(&mut bytes).expect("the operating system provides randomness");
     let offset = u64::from_le_bytes(bytes) % UPDATE_ROLLOUT_WINDOW.as_secs();
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    let _ = std::fs::write(path, offset.to_string());
+    let _ = sabine_runtime::write_file_atomic(&path, offset.to_string().as_bytes());
     offset
 }
 

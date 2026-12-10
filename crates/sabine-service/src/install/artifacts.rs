@@ -95,14 +95,16 @@ pub(super) fn newest_release() -> ServiceResult<SystemReleaseManifest> {
     ))?;
     let mut versions = tagged_versions(&String::from_utf8_lossy(&feed)).collect::<Vec<_>>();
     versions.sort_unstable_by(|left, right| right.cmp(left));
-    let manifest = versions
+    versions
         .into_iter()
         .find_map(|version| {
-            crate::download::fetch_manifest(&system_manifest_url(Some(&version.label()))).ok()
+            let manifest =
+                crate::download::fetch_manifest(&system_manifest_url(Some(&version.label())))
+                    .ok()?;
+            super::validate_system_release(&manifest).ok()?;
+            Some(manifest)
         })
-        .ok_or_else(|| ServiceError::Update("no published Sabine release found".into()))?;
-    super::validate_system_release(&manifest)?;
-    Ok(manifest)
+        .ok_or_else(|| ServiceError::Update("no published Sabine release found".into()))
 }
 
 /// The versions the release feed names, which include tags whose release

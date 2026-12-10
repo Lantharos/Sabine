@@ -207,9 +207,8 @@ fn remove_hosts_in(directory: &Path, installs: &[&Path]) -> io::Result<()> {
         if manifest
             .extension()
             .is_some_and(|extension| extension == "json")
-            && installs
-                .iter()
-                .any(|install| launches_from(&manifest, install))
+            && let Some(program) = manifest_program(&manifest)
+            && installs.iter().any(|install| inside(&program, install))
         {
             #[cfg(windows)]
             unregister(&manifest)?;
@@ -219,12 +218,11 @@ fn remove_hosts_in(directory: &Path, installs: &[&Path]) -> io::Result<()> {
     Ok(())
 }
 
-fn launches_from(manifest: &Path, install: &Path) -> bool {
+fn manifest_program(manifest: &Path) -> Option<PathBuf> {
     fs::read(manifest)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
         .and_then(|manifest| manifest.get("path")?.as_str().map(PathBuf::from))
-        .is_some_and(|program| inside(&program, install))
 }
 
 #[cfg(unix)]

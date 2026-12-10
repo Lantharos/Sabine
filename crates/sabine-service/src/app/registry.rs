@@ -155,16 +155,6 @@ impl SabineService {
             .map_err(|missing| ServiceError::IncompatibleApp(missing.notice(&app.name, app.sabine)))
     }
 
-    pub(crate) fn incompatible_apps(&self) -> ServiceResult<Vec<String>> {
-        let compatibility = crate::install::system_compatibility_in(&self.root, &self.system_root);
-        Ok(self
-            .apps()?
-            .into_iter()
-            .filter(|app| !compatibility.accepts(app.manifest.sabine))
-            .map(|app| app.manifest.id)
-            .collect())
-    }
-
     pub fn ensure_runtime_with_progress(
         &self,
         mut progress: impl FnMut(RuntimeInstallProgress),

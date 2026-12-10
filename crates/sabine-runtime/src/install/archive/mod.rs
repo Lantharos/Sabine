@@ -4,7 +4,7 @@ mod zip;
 
 use std::{
     fs::{self, File},
-    io::{self, Read, Seek},
+    io::{self, BufReader, Read, Seek},
     path::{Component, Path},
 };
 
@@ -26,6 +26,7 @@ pub fn extract_archive(archive: &Path, destination: &Path) -> io::Result<()> {
     let mut signature = [0u8; 4];
     input.read_exact(&mut signature)?;
     input.rewind()?;
+    let input = BufReader::with_capacity(64 * 1024, input);
     let links = if signature.starts_with(b"PK") {
         zip::extract(input, &destination)?
     } else if signature.starts_with(&[0x1f, 0x8b]) {
