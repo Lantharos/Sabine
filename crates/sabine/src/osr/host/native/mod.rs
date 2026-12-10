@@ -19,6 +19,7 @@ use std::{
     cell::Cell,
     collections::{BTreeSet, VecDeque},
     io::Write,
+    rc::Rc,
     sync::{Arc, atomic::AtomicU64, mpsc},
     time::Instant,
 };
@@ -190,7 +191,7 @@ pub(super) struct OsrNativeHost {
     #[cfg(target_os = "linux")]
     pub(super) memory: Option<crate::window::restore::WindowMemory>,
     pub(super) title: super::lifecycle::controls::WindowTitle,
-    pub(super) appearance: Arc<sabine_platform::AppearanceWatcher>,
+    pub(super) appearance: Rc<sabine_platform::AppearanceWatcher>,
     pub(super) published_appearance: Option<(sabine_platform::Appearance, BackdropMaterial)>,
     pub(super) displays: super::page::Displays,
     pub(super) notifier: Option<sabine_platform::Notifier>,
@@ -205,7 +206,7 @@ pub(super) struct OsrNativeHost {
 
 pub(super) struct SharedHostServices {
     pub(super) proxy: EventLoopProxy,
-    pub(super) appearance: Arc<sabine_platform::AppearanceWatcher>,
+    pub(super) appearance: Rc<sabine_platform::AppearanceWatcher>,
     pub(super) display_generation: Arc<AtomicU64>,
 }
 

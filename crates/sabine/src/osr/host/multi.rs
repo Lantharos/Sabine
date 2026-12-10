@@ -1,6 +1,7 @@
 use std::{
     collections::HashMap,
     io::{Read, Write},
+    rc::Rc,
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
@@ -50,7 +51,7 @@ pub(super) struct MultiWindowHost {
     proxy: EventLoopProxy,
     events: mpsc::Receiver<HostProcessEvent>,
     relays: Arc<Mutex<HashMap<u32, ControlRelay>>>,
-    appearance: Arc<AppearanceWatcher>,
+    appearance: Rc<AppearanceWatcher>,
     display_generation: Arc<AtomicU64>,
     _display_watcher: DisplayWatcher,
     surfaces_ready: bool,
@@ -69,7 +70,7 @@ impl MultiWindowHost {
             map.insert(first_id, first_relay.clone());
         }
         let appearance_proxy = proxy.clone();
-        let appearance = Arc::new(AppearanceWatcher::start(move || appearance_proxy.wake_up()));
+        let appearance = Rc::new(AppearanceWatcher::start(move || appearance_proxy.wake_up()));
         let display_generation = Arc::new(AtomicU64::new(1));
         let display_watcher = start_display_watcher(Arc::clone(&display_generation), proxy.clone());
         let (host_sender, host_receiver) = mpsc::channel();
@@ -83,7 +84,7 @@ impl MultiWindowHost {
             receiver,
             SharedHostServices {
                 proxy: proxy.clone(),
-                appearance: Arc::clone(&appearance),
+                appearance: Rc::clone(&appearance),
                 display_generation: Arc::clone(&display_generation),
             },
         );
@@ -121,7 +122,7 @@ impl MultiWindowHost {
                         receiver,
                         SharedHostServices {
                             proxy: self.proxy.clone(),
-                            appearance: Arc::clone(&self.appearance),
+                            appearance: Rc::clone(&self.appearance),
                             display_generation: Arc::clone(&self.display_generation),
                         },
                     );
