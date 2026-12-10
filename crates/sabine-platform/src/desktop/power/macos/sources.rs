@@ -67,7 +67,7 @@ impl Drop for Sources {
         };
         let on_main = match (CFRunLoop::current(), CFRunLoop::main()) {
             (Some(current), Some(main)) => {
-                std::ptr::eq(CFRetained::as_ptr(&current), CFRetained::as_ptr(&main))
+                CFRetained::as_ptr(&current) == CFRetained::as_ptr(&main)
             }
             _ => false,
         };

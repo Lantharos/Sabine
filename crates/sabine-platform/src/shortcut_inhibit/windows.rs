@@ -108,20 +108,21 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
             hook.as_mut()
                 .and_then(|hook| hook.capture(wparam.0 as u32, info))
         });
-        if let Some((on_key, system_key)) = captured {
-            on_key(system_key);
+        if let Some(captured) = captured {
+            (captured.on_key)(captured.system_key);
             return LRESULT(1);
         }
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
 }
 
+struct CapturedKey {
+    on_key: Rc<dyn Fn(SystemKey)>,
+    system_key: SystemKey,
+}
+
 impl Hook {
-    fn capture(
-        &mut self,
-        message: u32,
-        info: &KBDLLHOOKSTRUCT,
-    ) -> Option<(Rc<dyn Fn(SystemKey)>, SystemKey)> {
+    fn capture(&mut self, message: u32, info: &KBDLLHOOKSTRUCT) -> Option<CapturedKey> {
         let key = captured_key(VIRTUAL_KEY(info.vkCode as u16))?;
         if unsafe { GetForegroundWindow() } != self.window {
             return None;
@@ -135,16 +136,16 @@ impl Hook {
         } else {
             0
         };
-        Some((
-            Rc::clone(&self.on_key),
-            SystemKey {
+        Some(CapturedKey {
+            on_key: Rc::clone(&self.on_key),
+            system_key: SystemKey {
                 key,
                 scan_code: (info.scanCode & 0xFF) | extended,
                 pressed,
                 repeat,
                 modifiers,
             },
-        ))
+        })
     }
 }
 
