@@ -1,7 +1,5 @@
 mod connection;
 mod control;
-#[cfg(target_os = "linux")]
-mod direct;
 #[cfg(windows)]
 mod direct_windows;
 mod geometry;
@@ -9,10 +7,12 @@ mod launch;
 #[cfg(target_os = "linux")]
 mod parent;
 mod renderer;
+#[cfg(target_os = "linux")]
+mod wayland;
 mod window;
 
 #[cfg(target_os = "linux")]
-pub(super) use direct::{DirectOutcome, DirectPresenter, PageRoute};
+pub(super) use wayland::{CompositorOutcome, LayerId, WaylandCompositor};
 
 use std::{
     cell::Cell,
@@ -32,7 +32,11 @@ use crate::osr::control::{ControlRelay, ControlWriter};
 
 use crate::SabineWindowChrome;
 use crate::osr::transport::IpcStream;
-use crate::render::{DisplayList, GpuRenderer};
+use crate::render::DisplayList;
+#[cfg(not(target_os = "linux"))]
+use crate::render::GpuRenderer;
+#[cfg(target_os = "linux")]
+use crate::render::{BgraImage, ImageId};
 use sabine_platform::WindowEffect;
 
 use super::config::OsrHostConfig;
@@ -53,32 +57,29 @@ pub(super) struct OsrNativeHost {
     /// window handle is destroyed on drop.
     pub(super) menus: super::ui::menus::app::Menus,
     pub(super) window: Option<Arc<dyn WinitWindow>>,
+    #[cfg(not(target_os = "linux"))]
     pub(super) renderer: Option<GpuRenderer>,
     /// Counts the windows this host created, so work started for a window
     /// that is gone is ignored.
     pub(super) window_generation: u64,
+    #[cfg(not(target_os = "linux"))]
     pub(super) renderer_starting: bool,
     /// The compositor went away and the window waits for the one that
     /// takes over its display.
     #[cfg(target_os = "linux")]
     pub(super) display_lost: bool,
+    #[cfg(not(target_os = "linux"))]
     pub(super) gpu_starts: Vec<std::thread::JoinHandle<()>>,
     #[cfg(target_os = "linux")]
-    pub(super) direct: Option<direct::DirectPresenter>,
+    pub(super) wayland: Option<wayland::WaylandCompositor>,
+    #[cfg(target_os = "linux")]
+    pub(super) software_surfaces: std::collections::HashMap<ImageId, BgraImage>,
     #[cfg(windows)]
     pub(super) direct_windows: direct_windows::WindowsDirect,
     /// The pages of closed windows, kept until winit has destroyed the window
     /// itself, so the compositor's close animation still shows them.
     #[cfg(target_os = "linux")]
-    pub(super) closing_pages: Vec<(winit::window::WindowId, direct::DirectPresenter)>,
-    /// Whether the window's own device holds a newer page frame than the
-    /// directly shown one.
-    #[cfg(target_os = "linux")]
-    pub(super) direct_handover_ready: bool,
-    /// Whether the browser was asked for a page frame for the window's
-    /// device to take the page over with.
-    #[cfg(target_os = "linux")]
-    pub(super) direct_repaint_requested: bool,
+    pub(super) closing_pages: Vec<(winit::window::WindowId, wayland::WaylandCompositor)>,
     /// The app's own Chromium, started if the shared runtime cannot serve
     /// the window being opened.
     #[cfg(target_os = "linux")]
@@ -101,7 +102,9 @@ pub(super) struct OsrNativeHost {
     pub(super) connection_deadline: Option<Instant>,
     pub(super) recovery_deadline: Option<Instant>,
     pub(super) recoveries: VecDeque<Instant>,
+    #[cfg(not(target_os = "linux"))]
     pub(super) gpu_recoveries: VecDeque<Instant>,
+    #[cfg(not(target_os = "linux"))]
     pub(super) gpu_reconnect: Option<super::paint::GpuReconnect>,
     /// The graphics adapter Chromium was started on.
     #[cfg(windows)]
@@ -112,9 +115,12 @@ pub(super) struct OsrNativeHost {
     pub(super) main_surface: Option<SurfaceGeometry>,
     pub(super) main_load_ready: bool,
     /// The window's graphics device while it has no window.
+    #[cfg(not(target_os = "linux"))]
     pub(super) parked_renderer: Option<GpuRenderer>,
     pub(super) overlays: super::paint::Overlays,
     pub(super) display_list: DisplayList,
+    #[cfg(target_os = "linux")]
+    pub(super) ui_display_list: DisplayList,
     pub(super) page_drag_regions: Vec<WindowRegionRect>,
     pub(super) page_drag_exclusion_regions: Vec<WindowRegionRect>,
     pub(super) hovered_control: Option<TitlebarControl>,
@@ -263,22 +269,23 @@ impl OsrNativeHost {
             receiver,
             proxy,
             window: None,
+            #[cfg(not(target_os = "linux"))]
             renderer: None,
             window_generation: 0,
+            #[cfg(not(target_os = "linux"))]
             renderer_starting: false,
             #[cfg(target_os = "linux")]
             display_lost: false,
+            #[cfg(not(target_os = "linux"))]
             gpu_starts: Vec::new(),
             #[cfg(target_os = "linux")]
-            direct: None,
+            wayland: None,
+            #[cfg(target_os = "linux")]
+            software_surfaces: std::collections::HashMap::new(),
             #[cfg(windows)]
             direct_windows: direct_windows::WindowsDirect::default(),
             #[cfg(target_os = "linux")]
             closing_pages: Vec::new(),
-            #[cfg(target_os = "linux")]
-            direct_handover_ready: false,
-            #[cfg(target_os = "linux")]
-            direct_repaint_requested: false,
             #[cfg(target_os = "linux")]
             own_browser: None,
             #[cfg(target_os = "linux")]
@@ -297,7 +304,9 @@ impl OsrNativeHost {
             connection_deadline: None,
             recovery_deadline: None,
             recoveries: VecDeque::new(),
+            #[cfg(not(target_os = "linux"))]
             gpu_recoveries: VecDeque::new(),
+            #[cfg(not(target_os = "linux"))]
             gpu_reconnect: None,
             #[cfg(windows)]
             browser_adapter: None,
@@ -306,9 +315,12 @@ impl OsrNativeHost {
             scale_factor: 1.0,
             main_surface: None,
             main_load_ready: false,
+            #[cfg(not(target_os = "linux"))]
             parked_renderer: None,
             overlays: Default::default(),
             display_list: DisplayList::default(),
+            #[cfg(target_os = "linux")]
+            ui_display_list: DisplayList::default(),
             page_drag_regions: Vec::new(),
             page_drag_exclusion_regions: Vec::new(),
             hovered_control: None,

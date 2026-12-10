@@ -61,6 +61,7 @@ impl OsrNativeHost {
                 repaint.redraw = true;
             }
             OsrMessage::AccelRetired(resource_ids) => {
+                #[cfg(not(target_os = "linux"))]
                 for renderer in self
                     .renderer
                     .as_mut()
@@ -69,25 +70,36 @@ impl OsrNativeHost {
                 {
                     renderer.forget_external_resources(&resource_ids);
                 }
+                #[cfg(target_os = "linux")]
+                let _ = resource_ids;
             }
             OsrMessage::AccelUnavailable => {
                 self.paint_in_software("the browser could not share its frames");
-                #[cfg(target_os = "linux")]
-                self.draw_without_direct_presentation(event_loop);
             }
             OsrMessage::PopupHidden => {
                 self.clear_overlay(POPUP_OVERLAY_ID);
-                repaint.redraw = true;
+                #[cfg(not(target_os = "linux"))]
+                {
+                    repaint.redraw = true;
+                }
             }
             OsrMessage::GuestHidden(id) => {
                 if !id.is_empty() {
                     self.clear_overlay(&id);
-                    repaint.redraw = true;
+                    #[cfg(not(target_os = "linux"))]
+                    {
+                        repaint.redraw = true;
+                    }
                 }
             }
             OsrMessage::GuestOrder(order) => {
                 self.overlays.stack(order);
-                repaint.redraw = true;
+                #[cfg(target_os = "linux")]
+                self.sync_wayland_overlay_order();
+                #[cfg(not(target_os = "linux"))]
+                {
+                    repaint.redraw = true;
+                }
             }
             OsrMessage::DraggableRegionsChanged { drag, exclusion } => {
                 self.page_drag_regions = drag;
@@ -167,6 +179,10 @@ impl OsrNativeHost {
                 crate::osr::host::trace_host(&self.config, "browser.load_ready");
                 self.main_load_ready = true;
                 self.note_main_load_ready();
+                #[cfg(target_os = "linux")]
+                if self.presented {
+                    self.send_control("repaint\n");
+                }
                 if self.main_surface_ready() {
                     self.finish_loading();
                     repaint.redraw = true;

@@ -333,6 +333,7 @@ pub(crate) struct OsrAccelFrame {
     /// Stable identity of the Sabine-owned texture this frame was copied into.
     pub resource_id: u64,
     /// Producer slot holding that texture; imports are kept per slot.
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub resource_slot: u32,
     /// Producer slot released only after the compositor finishes sampling it.
     pub slot_token: u64,

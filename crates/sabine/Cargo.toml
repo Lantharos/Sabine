@@ -26,13 +26,11 @@ sabine-host.workspace = true
 sabine-platform.workspace = true
 sabine-service.workspace = true
 sabine-dialog.workspace = true
-bytemuck.workspace = true
 cosmic-text.workspace = true
 crossbeam-channel.workspace = true
 dirs.workspace = true
 dunce.workspace = true
 futures-util.workspace = true
-glyphon.workspace = true
 image.workspace = true
 jiff.workspace = true
 base64.workspace = true
@@ -46,18 +44,20 @@ specta.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 url.workspace = true
-wgpu.workspace = true
 winit.workspace = true
 serde = { workspace = true, features = ["derive"] }
 toml = { workspace = true, features = ["parse"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+bytemuck.workspace = true
+glyphon.workspace = true
+wgpu.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
-wgpu = { workspace = true, features = ["vulkan", "gles"] }
 accesskit_unix.workspace = true
-ash.workspace = true
 glow.workspace = true
 khronos-egl.workspace = true
 landlock.workspace = true

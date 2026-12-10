@@ -112,6 +112,7 @@ impl OsrNativeHost {
                     self.browser_exited(event_loop, generation, status);
                     Flow::Continue
                 }
+                #[cfg(not(target_os = "linux"))]
                 OsrHostEvent::RendererStarted(generation, renderer) => {
                     self.renderer_started(generation, *renderer);
                     Flow::Continue
@@ -132,8 +133,8 @@ impl OsrNativeHost {
                     Flow::Continue
                 }
                 #[cfg(target_os = "linux")]
-                OsrHostEvent::DirectPresentation(generation, outcome) => {
-                    self.direct_presentation_changed(event_loop, generation, outcome);
+                OsrHostEvent::WaylandCompositor(generation, outcome) => {
+                    self.wayland_compositor_changed(generation, outcome);
                     Flow::Continue
                 }
                 OsrHostEvent::IncompatibleHost(_) => {

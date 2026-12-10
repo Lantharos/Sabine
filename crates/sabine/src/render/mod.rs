@@ -3,8 +3,10 @@ mod bgra;
 mod composition;
 pub(crate) mod cpu;
 mod display_list;
+#[cfg(not(target_os = "linux"))]
 mod gpu;
 mod pixel_rect;
+#[cfg(not(target_os = "linux"))]
 mod rect_pipeline;
 pub(crate) mod text;
 
@@ -15,7 +17,9 @@ pub use display_list::{
     DisplayCommand, DisplayList, ImageCommand, ImageId, LineCommand, RectCommand,
     RoundedRectCommand, TextAlign, TextCommand, TextFont, TextWeight,
 };
+#[cfg(not(target_os = "linux"))]
 pub(crate) use gpu::ExternalSlot;
+#[cfg(not(target_os = "linux"))]
 pub use gpu::{GpuRenderer, RendererError};
 pub(crate) use pixel_rect::PixelRect;
 pub(crate) use text::load_fonts;

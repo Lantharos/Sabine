@@ -38,7 +38,7 @@ impl Overlays {
             .filter_map(|id| Some((id, *self.surfaces.get(id)?)))
     }
 
-    #[cfg(any(target_os = "linux", windows))]
+    #[cfg(windows)]
     pub(in crate::osr::host) fn is_empty(&self) -> bool {
         self.surfaces.is_empty()
     }
@@ -53,10 +53,12 @@ impl Overlays {
         self.restack();
     }
 
-    fn place(&mut self, id: &Arc<str>, geometry: SurfaceGeometry) {
+    fn place(&mut self, id: &Arc<str>, geometry: SurfaceGeometry) -> bool {
         if self.surfaces.insert(Arc::clone(id), geometry).is_none() {
             self.restack();
+            return true;
         }
+        false
     }
 
     fn remove_entry(&mut self, id: &str) -> Option<Arc<str>> {
@@ -94,6 +96,15 @@ impl OsrNativeHost {
         let Some(id) = self.overlays.remove_entry(overlay_id) else {
             return;
         };
+        #[cfg(target_os = "linux")]
+        {
+            self.software_surfaces
+                .remove(&ImageId::Overlay(Arc::clone(&id)));
+            if let Some(wayland) = &self.wayland {
+                wayland.hide_layer(crate::osr::host::native::LayerId::Overlay(id));
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
         for renderer in self
             .renderer
             .as_mut()
@@ -105,6 +116,17 @@ impl OsrNativeHost {
     }
 
     pub(in crate::osr::host) fn clear_overlays(&mut self) {
+        #[cfg(target_os = "linux")]
+        {
+            for id in self.overlays.ids() {
+                self.software_surfaces
+                    .remove(&ImageId::Overlay(Arc::clone(id)));
+                if let Some(wayland) = &self.wayland {
+                    wayland.hide_layer(crate::osr::host::native::LayerId::Overlay(Arc::clone(id)));
+                }
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
         for renderer in self
             .renderer
             .as_mut()
@@ -136,7 +158,13 @@ impl OsrNativeHost {
         geometry: SurfaceGeometry,
     ) {
         if let ImageId::Overlay(id) = image {
-            self.overlays.place(id, geometry);
+            let inserted = self.overlays.place(id, geometry);
+            #[cfg(target_os = "linux")]
+            if inserted {
+                self.sync_wayland_overlay_order();
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = inserted;
         }
     }
 }

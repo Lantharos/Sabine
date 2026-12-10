@@ -1,40 +1,26 @@
 use winit::event_loop::ActiveEventLoop;
 
 use super::OsrNativeHost;
+#[cfg(not(target_os = "linux"))]
 use crate::osr::host::types::OsrHostEvent;
+#[cfg(not(target_os = "linux"))]
 use crate::render::{GpuRenderer, RendererError};
 
 impl OsrNativeHost {
     /// Graphics devices still starting, which end on their own thread when
     /// the host is gone. They have to end before the process exits.
+    #[cfg(not(target_os = "linux"))]
     pub(in crate::osr::host) fn take_gpu_starts(&mut self) -> Vec<std::thread::JoinHandle<()>> {
         std::mem::take(&mut self.gpu_starts)
     }
 
-    /// Starts the window's graphics device. On Linux, when the compositor
-    /// can show the page's frames itself, the device starts once the first
-    /// one is on screen instead.
+    /// Starts the window's compositor or graphics device.
     pub(in crate::osr::host) fn start_rendering(&mut self, _event_loop: &dyn ActiveEventLoop) {
         #[cfg(target_os = "linux")]
-        if self.start_direct_presentation() {
-            return;
+        {
+            self.start_wayland_compositor();
         }
-        self.start_renderer(false);
-    }
-
-    /// Starts the window's graphics device for software frames, which the
-    /// compositor can't show itself. A window waiting to show its first
-    /// frame directly would otherwise never start one, as no frame it could
-    /// show is coming.
-    #[cfg(target_os = "linux")]
-    pub(in crate::osr::host) fn draw_without_direct_presentation(
-        &mut self,
-        _event_loop: &dyn ActiveEventLoop,
-    ) {
-        if self.renderer.is_some() || self.renderer_starting {
-            return;
-        }
-        self.direct = None;
+        #[cfg(not(target_os = "linux"))]
         self.start_renderer(false);
     }
 
@@ -42,6 +28,7 @@ impl OsrNativeHost {
     /// browser's connection, bridge calls and frames keep flowing while the
     /// drivers start. Only what the platform requires of the window's thread
     /// happens here.
+    #[cfg(not(target_os = "linux"))]
     pub(in crate::osr::host) fn start_renderer(&mut self, after_device_loss: bool) {
         if self.renderer.is_some() || self.renderer_starting {
             return;
@@ -95,6 +82,7 @@ impl OsrNativeHost {
         }
     }
 
+    #[cfg(not(target_os = "linux"))]
     pub(in crate::osr::host) fn renderer_started(
         &mut self,
         generation: u64,
@@ -121,18 +109,13 @@ impl OsrNativeHost {
 
     /// Draws with `renderer` from now on. One kept from an earlier window
     /// shows the frames it holds right away.
+    #[cfg(not(target_os = "linux"))]
     fn renderer_ready(&mut self, renderer: GpuRenderer, kept_frames: bool) {
         super::super::trace_host(&self.config, "gpu.ready");
         self.gpu_reconnect = None;
-        #[cfg(target_os = "linux")]
-        let imports_dmabuf = renderer.imports_dmabuf();
         #[cfg(windows)]
         let adapter = crate::osr::accel::adapter_luid(&renderer);
         self.renderer = Some(renderer);
-        #[cfg(target_os = "linux")]
-        if !imports_dmabuf {
-            self.paint_in_software("the window's graphics device cannot import dma-bufs");
-        }
         #[cfg(windows)]
         if self.browser_adapter.as_ref() != Some(&adapter) && self.browser_attached() {
             sabine_runtime::report_error(

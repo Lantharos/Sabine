@@ -287,6 +287,14 @@ impl OsrNativeHost {
         self.overlays.clear();
         #[cfg(windows)]
         self.reset_windows_direct();
+        #[cfg(target_os = "linux")]
+        {
+            self.software_surfaces.clear();
+            if let Some(wayland) = &self.wayland {
+                wayland.clear_layers();
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
         for renderer in [&mut self.renderer, &mut self.parked_renderer]
             .into_iter()
             .flatten()

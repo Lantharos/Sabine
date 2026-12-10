@@ -7,6 +7,7 @@ pub(crate) struct PixelRect {
 }
 
 impl PixelRect {
+    #[cfg(not(target_os = "linux"))]
     pub(crate) fn fits(self, width: u32, height: u32) -> bool {
         self.x
             .checked_add(self.width)

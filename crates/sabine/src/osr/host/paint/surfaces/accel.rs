@@ -1,17 +1,17 @@
 use crate::osr::control::SlotRelease;
 use crate::osr::protocol::{OsrAccelFrame, OsrSurface};
-use crate::render::{ExternalSlot, ImageId, RendererError};
+use crate::render::ImageId;
+#[cfg(not(target_os = "linux"))]
+use crate::render::{ExternalSlot, RendererError};
 
 use crate::osr::host::native::OsrNativeHost;
-#[cfg(target_os = "linux")]
-use crate::osr::host::native::PageRoute;
 use crate::osr::host::types::SurfaceGeometry;
 
 /// What became of an accelerated frame.
 enum Installed {
-    /// The window's device holds it, to draw with the window's next frame.
+    /// The window needs a chrome redraw (e.g. synced resize commit or non-Linux GPU draw).
     Window,
-    /// The compositor shows it straight away.
+    /// The compositor shows it straight away without a chrome redraw.
     #[cfg(target_os = "linux")]
     Subsurface,
     Rejected,
@@ -43,27 +43,21 @@ impl OsrNativeHost {
         }
         let image = self.image_id(&frame.surface);
         #[cfg(target_os = "linux")]
-        let release_slot = if image == ImageId::Main {
-            match self.page_route() {
-                PageRoute::Subsurface => {
-                    return if self.present_directly(frame, release_slot) {
-                        Installed::Subsurface
-                    } else {
-                        Installed::Rejected
-                    };
-                }
-                PageRoute::Reveal => {
-                    return if self.reveal_directly(frame, release_slot) {
-                        Installed::Subsurface
-                    } else {
-                        Installed::Rejected
-                    };
-                }
-                PageRoute::Window => release_slot,
+        {
+            if image == ImageId::Main && self.holds_last_frame() {
+                drop(release_slot);
+                return Installed::Rejected;
             }
-        } else {
-            release_slot
-        };
+            if self.present_wayland_dmabuf(frame, &image, release_slot) {
+                return if image == ImageId::Main && self.pending_resize_paint.is_some() {
+                    Installed::Window
+                } else {
+                    Installed::Subsurface
+                };
+            }
+            Installed::Rejected
+        }
+        #[cfg(not(target_os = "linux"))]
         if self.install_accel_texture(frame, &image, release_slot) {
             Installed::Window
         } else {
@@ -71,6 +65,7 @@ impl OsrNativeHost {
         }
     }
 
+    #[cfg(not(target_os = "linux"))]
     fn install_accel_texture(
         &mut self,
         frame: &OsrAccelFrame,
@@ -78,8 +73,6 @@ impl OsrNativeHost {
         release_slot: SlotRelease,
     ) -> bool {
         let Some(renderer) = self.renderer.as_mut() else {
-            #[cfg(target_os = "linux")]
-            self.start_renderer(false);
             return false;
         };
         let slot = ExternalSlot {
@@ -95,11 +88,6 @@ impl OsrNativeHost {
             (frame.visible_width, frame.visible_height),
             release_slot,
         );
-        #[cfg(target_os = "linux")]
-        if let (Ok(()), Some(dmabuf)) = (&installed, &frame.resource) {
-            use std::os::fd::AsFd;
-            renderer.wait_for_dmabuf(dmabuf.fd.as_fd());
-        }
         if let Err(error) = &installed {
             let import_unsupported =
                 matches!(error, RendererError::Texture(_)) && !renderer.lost_device();
@@ -111,7 +99,7 @@ impl OsrNativeHost {
                 self.paint_in_software("the window could not import the browser's frames");
             }
         }
-        #[cfg(any(target_os = "linux", windows))]
+        #[cfg(windows)]
         if installed.is_ok() && *image == ImageId::Main {
             self.note_main_frame_drawable();
         }

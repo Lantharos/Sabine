@@ -1,5 +1,8 @@
 use crate::osr::paint_rects::surface_rects;
 use crate::osr::protocol::{OsrPaintBatch, OsrSurface};
+#[cfg(target_os = "linux")]
+use crate::render::{BgraImage, ImageId};
+#[cfg(not(target_os = "linux"))]
 use crate::render::{GpuRenderer, ImageId};
 
 use crate::osr::host::native::OsrNativeHost;
@@ -30,28 +33,58 @@ impl OsrNativeHost {
             return false;
         }
         let image = self.image_id(&batch.surface);
-        let Some(renderer) = self.renderer.as_mut() else {
-            #[cfg(target_os = "linux")]
-            self.start_renderer(false);
-            return false;
-        };
-        if !paint_surface(renderer, &image, &batch) {
-            return false;
-        }
-        self.place_overlay(&image, geometry);
-        if batch.surface == OsrSurface::Main {
-            #[cfg(target_os = "linux")]
-            self.note_main_frame_drawable();
-            self.main_surface = Some(geometry);
-            if self.page_ready() {
-                self.finish_loading();
+        #[cfg(target_os = "linux")]
+        {
+            if image == ImageId::Main && self.holds_last_frame() {
+                return false;
             }
-            self.clear_pending_resize_paint();
+            let Some(rects) = surface_rects(&batch.rects, batch.width, batch.height) else {
+                return false;
+            };
+            let surface = self
+                .software_surfaces
+                .entry(image.clone())
+                .or_insert_with(|| BgraImage::new(batch.width, batch.height));
+            if !surface.apply_rects((batch.width, batch.height), &rects) {
+                return false;
+            }
+            let pixels = surface.clone();
+            if !self.present_wayland_software(&image, geometry, pixels) {
+                return false;
+            }
+            let needs_redraw = image == ImageId::Main && self.pending_resize_paint.is_some();
+            self.place_overlay(&image, geometry);
+            if batch.surface == OsrSurface::Main {
+                self.main_surface = Some(geometry);
+                if self.page_ready() {
+                    self.finish_loading();
+                }
+                self.clear_pending_resize_paint();
+            }
+            needs_redraw
         }
-        true
+        #[cfg(not(target_os = "linux"))]
+        {
+            let Some(renderer) = self.renderer.as_mut() else {
+                return false;
+            };
+            if !paint_surface(renderer, &image, &batch) {
+                return false;
+            }
+            self.place_overlay(&image, geometry);
+            if batch.surface == OsrSurface::Main {
+                self.main_surface = Some(geometry);
+                if self.page_ready() {
+                    self.finish_loading();
+                }
+                self.clear_pending_resize_paint();
+            }
+            true
+        }
     }
 }
 
+#[cfg(not(target_os = "linux"))]
 fn paint_surface(renderer: &mut GpuRenderer, image: &ImageId, batch: &OsrPaintBatch) -> bool {
     surface_rects(&batch.rects, batch.width, batch.height).is_some_and(|rects| {
         renderer

@@ -63,6 +63,7 @@ impl OsrNativeHost {
     }
 
     pub(super) fn on_proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
+        #[cfg(not(target_os = "linux"))]
         self.recover_gpu(event_loop);
         #[cfg(windows)]
         {
@@ -91,6 +92,7 @@ impl OsrNativeHost {
         id: WindowId,
         event: WindowEvent,
     ) {
+        #[cfg(not(target_os = "linux"))]
         self.recover_gpu(event_loop);
         #[cfg(target_os = "linux")]
         if matches!(event, WindowEvent::Destroyed) {
@@ -214,6 +216,7 @@ impl OsrNativeHost {
     }
 
     pub(super) fn on_about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) -> Option<Instant> {
+        #[cfg(not(target_os = "linux"))]
         self.recover_gpu(event_loop);
         let deadline = self.drive_deadlines(event_loop);
         self.sync_window_state();

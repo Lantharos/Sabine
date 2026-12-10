@@ -255,6 +255,14 @@ impl OsrNativeHost {
     pub(in crate::osr::host) fn drop_hidden_window(&mut self) {
         self.main_surface = None;
         self.overlays.clear();
+        #[cfg(target_os = "linux")]
+        {
+            self.software_surfaces.clear();
+            if let Some(wayland) = &self.wayland {
+                wayland.clear_layers();
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
         if let Some(renderer) = &mut self.renderer {
             renderer.clear_images();
         }
@@ -289,8 +297,11 @@ impl OsrNativeHost {
             self.put_kestrel_alerts_away();
         }
         self.release_shortcut_inhibitor();
-        self.park_renderer();
-        self.renderer_starting = false;
+        #[cfg(not(target_os = "linux"))]
+        {
+            self.park_renderer();
+            self.renderer_starting = false;
+        }
         #[cfg(windows)]
         {
             self.detach_windows_direct();
@@ -305,7 +316,7 @@ impl OsrNativeHost {
         }
         self.detach_accessibility();
         #[cfg(target_os = "linux")]
-        if let (Some(window), Some(page)) = (&self.window, self.direct.take()) {
+        if let (Some(window), Some(page)) = (&self.window, self.wayland.take()) {
             self.closing_pages.push((window.id(), page));
         }
         self.window = None;
@@ -396,10 +407,6 @@ impl OsrNativeHost {
             appearance_json(appearance, backdrop)
         ));
         if desktop_changed {
-            #[cfg(target_os = "linux")]
-            if self.presented && self.renderer.is_none() {
-                self.start_renderer(false);
-            }
             if let Some(window) = &self.window {
                 window.request_redraw();
             }
@@ -431,10 +438,6 @@ impl OsrNativeHost {
     pub(in crate::osr::host) fn set_regions(&mut self, regions: sabine_platform::WindowRegions) {
         self.config.regions = regions;
         self.update_effect_regions();
-        #[cfg(target_os = "linux")]
-        if self.presented && self.renderer.is_none() {
-            self.start_renderer(false);
-        }
         if let Some(window) = &self.window {
             window.request_redraw();
         }

@@ -7,9 +7,9 @@ impl OsrNativeHost {
 
     #[cfg(target_os = "linux")]
     fn renderer_imports_frames(&self) -> bool {
-        self.renderer
+        self.wayland
             .as_ref()
-            .is_none_or(crate::render::GpuRenderer::imports_dmabuf)
+            .is_none_or(crate::osr::host::native::WaylandCompositor::supports_dmabuf)
     }
 
     #[cfg(windows)]

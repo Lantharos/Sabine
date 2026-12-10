@@ -29,7 +29,10 @@ impl OsrNativeHost {
     pub(in crate::osr::host) fn mark_closed(&mut self) {
         self.unmap_window();
         self.drop_connection();
-        self.parked_renderer = None;
+        #[cfg(not(target_os = "linux"))]
+        {
+            self.parked_renderer = None;
+        }
         self.closed = true;
     }
 

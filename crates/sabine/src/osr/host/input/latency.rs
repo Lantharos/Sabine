@@ -210,6 +210,7 @@ impl OsrNativeHost {
     }
 
     /// Times the moves the window's own frame carried to the compositor.
+    #[cfg(not(target_os = "linux"))]
     pub(in crate::osr::host) fn note_window_frame(&self) {
         if let Some(latency) = &self.input_latency {
             latency.record(
