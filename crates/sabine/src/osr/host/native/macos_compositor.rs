@@ -40,7 +40,7 @@ impl ChromeSignature {
 struct ContentLayer {
     layer: Retained<CALayer>,
     current_release: Option<SlotRelease>,
-    previous_release: Option<SlotRelease>,
+    _previous_release: Option<SlotRelease>,
 }
 
 impl ContentLayer {
@@ -51,13 +51,13 @@ impl ContentLayer {
         Self {
             layer,
             current_release: None,
-            previous_release: None,
+            _previous_release: None,
         }
     }
 
     fn hide(&mut self) {
         self.current_release = None;
-        self.previous_release = None;
+        self._previous_release = None;
         self.layer.setHidden(true);
         unsafe { self.layer.setContents(None) };
     }
@@ -315,36 +315,24 @@ impl OsrNativeHost {
             let (bounds, root_flipped) = macos.sync_stage_bounds();
             let layer = match image {
                 ImageId::Main => &mut macos.main,
-                ImageId::Overlay(id) => {
-                    if !macos.overlays.contains_key(id) {
-                        let content = ContentLayer::new();
-                        macos.overlays_container.addSublayer(&content.layer);
-                        macos.overlays.insert(Arc::clone(id), content);
-                        created_overlay = true;
-                    }
-                    macos.overlays.get_mut(id).expect("overlay layer exists")
-                }
+                ImageId::Overlay(id) => macos.overlays.entry(Arc::clone(id)).or_insert_with(|| {
+                    let content = ContentLayer::new();
+                    macos.overlays_container.addSublayer(&content.layer);
+                    created_overlay = true;
+                    content
+                }),
             };
             let flipped = layer.layer.contentsAreFlipped();
-            let contents_rect = iosurface_contents_rect(
-                flipped,
-                surface_w,
-                surface_h,
-                f64::from(frame.visible_x),
-                f64::from(frame.visible_y),
-                f64::from(frame.visible_width),
-                f64::from(frame.visible_height),
-            );
-            let rect = layer_frame(root_flipped, bounds.size.height, x, y, width, height);
+            let contents_rect = iosurface_contents_rect(flipped, (surface_w, surface_h), frame);
+            let rect = layer_frame(root_flipped, bounds.size.height, (x, y), (width, height));
             layer.layer.setOpaque(!transparent);
             layer.layer.setContentsScale(scale);
             layer.layer.setContentsRect(contents_rect);
             layer.layer.setFrame(rect);
-            let surface_obj =
-                unsafe { &*((&**surface as *const IOSurfaceRef).cast::<AnyObject>()) };
+            let surface_obj = cf_as_any_object::<IOSurfaceRef>(surface);
             unsafe { layer.layer.setContents(Some(surface_obj)) };
             layer.layer.setHidden(false);
-            layer.previous_release = layer.current_release.replace(release);
+            layer._previous_release = layer.current_release.replace(release);
         });
         if created_overlay {
             self.sync_macos_overlay_order();
@@ -404,26 +392,23 @@ impl OsrNativeHost {
             let (bounds, root_flipped) = macos.sync_stage_bounds();
             let layer = match image {
                 ImageId::Main => &mut macos.main,
-                ImageId::Overlay(id) => {
-                    if !macos.overlays.contains_key(id) {
-                        let content = ContentLayer::new();
-                        macos.overlays_container.addSublayer(&content.layer);
-                        macos.overlays.insert(Arc::clone(id), content);
-                        created_overlay = true;
-                    }
-                    macos.overlays.get_mut(id).expect("overlay layer exists")
-                }
+                ImageId::Overlay(id) => macos.overlays.entry(Arc::clone(id)).or_insert_with(|| {
+                    let content = ContentLayer::new();
+                    macos.overlays_container.addSublayer(&content.layer);
+                    created_overlay = true;
+                    content
+                }),
             };
-            let rect = layer_frame(root_flipped, bounds.size.height, x, y, width, height);
+            let rect = layer_frame(root_flipped, bounds.size.height, (x, y), (width, height));
             layer.layer.setOpaque(!transparent);
             layer.layer.setContentsScale(scale);
             layer.layer.setContentsRect(UNIT_RECT);
             layer.layer.setFrame(rect);
-            let image_obj = unsafe { &*((&*cg_image as *const CGImage).cast::<AnyObject>()) };
+            let image_obj = cf_as_any_object::<CGImage>(&cg_image);
             unsafe { layer.layer.setContents(Some(image_obj)) };
             layer.layer.setHidden(false);
             layer.current_release = None;
-            layer.previous_release = None;
+            layer._previous_release = None;
         });
         if created_overlay {
             self.sync_macos_overlay_order();
@@ -495,7 +480,7 @@ impl OsrNativeHost {
             let (bounds, _) = macos.sync_stage_bounds();
             if backdrop_dirty {
                 if let Some(image) = backdrop_image.as_ref() {
-                    let obj = unsafe { &*((&**image as *const CGImage).cast::<AnyObject>()) };
+                    let obj = cf_as_any_object::<CGImage>(image);
                     macos.backdrop.setOpaque(!transparent);
                     macos.backdrop.setContentsScale(f64::from(scale));
                     macos.backdrop.setFrame(bounds);
@@ -511,7 +496,7 @@ impl OsrNativeHost {
 
             if ui_dirty {
                 if let Some(image) = ui_image.as_ref() {
-                    let obj = unsafe { &*((&**image as *const CGImage).cast::<AnyObject>()) };
+                    let obj = cf_as_any_object::<CGImage>(image);
                     macos.ui.setOpaque(false);
                     macos.ui.setContentsScale(f64::from(scale));
                     macos.ui.setFrame(bounds);
@@ -551,13 +536,17 @@ fn transaction(change: impl FnOnce()) {
     CATransaction::commit();
 }
 
+/// Reinterprets a toll-free-bridged Core Foundation / IOSurface reference as
+/// an Objective-C object for `CALayer::setContents`.
+fn cf_as_any_object<T>(value: &T) -> &AnyObject {
+    unsafe { &*std::ptr::from_ref(value).cast::<AnyObject>() }
+}
+
 fn layer_frame(
     root_flipped: bool,
     root_height: f64,
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
+    (x, y): (f64, f64),
+    (width, height): (f64, f64),
 ) -> CGRect {
     let origin_y = if root_flipped {
         y
@@ -569,13 +558,13 @@ fn layer_frame(
 
 fn iosurface_contents_rect(
     layer_flipped: bool,
-    surface_w: f64,
-    surface_h: f64,
-    visible_x: f64,
-    visible_y: f64,
-    visible_w: f64,
-    visible_h: f64,
+    (surface_w, surface_h): (f64, f64),
+    frame: &OsrAccelFrame,
 ) -> CGRect {
+    let visible_x = f64::from(frame.visible_x);
+    let visible_y = f64::from(frame.visible_y);
+    let visible_w = f64::from(frame.visible_width);
+    let visible_h = f64::from(frame.visible_height);
     let rx = (visible_x / surface_w).clamp(0.0, 1.0);
     let rw = (visible_w / surface_w).clamp(0.0, 1.0 - rx);
     let rh = (visible_h / surface_h).clamp(0.0, 1.0);
