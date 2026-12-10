@@ -4,7 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use sabine_runtime::sync_directory;
+use sabine_runtime::{FileLock, sync_directory};
 use serde::{Deserialize, Serialize};
 
 use crate::app::registry::RegistryLock;
@@ -97,11 +97,24 @@ impl SabineService {
         &self,
         source: &Path,
         destination: &Path,
+        manifest: AppManifest,
+        cancelled: impl FnMut() -> bool,
+    ) -> ServiceResult<()> {
+        let lock = self.app_update_lock(&manifest.id)?;
+        self.install_locked_app_payload(source, destination, manifest, cancelled, &lock)
+    }
+
+    /// Installs as [`Self::install_app_payload`] does, for a caller already
+    /// holding the app's update `lock`.
+    pub(crate) fn install_locked_app_payload(
+        &self,
+        source: &Path,
+        destination: &Path,
         mut manifest: AppManifest,
         mut cancelled: impl FnMut() -> bool,
+        _lock: &FileLock,
     ) -> ServiceResult<()> {
         manifest.validate()?;
-        let _lock = self.app_update_lock(&manifest.id)?;
         let source = source.canonicalize()?;
         let destination = std::path::absolute(destination)?;
         let parent = destination

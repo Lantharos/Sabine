@@ -287,17 +287,28 @@ impl SabineService {
         Ok(version_is_newer(&pending.version, installed_version).then_some(pending))
     }
 
+    /// Runs the installer of the staged update. The installer goes without
+    /// the app's update lock, since the app's own setup takes it.
     pub fn apply_pending_app_update(
         &self,
         id: &str,
         install_target: Option<&Path>,
     ) -> ServiceResult<bool> {
-        let _update_lock = self.app_update_lock(id)?;
-        let Some(pending) = self.pending_app_update(id)? else {
+        let pending = {
+            let _update_lock = self.app_update_lock(id)?;
+            self.pending_app_update(id)?
+        };
+        let Some(pending) = pending else {
             return Ok(false);
         };
         run_package_installer(&pending, install_target)?;
-        std::fs::remove_file(pending_path(&self.root, id))?;
+        let _update_lock = self.app_update_lock(id)?;
+        let path = pending_path(&self.root, id);
+        if read_json::<PendingAppUpdate>(&path)?
+            .is_some_and(|staged| staged.version == pending.version)
+        {
+            std::fs::remove_file(path)?;
+        }
         sabine_runtime::remove_file_if_present(&pending.artifact)?;
         Ok(true)
     }

@@ -30,7 +30,7 @@ impl SabineService {
         if !crate::valid_app_id(id) {
             return Err(invalid("invalid app identifier"));
         }
-        let _lock = self.app_update_lock(id)?;
+        let lock = self.app_update_lock(id)?;
         let staging = self.root.join("downloads").join(id).join("store");
         sabine_runtime::remove_directory_if_present(&staging)?;
         let installed = (|| {
@@ -40,7 +40,13 @@ impl SabineService {
             write_install_inventory(&bundle.payload, id, &[])?;
             let install = self.store_install_dir(id);
             let release = release_folder(&install, &bundle.version)?;
-            self.install_app_payload(&bundle.payload, &release, bundle.manifest(id), || false)?;
+            self.install_locked_app_payload(
+                &bundle.payload,
+                &release,
+                bundle.manifest(id),
+                || false,
+                &lock,
+            )?;
             launch_release(&install, &release)?;
             install_desktop_files(id, &bundle.share, &install.join(&bundle.executable))?;
             crate::app::succession::hand_over(id, &release.join(&bundle.executable));
@@ -54,7 +60,7 @@ impl SabineService {
     /// Removes an app a store installed, with its launcher entry, icons and
     /// file types. Its data stays.
     pub fn remove_store_app(&self, id: &str) -> ServiceResult<()> {
-        let _lock = self.app_update_lock(id)?;
+        let lock = self.app_update_lock(id)?;
         let app = self.app(id)?;
         if !installed_by_store(&app) {
             return Err(invalid("the app wasn't installed by a store"));
@@ -62,7 +68,9 @@ impl SabineService {
         let install = self.store_install_dir(id);
         forget_desktop_files(id, &install)?;
         remove_path(&install)?;
-        self.forget_app(id, &install)
+        self.forget_locked_app(id, &install, &lock)?;
+        drop(lock);
+        self.remove_app_folder(id)
     }
 
     fn store_install_dir(&self, id: &str) -> PathBuf {

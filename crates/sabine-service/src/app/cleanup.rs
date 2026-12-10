@@ -65,7 +65,7 @@ impl SabineService {
 
     fn remove_stale_app(&self, app: &RegisteredApp) -> ServiceResult<bool> {
         let id = &app.manifest.id;
-        let _update_lock = self.app_update_lock(id)?;
+        let update_lock = self.app_update_lock(id)?;
         let still_stale = {
             let _lock = RegistryLock::acquire(&self.root)?;
             self.load_registry()?.apps.get(id).is_some_and(|current| {
@@ -85,7 +85,8 @@ impl SabineService {
         };
         #[cfg(target_os = "linux")]
         super::desktop::entries::forget_desktop_entries(id, &program_root)?;
-        self.forget_app(id, &program_root)?;
+        self.forget_locked_app(id, &program_root, &update_lock)?;
+        drop(update_lock);
         remove_path(&directory)?;
         if !managed {
             return Ok(true);

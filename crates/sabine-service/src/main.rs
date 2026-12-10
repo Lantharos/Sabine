@@ -221,11 +221,12 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
             if let Some(pid) = wait_pid {
                 sabine_runtime::wait_for_exit(pid);
             }
-            if service.apply_pending_app_update(&id, relaunch.as_deref())? {
-                println!("applied pending update for {id}");
-            }
+            let applied = service.apply_pending_app_update(&id, relaunch.as_deref());
             if let Some(executable) = relaunch {
                 sabine_runtime::background_command(executable).spawn()?;
+            }
+            if applied.inspect_err(|error| sabine_runtime::report_error("update", error))? {
+                println!("applied pending update for {id}");
             }
         }
         #[cfg(target_os = "linux")]
