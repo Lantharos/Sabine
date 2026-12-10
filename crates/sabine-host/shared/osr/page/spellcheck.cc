@@ -74,6 +74,9 @@ bool ApplySpellcheck(CefRefPtr<CefRequestContext> context,
                      CefRefPtr<CefDictionaryValue> settings,
                      std::string* error) {
   CEF_REQUIRE_UI_THREAD();
+  if (!context || !settings) {
+    return true;
+  }
   CefString failure;
   if (settings->GetType("languages") == VTYPE_LIST) {
     CefRefPtr<CefListValue> languages = settings->GetList("languages");

@@ -13,8 +13,17 @@ constexpr uint32_t kGuestModRepeat = 1u << 13;
 constexpr uint32_t kGuestModMask =
     kGuestModShift | kGuestModControl | kGuestModAlt | kGuestModCommand;
 
+struct InterceptedShortcut {
+  uint32_t modifiers = 0;
+  std::string key;
+  std::string accelerator;
+};
+
+std::vector<InterceptedShortcut> ParseInterceptedShortcuts(
+    const std::vector<std::string>& shortcuts);
+
 const std::string* MatchInterceptedShortcut(
-    const std::vector<std::string>& shortcuts,
+    const std::vector<InterceptedShortcut>& shortcuts,
     const std::string& key,
     uint32_t modifiers);
 

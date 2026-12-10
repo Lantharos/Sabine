@@ -24,10 +24,14 @@ void SabineOsrHandler::OpenPrintDocument(
     return;
   }
   if (request.output.empty()) {
+    std::vector<CefRefPtr<PrintDocument>> open_dialogs;
     for (const auto& [id, document] : print_documents_) {
       if (document->PrintsThroughDialog()) {
-        document->Close();
+        open_dialogs.push_back(document);
       }
+    }
+    for (const auto& document : open_dialogs) {
+      document->Close();
     }
   }
   CefRefPtr<SabineOsrHandler> self(this);
@@ -56,7 +60,12 @@ void SabineOsrHandler::PrintDocumentClosed(uint32_t id) {
 }
 
 void SabineOsrHandler::ClosePrintDocuments() {
+  std::vector<CefRefPtr<PrintDocument>> open;
+  open.reserve(print_documents_.size());
   for (const auto& [id, document] : print_documents_) {
+    open.push_back(document);
+  }
+  for (const auto& document : open) {
     document->Close();
   }
 }

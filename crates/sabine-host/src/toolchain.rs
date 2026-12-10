@@ -91,14 +91,21 @@ fn vswhere_installation_version() -> Option<String> {
 }
 
 fn cmake_generator_available(generator: &str) -> bool {
-    let mut command = Command::new("cmake");
-    crate::configure_background_command(&mut command);
-    command
-        .args(["-G", generator, "-A", VISUAL_STUDIO_PLATFORM, "--help"])
-        .output()
-        .ok()
-        .is_some_and(|output| {
-            let help = String::from_utf8_lossy(&output.stdout);
-            help.lines().any(|line| line.contains(generator))
-        })
+    let year = match generator {
+        "Visual Studio 18 2026" => "2026",
+        "Visual Studio 17 2022" => "2022",
+        "Visual Studio 16 2019" => "2019",
+        _ => return false,
+    };
+    let roots = [
+        std::env::var_os("ProgramFiles"),
+        std::env::var_os("ProgramFiles(x86)"),
+    ];
+    let editions = ["BuildTools", "Community", "Professional", "Enterprise"];
+    roots.into_iter().flatten().any(|root| {
+        let base = std::path::PathBuf::from(root)
+            .join("Microsoft Visual Studio")
+            .join(year);
+        editions.iter().any(|edition| base.join(edition).is_dir())
+    })
 }

@@ -1,6 +1,7 @@
 #include "osr/transport/socket.h"
 
 #include <array>
+#include <cerrno>
 #include <cstring>
 #include <vector>
 
@@ -8,6 +9,7 @@
 #include <winsock2.h>
 #include <afunix.h>
 #else
+#include <fcntl.h>
 #include <sys/socket.h>
 #include <sys/uio.h>
 #include <sys/un.h>
@@ -90,9 +92,9 @@ MessageHeader Header(uint32_t kind,
   return header;
 }
 
-void Consume(std::vector<Buffer>* buffers, size_t* first, size_t sent) {
+void Consume(Buffer* buffers, size_t* first, size_t sent) {
   while (sent > 0) {
-    Buffer& buffer = (*buffers)[*first];
+    Buffer& buffer = buffers[*first];
     if (sent < Length(buffer)) {
       Advance(buffer, sent);
       return;
@@ -102,22 +104,22 @@ void Consume(std::vector<Buffer>* buffers, size_t* first, size_t sent) {
   }
 }
 
-bool SendBuffers(intptr_t socket, std::vector<Buffer> buffers, int fd) {
+bool SendBuffers(intptr_t socket, Buffer* buffers, size_t count, int fd) {
   size_t first = 0;
-  while (first < buffers.size()) {
+  while (first < count) {
 #if defined(OS_WIN)
     DWORD sent = 0;
-    if (WSASend(Native(socket), buffers.data() + first,
-                static_cast<DWORD>(buffers.size() - first), &sent, 0, nullptr,
+    if (WSASend(Native(socket), buffers + first,
+                static_cast<DWORD>(count - first), &sent, 0, nullptr,
                 nullptr) != 0 ||
         sent == 0) {
       return false;
     }
 #else
     msghdr message{};
-    message.msg_iov = buffers.data() + first;
+    message.msg_iov = buffers + first;
     message.msg_iovlen =
-        static_cast<decltype(message.msg_iovlen)>(buffers.size() - first);
+        static_cast<decltype(message.msg_iovlen)>(count - first);
     alignas(cmsghdr) char control[CMSG_SPACE(sizeof(int))] = {};
     if (fd >= 0) {
       message.msg_control = control;
@@ -127,21 +129,38 @@ bool SendBuffers(intptr_t socket, std::vector<Buffer> buffers, int fd) {
       descriptor->cmsg_type = SCM_RIGHTS;
       descriptor->cmsg_len = CMSG_LEN(sizeof(int));
       std::memcpy(CMSG_DATA(descriptor), &fd, sizeof(int));
-      fd = -1;
     }
-    const ssize_t sent = sendmsg(Native(socket), &message, MSG_NOSIGNAL);
+    ssize_t sent = 0;
+    do {
+      sent = sendmsg(Native(socket), &message, MSG_NOSIGNAL);
+    } while (sent < 0 && errno == EINTR);
     if (sent <= 0) {
       return false;
     }
+    fd = -1;
 #endif
-    Consume(&buffers, &first, static_cast<size_t>(sent));
+    Consume(buffers, &first, static_cast<size_t>(sent));
   }
   return true;
 }
 
-std::vector<Buffer> MessageBuffers(
-    const MessageHeader& header,
-    std::initializer_list<std::string_view> payload) {
+constexpr size_t kMaxInlineBuffers = 8;
+
+bool SendMessage(intptr_t socket,
+                 const MessageHeader& header,
+                 std::initializer_list<std::string_view> payload,
+                 int fd) {
+  if (payload.size() + 1 <= kMaxInlineBuffers) {
+    std::array<Buffer, kMaxInlineBuffers> buffers{};
+    size_t count = 0;
+    buffers[count++] = MakeBuffer(header.data(), header.size());
+    for (std::string_view part : payload) {
+      if (!part.empty()) {
+        buffers[count++] = MakeBuffer(part.data(), part.size());
+      }
+    }
+    return SendBuffers(socket, buffers.data(), count, fd);
+  }
   std::vector<Buffer> buffers;
   buffers.reserve(payload.size() + 1);
   buffers.push_back(MakeBuffer(header.data(), header.size()));
@@ -150,7 +169,7 @@ std::vector<Buffer> MessageBuffers(
       buffers.push_back(MakeBuffer(part.data(), part.size()));
     }
   }
-  return buffers;
+  return SendBuffers(socket, buffers.data(), buffers.size(), fd);
 }
 
 size_t PayloadSize(std::initializer_list<std::string_view> payload) {
@@ -186,14 +205,23 @@ bool Socket::Connect(const std::string& endpoint, const std::string& token) {
     return false;
   }
 #endif
+#if defined(SOCK_CLOEXEC)
+  const NativeSocket connection =
+      socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+#else
   const NativeSocket connection = socket(AF_UNIX, SOCK_STREAM, 0);
+#if !defined(OS_WIN)
+  if (connection != kInvalidSocket) {
+    fcntl(connection, F_SETFD, FD_CLOEXEC);
+  }
+#endif
+#endif
   const std::string authentication = token + "\n";
+  Buffer auth_buffer = MakeBuffer(authentication.data(), authentication.size());
   if (connection == kInvalidSocket ||
       connect(connection, reinterpret_cast<sockaddr*>(&address),
               sizeof(address)) != 0 ||
-      !SendBuffers(static_cast<intptr_t>(connection),
-                   {MakeBuffer(authentication.data(), authentication.size())},
-                   -1)) {
+      !SendBuffers(static_cast<intptr_t>(connection), &auth_buffer, 1, -1)) {
     if (connection != kInvalidSocket) {
       CloseNative(connection);
     }
@@ -207,7 +235,15 @@ bool Socket::Connect(const std::string& endpoint, const std::string& token) {
 }
 
 int Socket::Receive(char* buffer, int size) {
+#if defined(OS_WIN)
   return recv(Native(fd_), buffer, size, 0);
+#else
+  ssize_t received = 0;
+  do {
+    received = recv(Native(fd_), buffer, size, 0);
+  } while (received < 0 && errno == EINTR);
+  return static_cast<int>(received);
+#endif
 }
 
 void Socket::Shutdown() {
@@ -233,7 +269,7 @@ bool Socket::Send(uint32_t kind,
   const MessageHeader header =
       Header(kind, width, height, x, y, PayloadSize(payload));
   std::lock_guard<std::mutex> lock(send_mutex_);
-  return SendBuffers(fd_, MessageBuffers(header, payload), -1);
+  return SendMessage(fd_, header, payload, -1);
 }
 
 #if !defined(OS_WIN)
@@ -250,7 +286,7 @@ bool Socket::SendWithFd(uint32_t kind,
   const MessageHeader header =
       Header(kind, width, height, x, y, payload.size());
   std::lock_guard<std::mutex> lock(send_mutex_);
-  return SendBuffers(fd_, MessageBuffers(header, {payload}), fd);
+  return SendMessage(fd_, header, {payload}, fd);
 }
 #endif
 

@@ -1,15 +1,21 @@
 #include "osr/common/strings.h"
 
-#include <sstream>
-
 namespace sabine_osr {
 
 std::vector<std::string> Split(const std::string& value, char separator) {
   std::vector<std::string> parts;
-  std::stringstream stream(value);
-  std::string item;
-  while (std::getline(stream, item, separator)) {
-    parts.push_back(item);
+  if (value.empty()) {
+    return parts;
+  }
+  size_t start = 0;
+  while (start < value.size()) {
+    const size_t next = value.find(separator, start);
+    if (next == std::string::npos) {
+      parts.emplace_back(value, start);
+      break;
+    }
+    parts.emplace_back(value, start, next - start);
+    start = next + 1;
   }
   return parts;
 }

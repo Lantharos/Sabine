@@ -19,8 +19,8 @@ class Downloads : public CefDownloadHandler {
   // whether it hears how they go.
   Downloads(SabineOsrHandler* owner, CefRefPtr<CefDictionaryValue> policy)
       : owner_(owner),
-        app_decides_(policy->GetBool("decide")),
-        app_hears_(policy->GetBool("report")) {}
+        app_decides_(policy && policy->GetBool("decide")),
+        app_hears_(policy && policy->GetBool("report")) {}
 
   bool OnBeforeDownload(CefRefPtr<CefBrowser> browser,
                         CefRefPtr<CefDownloadItem> download_item,

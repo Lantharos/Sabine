@@ -6,7 +6,6 @@
 #include <random>
 #include <sstream>
 #include <iomanip>
-#include <set>
 #include <vector>
 #include "include/cef_parser.h"
 #include "include/cef_values.h"
@@ -52,11 +51,15 @@ inline bool MatchesOrigin(const std::string& origin,
     CefURLParts parts;
     if (!CefParseURL(candidate, parts))
       continue;
+    const std::string scheme = CefString(&parts.scheme);
+    if (scheme != "http" && scheme != "https")
+      continue;
     const std::string path = CefString(&parts.path);
     if ((path.empty() || path == "/") && CefString(&parts.query).empty() &&
         CefString(&parts.fragment).empty() &&
         CefString(&parts.username).empty() &&
-        CefString(&parts.password).empty() && Origin(candidate) == origin)
+        CefString(&parts.password).empty() &&
+        CefString(&parts.origin).ToString() == origin)
       return true;
   }
   return false;
@@ -102,10 +105,13 @@ inline bool ExposesBridge(CefRefPtr<CefDictionaryValue> policy,
   auto origins = policy->GetDictionary("commandOrigins");
   if (!origins)
     return false;
+  const std::string origin = Origin(url);
+  if (origin.empty())
+    return false;
   CefDictionaryValue::KeyList commands;
   origins->GetKeys(commands);
   for (const auto& command : commands) {
-    if (MatchesOrigin(Origin(url), origins->GetList(command)))
+    if (MatchesOrigin(origin, origins->GetList(command)))
       return true;
   }
   return false;

@@ -95,20 +95,29 @@ bool ParseAccelerator(const std::string& accelerator,
 
 }  // namespace
 
+std::vector<InterceptedShortcut> ParseInterceptedShortcuts(
+    const std::vector<std::string>& shortcuts) {
+  std::vector<InterceptedShortcut> parsed;
+  parsed.reserve(shortcuts.size());
+  for (const std::string& accelerator : shortcuts) {
+    InterceptedShortcut shortcut;
+    if (ParseAccelerator(accelerator, &shortcut.modifiers, &shortcut.key)) {
+      shortcut.accelerator = accelerator;
+      parsed.push_back(std::move(shortcut));
+    }
+  }
+  return parsed;
+}
+
 const std::string* MatchInterceptedShortcut(
-    const std::vector<std::string>& shortcuts,
+    const std::vector<InterceptedShortcut>& shortcuts,
     const std::string& key,
     uint32_t modifiers) {
   const std::string normalized_key = NormalizeShortcutKey(key);
   const uint32_t pressed = modifiers & kGuestModMask;
-  for (const std::string& accelerator : shortcuts) {
-    uint32_t required_mods = 0;
-    std::string required_key;
-    if (!ParseAccelerator(accelerator, &required_mods, &required_key)) {
-      continue;
-    }
-    if (required_key == normalized_key && required_mods == pressed) {
-      return &accelerator;
+  for (const InterceptedShortcut& shortcut : shortcuts) {
+    if (shortcut.key == normalized_key && shortcut.modifiers == pressed) {
+      return &shortcut.accelerator;
     }
   }
   return nullptr;

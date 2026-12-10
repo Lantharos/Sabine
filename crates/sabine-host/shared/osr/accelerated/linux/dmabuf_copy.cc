@@ -445,13 +445,18 @@ DmabufCopy CopyFinishedDmabufFrame(const AcceleratedSurfaceKey& surface,
   const int height = static_cast<int>(source->image.height);
   const DamageRegion painted = std::exchange(slots.extra.since_settle, {});
   if (FramesMayStillBeDrawing() || !vulkan->implicit_fences) {
-    slots.slots[*slot_index].stale = DamageRegion::Whole(width, height);
-    slots.unsent = PixelRegion::Whole(width, height);
+    slots.Damage(DamageRegion::Whole(width, height));
   } else {
     slots.Damage(painted.Grown(kSettleMargin).Within(width, height));
   }
   if (!CopyIntoSlot(vulkan, slots, *slot_index, *source,
                     slots.extra.last_format, std::nullopt, out)) {
+    if (vulkan->lost) {
+      out->retired_resource_ids = g_surfaces.RetireAll(
+          [vulkan](SurfaceSlots& ring) { DestroySurface(vulkan, ring); });
+      g_device_loss = DeviceLoss{std::chrono::steady_clock::now(), {}};
+      return DmabufCopy::kReopening;
+    }
     return DmabufCopy::kFailed;
   }
   return DmabufCopy::kCopied;

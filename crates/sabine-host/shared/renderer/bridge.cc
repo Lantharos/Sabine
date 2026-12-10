@@ -66,21 +66,27 @@ class NativePostMessageHandler : public CefV8Handler {
     if (!context || !context->IsValid() || !frame_->IsValid())
       return true;
     const bool native = message_name_ == "sabine.native";
+    if (body &&
+        (!native || values.front() != "bridge" ||
+         body->GetArrayBufferByteLength() > sabine_bytes::kMaxBodyBytes)) {
+      exception = "Sabine bridge bytes are limited to 32 MiB per call";
+      return true;
+    }
     if (native && !TrackRequest(context, &values, exception))
       return true;
     if (body) {
-      if (!native || values.front() != "bridge" ||
-          body->GetArrayBufferByteLength() > sabine_bytes::kMaxBodyBytes) {
-        exception = "Sabine bridge bytes are limited to 32 MiB per call";
-        return true;
-      }
+      const std::string tracked_id = values[1];
       values.insert(values.begin(), origin_);
       auto message = sabine_bytes::Create(
           "sabine.native.bytes", values,
           static_cast<const char*>(body->GetArrayBufferData()),
           body->GetArrayBufferByteLength());
-      if (message)
+      if (message) {
         frame_->SendProcessMessage(PID_BROWSER, message);
+      } else {
+        pending.erase(tracked_id);
+        exception = "Sabine could not transfer bridge bytes";
+      }
       retval = CefV8Value::CreateUndefined();
       return true;
     }

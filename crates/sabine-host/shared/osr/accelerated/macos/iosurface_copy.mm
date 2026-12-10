@@ -165,12 +165,21 @@ bool EnsureOwnedSlot(OwnedSurfaceSlot* slot,
                      IOSurfaceRef source,
                      MTLPixelFormat format,
                      std::vector<uint64_t>* retired) {
-  const size_t width = IOSurfaceGetWidth(source);
-  const size_t height = IOSurfaceGetHeight(source);
+  const uint32_t frame_width = static_cast<uint32_t>(IOSurfaceGetWidth(source));
+  const uint32_t frame_height =
+      static_cast<uint32_t>(IOSurfaceGetHeight(source));
   const OSType pixel_format = IOSurfaceGetPixelFormat(source);
-  if (slot->surface && IOSurfaceGetWidth(slot->surface) == width &&
-      IOSurfaceGetHeight(slot->surface) == height &&
+  const uint32_t current_width =
+      slot->surface ? static_cast<uint32_t>(IOSurfaceGetWidth(slot->surface))
+                    : 0;
+  const uint32_t current_height =
+      slot->surface ? static_cast<uint32_t>(IOSurfaceGetHeight(slot->surface))
+                    : 0;
+  const uint32_t width = TextureExtent(current_width, frame_width);
+  const uint32_t height = TextureExtent(current_height, frame_height);
+  if (slot->surface && current_width == width && current_height == height &&
       IOSurfaceGetPixelFormat(slot->surface) == pixel_format) {
+    slot->Hold(static_cast<int>(frame_width), static_cast<int>(frame_height));
     return true;
   }
   if (slot->resource_id != 0) {
@@ -190,8 +199,10 @@ bool EnsureOwnedSlot(OwnedSurfaceSlot* slot,
   slot->surface = surface;
   slot->texture = texture;
   slot->resource_id = g_surfaces.NewResourceId();
-  slot->stale =
-      DamageRegion::Whole(static_cast<int>(width), static_cast<int>(height));
+  slot->frame_width = static_cast<int>(frame_width);
+  slot->frame_height = static_cast<int>(frame_height);
+  slot->stale = DamageRegion::Whole(static_cast<int>(frame_width),
+                                    static_cast<int>(frame_height));
   return true;
 }
 
@@ -235,8 +246,8 @@ bool CopyIntoSlot(id<MTLTexture> source,
                        &out->retired_resource_ids)) {
     return false;
   }
-  const int width = static_cast<int>(IOSurfaceGetWidth(slot->surface));
-  const int height = static_cast<int>(IOSurfaceGetHeight(slot->surface));
+  const int width = static_cast<int>(IOSurfaceGetWidth(source_surface));
+  const int height = static_cast<int>(IOSurfaceGetHeight(source_surface));
   const DamageRegion region = slot->stale.Within(width, height);
   if (!region.empty() && !Copy(source, slot->texture, region)) {
     return false;
@@ -246,8 +257,9 @@ bool CopyIntoSlot(id<MTLTexture> source,
   out->resource_id = slot->resource_id;
   out->width = static_cast<uint32_t>(width);
   out->height = static_cast<uint32_t>(height);
-  out->texture_width = out->width;
-  out->texture_height = out->height;
+  out->texture_width = static_cast<uint32_t>(IOSurfaceGetWidth(slot->surface));
+  out->texture_height =
+      static_cast<uint32_t>(IOSurfaceGetHeight(slot->surface));
   return true;
 }
 

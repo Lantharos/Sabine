@@ -22,7 +22,6 @@ class Socket {
   ~Socket();
 
   bool Connect(const std::string& endpoint, const std::string& token);
-  bool connected() const { return fd_ >= 0; }
   int Receive(char* buffer, int size);
   void Shutdown();
 

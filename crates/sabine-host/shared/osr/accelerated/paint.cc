@@ -141,17 +141,16 @@ AcceleratedPaint::Presented AcceleratedPaint::Present(
   if (damage.empty()) {
     damage = DamageRegion::Whole(frame_w, frame_h);
   }
-  if (info.extra.has_capture_counter) {
-    copied_captures_[surface] = info.extra.capture_counter;
-  }
   CopiedFrame copied{};
   if (!Copy(surface, damage, info, &copied)) {
+    copied_captures_.erase(surface);
     Drop({AcceleratedDropKind::kHandOver});
     dropped_.Add(surface);
     return Presented::kDropped;
   }
   if (static_cast<int>(copied.width) != frame_w ||
       static_cast<int>(copied.height) != frame_h) {
+    copied_captures_.erase(surface);
     Drop({AcceleratedDropKind::kTextureSize, static_cast<int>(copied.width),
           static_cast<int>(copied.height), frame_w, frame_h});
     Discard(copied);
@@ -159,6 +158,11 @@ AcceleratedPaint::Presented AcceleratedPaint::Present(
   }
   const Content content{static_cast<uint32_t>(info.format), visible};
   const bool sent = Send(target, copied, content);
+  if (!sent) {
+    copied_captures_.erase(surface);
+  } else if (info.extra.has_capture_counter) {
+    copied_captures_[surface] = info.extra.capture_counter;
+  }
 #if defined(OS_LINUX)
   if (sent && type == PET_VIEW) {
     SettleWhenPaused(surface, browser, content);

@@ -26,10 +26,17 @@ int result = 1;
 constexpr int kProbeTolerance = 24;
 
 uint32_t ReadPixel(IOSurfaceRef surface, int x, int y) {
-  IOSurfaceLock(surface, kIOSurfaceLockReadOnly, nullptr);
-  const auto* row =
-      static_cast<const uint8_t*>(IOSurfaceGetBaseAddress(surface)) +
-      static_cast<size_t>(y) * IOSurfaceGetBytesPerRow(surface);
+  if (!surface || IOSurfaceLock(surface, kIOSurfaceLockReadOnly, nullptr) !=
+                      kIOReturnSuccess) {
+    return 0;
+  }
+  const void* base = IOSurfaceGetBaseAddress(surface);
+  if (!base) {
+    IOSurfaceUnlock(surface, kIOSurfaceLockReadOnly, nullptr);
+    return 0;
+  }
+  const auto* row = static_cast<const uint8_t*>(base) +
+                    static_cast<size_t>(y) * IOSurfaceGetBytesPerRow(surface);
   const uint8_t* pixel = row + static_cast<size_t>(x) * 4;
   const bool bgra =
       IOSurfaceGetPixelFormat(surface) == kCVPixelFormatType_32BGRA;
@@ -99,6 +106,9 @@ class RuntimeProbe : public CefClient,
       return;
     }
     auto* source = static_cast<IOSurfaceRef>(info.shared_texture_io_surface);
+    if (!source) {
+      return;
+    }
     const sabine_osr::AcceleratedSurfaceKey surface{browser->GetIdentifier()};
     const auto whole = sabine_osr::DamageRegion::Whole(
         static_cast<int>(IOSurfaceGetWidth(source)),

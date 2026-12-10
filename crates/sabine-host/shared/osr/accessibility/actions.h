@@ -18,7 +18,10 @@ class AccessibilityActions : public CefDevToolsMessageObserver {
  public:
   void Perform(CefRefPtr<CefBrowser> browser,
                const std::vector<std::string>& parts);
-  void Forget() { registration_ = nullptr; }
+  void Forget() {
+    registration_ = nullptr;
+    pending_.clear();
+  }
 
   void OnDevToolsMethodResult(CefRefPtr<CefBrowser> browser,
                               int message_id,

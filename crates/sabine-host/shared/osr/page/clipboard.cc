@@ -75,13 +75,17 @@ void ClipboardRequests::Forward(CefRefPtr<CefBrowser> browser,
       "\t" + request_id + "\t" + sabine_bridge::Origin(url) + "\t" +
       kClipboardCommandPrefix + operation + "\t" +
       CefWriteJSON(payload, JSON_WRITER_DEFAULT).ToString();
+  bool sent = false;
   if (!body) {
-    transport_.Send(kBridgeRequest, {line});
-    return;
+    sent = transport_.Send(kBridgeRequest, {line});
+  } else {
+    const std::string header =
+        sabine_bytes::kPrefix + std::to_string(body->size()) + "\t";
+    sent = transport_.Send(kBridgeRequest, {header, line, "\n", *body});
   }
-  const std::string header =
-      sabine_bytes::kPrefix + std::to_string(body->size()) + "\t";
-  transport_.Send(kBridgeRequest, {header, line, "\n", *body});
+  if (!sent) {
+    pending_.erase(request_id);
+  }
 }
 
 bool ClipboardRequests::Resolve(const std::string& request_id,

@@ -94,16 +94,17 @@ void SabineOsrHandler::OnAcceleratedPaint(CefRefPtr<CefBrowser> browser,
   if (!visible) {
     return;
   }
-  if (type == PET_VIEW &&
+  const std::optional<AcceleratedTarget> target =
+      AcceleratedTargetFor(browser, type);
+  if (!target) {
+    return;
+  }
+  GuestView* guest = guests_.ForBrowser(browser);
+  if (!guest && type == PET_VIEW &&
       !QualifyResizeFrame(visible->width, visible->height)) {
     accelerated_.Drop(
         {AcceleratedDropKind::kWrongSize, visible->width, visible->height});
     browser->GetHost()->Invalidate(PET_VIEW);
-    return;
-  }
-  const std::optional<AcceleratedTarget> target =
-      AcceleratedTargetFor(browser, type);
-  if (!target) {
     return;
   }
   const AcceleratedPaint::Presented presented =
@@ -113,7 +114,7 @@ void SabineOsrHandler::OnAcceleratedPaint(CefRefPtr<CefBrowser> browser,
   }
   const bool shown =
       presented == AcceleratedPaint::Presented::kSent && type == PET_VIEW;
-  if (GuestView* guest = guests_.ForBrowser(browser)) {
+  if (guest) {
     if (shown) {
       guests_.MarkPainted(*guest);
     }

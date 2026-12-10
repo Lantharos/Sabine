@@ -162,11 +162,11 @@ void Guests::ContinueCreate(const GuestCreateRequest& request,
   guest.allow_bridge = request.allow_bridge;
   guest.allow_downloads = request.allow_downloads;
   guest.permissions = request.permissions;
-  guest.intercepted_shortcuts = request.intercepted_shortcuts;
+  guest.intercepted_shortcuts =
+      ParseInterceptedShortcuts(request.intercepted_shortcuts);
   guest.intercept_horizontal_wheel = request.intercept_horizontal_wheel;
   guest.popup_policy = request.popup_policy;
   guest.opened_by_popup = request.opened_by_popup;
-  guest.pending = true;
   registry_.Insert(std::move(guest));
   registry_.Raise(request.id);
   SendOrder();
@@ -215,7 +215,6 @@ void Guests::ContinueCreate(const GuestCreateRequest& request,
     return;
   }
   created->browser = browser;
-  created->pending = false;
   ApplyBounds(*created);
   ApplyVisibility(*created);
   const std::string result = GuestInfoJson(*created);

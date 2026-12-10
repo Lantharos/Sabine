@@ -8,6 +8,7 @@
 #include "include/cef_browser.h"
 #include "include/cef_values.h"
 #include "osr/guest/request.h"
+#include "osr/input/intercept.h"
 
 // Guest id reserved for the `sabine.popup` surface.
 extern const char kSabinePopupGuestId[];
@@ -42,9 +43,8 @@ struct GuestView {
   // The permissions the guest may ask the person for, of those the app
   // declares.
   std::vector<std::string> permissions;
-  std::vector<std::string> intercepted_shortcuts;
+  std::vector<InterceptedShortcut> intercepted_shortcuts;
   bool intercept_horizontal_wheel = false;
-  bool pending = false;
   bool painted = false;
   bool loading = false;
   GuestPopupPolicy popup_policy = GuestPopupPolicy::kDeny;

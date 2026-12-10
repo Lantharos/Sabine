@@ -58,6 +58,12 @@ void Guests::Destroy(const std::string& id) {
 }
 
 void Guests::DestroyAll() {
+  for (auto& [partition, pending_list] : creations_.pending) {
+    for (auto& pending : pending_list) {
+      pending.callback(false, "the window closed before the guest opened");
+    }
+  }
+  creations_.pending.clear();
   std::vector<std::string> ids;
   for (const GuestView* view : registry_.InZOrder()) {
     ids.push_back(view->id);

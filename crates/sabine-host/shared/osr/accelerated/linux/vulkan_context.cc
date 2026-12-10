@@ -358,10 +358,12 @@ std::unique_ptr<VulkanContext> CreateContext() {
   }
   context->vkDestroyInstance = reinterpret_cast<PFN_vkDestroyInstance>(
       get_instance_proc(context->instance, "vkDestroyInstance"));
-  InstanceFunctions vk;
-#define SABINE_VULKAN_INSTANCE(name)      \
-  vk.name = reinterpret_cast<PFN_##name>( \
-      get_instance_proc(context->instance, #name));
+  InstanceFunctions vk{};
+  bool loaded = true;
+#define SABINE_VULKAN_INSTANCE(name)                \
+  vk.name = reinterpret_cast<PFN_##name>(           \
+      get_instance_proc(context->instance, #name)); \
+  loaded = loaded && vk.name != nullptr;
   SABINE_VULKAN_INSTANCE(vkEnumeratePhysicalDevices)
   SABINE_VULKAN_INSTANCE(vkGetPhysicalDeviceProperties)
   SABINE_VULKAN_INSTANCE(vkGetPhysicalDeviceProperties2)
@@ -374,6 +376,9 @@ std::unique_ptr<VulkanContext> CreateContext() {
   SABINE_VULKAN_INSTANCE(vkCreateDevice)
   SABINE_VULKAN_INSTANCE(vkGetDeviceProcAddr)
 #undef SABINE_VULKAN_INSTANCE
+  if (!loaded) {
+    return nullptr;
+  }
   auto candidate = ChooseDevice(vk, context->instance);
   if (!candidate || !CreateDevice(vk, *candidate, context.get())) {
     std::fprintf(stderr,

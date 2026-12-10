@@ -169,6 +169,9 @@ bool SabineOsrHandler::TryHandleDragControl(
 }
 
 void SabineOsrHandler::RunDragControl(const std::vector<std::string>& parts) {
+  if (!browser_) {
+    return;
+  }
   const std::string& command = parts[0];
   CefRefPtr<CefBrowserHost> host = browser_->GetHost();
   if (command == "drag_enter" && parts.size() >= 6) {

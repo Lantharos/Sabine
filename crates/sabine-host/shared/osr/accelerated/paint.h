@@ -151,7 +151,7 @@ class AcceleratedPaint {
                         const Content& content);
   void ScheduleSettle(std::chrono::milliseconds delay);
   void SettlePausedFrames();
-  void SettleFrame(const AcceleratedSurfaceKey& surface,
+  bool SettleFrame(const AcceleratedSurfaceKey& surface,
                    const UnsettledFrame& frame);
 #endif
 

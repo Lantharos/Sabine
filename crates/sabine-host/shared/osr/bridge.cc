@@ -166,7 +166,7 @@ void SabineOsrHandler::HandleWindowCommand(const std::string& command,
                                            const std::string& value) {
   if (command == "close") {
     RequestNativeClose();
-  } else if (command == "start-drag" || command == "drag") {
+  } else if (command == "start-drag") {
     transport_.Send(kStartDragRequested, 0, 0, 0, 0, nullptr, 0);
   } else if (command == "minimize") {
     transport_.Send(kMinimizeRequested, 0, 0, 0, 0, nullptr, 0);

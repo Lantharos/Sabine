@@ -183,7 +183,14 @@ std::unique_ptr<D3d11Context> CreateContext(HANDLE shared_resource) {
 // completed value decides, not the event.
 bool WaitForFence(uint64_t value) {
   const auto deadline = std::chrono::steady_clock::now() + kGpuFenceTimeout;
-  while (g_d3d11->fence->GetCompletedValue() < value) {
+  for (;;) {
+    const uint64_t completed = g_d3d11->fence->GetCompletedValue();
+    if (completed == UINT64_MAX) {
+      return false;
+    }
+    if (completed >= value) {
+      return true;
+    }
     const auto remaining = std::chrono::ceil<std::chrono::milliseconds>(
                                deadline - std::chrono::steady_clock::now())
                                .count();
@@ -193,7 +200,6 @@ bool WaitForFence(uint64_t value) {
     }
     WaitForSingleObject(g_d3d11->fence_event, static_cast<DWORD>(remaining));
   }
-  return true;
 }
 
 DXGI_FORMAT TypelessFormat(DXGI_FORMAT format) {

@@ -19,17 +19,27 @@ bool SabineOsrHandler::OnCursorChange(CefRefPtr<CefBrowser> browser,
                                       CefCursorHandle cursor,
                                       cef_cursor_type_t type,
                                       const CefCursorInfo& custom_cursor_info) {
-  std::vector<char> payload(4);
-  PutU32(&payload, 0, static_cast<uint32_t>(type));
+  const uint32_t cursor_type = static_cast<uint32_t>(type);
+  const char header[4] = {static_cast<char>(cursor_type & 0xff),
+                          static_cast<char>((cursor_type >> 8) & 0xff),
+                          static_cast<char>((cursor_type >> 16) & 0xff),
+                          static_cast<char>((cursor_type >> 24) & 0xff)};
   const CefSize& size = custom_cursor_info.size;
   const bool image = type == CT_CUSTOM && custom_cursor_info.buffer &&
                      size.width > 0 && size.height > 0;
-  if (image) {
-    const char* pixels = static_cast<const char*>(custom_cursor_info.buffer);
-    payload.insert(payload.end(), pixels,
-                   pixels + static_cast<size_t>(size.width) * size.height * 4);
+  if (!image) {
+    transport_.Send(kCursor, 0, 0, custom_cursor_info.hotspot.x,
+                    custom_cursor_info.hotspot.y, header, sizeof(header));
+    return true;
   }
-  transport_.Send(kCursor, image ? size.width : 0, image ? size.height : 0,
+  const size_t pixel_bytes =
+      static_cast<size_t>(size.width) * static_cast<size_t>(size.height) * 4;
+  std::vector<char> payload;
+  payload.reserve(sizeof(header) + pixel_bytes);
+  payload.insert(payload.end(), header, header + sizeof(header));
+  const char* pixels = static_cast<const char*>(custom_cursor_info.buffer);
+  payload.insert(payload.end(), pixels, pixels + pixel_bytes);
+  transport_.Send(kCursor, size.width, size.height,
                   custom_cursor_info.hotspot.x, custom_cursor_info.hotspot.y,
                   payload.data(), static_cast<uint32_t>(payload.size()));
   return true;

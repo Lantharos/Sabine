@@ -25,7 +25,6 @@ void SabineOsrHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
     browser_ = browser;
   } else if (GuestView* pending = guests_.AwaitingBrowser()) {
     pending->browser = browser;
-    pending->pending = false;
   }
   CefRefPtr<CefBrowserHost> host = browser->GetHost();
   host->SetWindowlessFrameRate(FrameRate());
@@ -89,6 +88,10 @@ void SabineOsrHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   clipboard_.Forget(browser);
   permissions_.Forget(browser_id);
   dialogs_->Forget(browser);
+  if (drag_.source_browser && drag_.source_browser->IsSame(browser)) {
+    drag_.source_browser = nullptr;
+    drag_.source_data = nullptr;
+  }
   if (devtools_inspected_ && devtools_inspected_->IsSame(browser)) {
     CloseDevTools();
   }
@@ -97,6 +100,8 @@ void SabineOsrHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
     guest->browser = nullptr;
     guests_.Destroy(id);
   } else if (browser_ && browser_->IsSame(browser)) {
+    drag_.awaiting_dropped_paths = false;
+    drag_.held_controls.clear();
     guests_.DestroyAll();
     ClosePrintDocuments();
     accessibility_->Forget();

@@ -248,7 +248,9 @@ void Serve(void* display) {
   void* loop = g_server->display_get_event_loop(display);
   for (;;) {
     g_server->display_flush_clients(display);
-    g_server->event_loop_dispatch(loop, -1);
+    if (g_server->event_loop_dispatch(loop, -1) < 0) {
+      return;
+    }
   }
 }
 
@@ -267,6 +269,16 @@ void UsePrivateDisplay() {
   void* display = g_server->display_create();
   const int fd = display ? Listen(path) : -1;
   if (fd < 0 || g_server->display_add_socket_fd(display, fd) < 0) {
+    if (fd >= 0) {
+      close(fd);
+      unlink(path.c_str());
+    }
+    if (offer->formats.table_fd >= 0) {
+      close(offer->formats.table_fd);
+    }
+    if (offer->keymap && offer->keymap->fd >= 0) {
+      close(offer->keymap->fd);
+    }
     std::cerr << "Sabine CEF: the browser keeps the desktop's display"
               << std::endl;
     return;

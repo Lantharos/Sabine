@@ -80,12 +80,20 @@ void CopyPaintRect(char* destination,
                    int buffer_width,
                    const PaintRectBytes& rect) {
   const char* source = static_cast<const char*>(buffer);
-  const int source_stride = buffer_width * 4;
-  const int row_bytes = rect.width * 4;
+  const size_t source_stride = static_cast<size_t>(buffer_width) * 4;
+  const size_t row_bytes = static_cast<size_t>(rect.width) * 4;
+  if (rect.x == 0 && rect.width == buffer_width) {
+    std::memcpy(destination + rect.offset,
+                source + static_cast<size_t>(rect.y) * source_stride,
+                static_cast<size_t>(rect.height) * row_bytes);
+    return;
+  }
+  const size_t x_offset = static_cast<size_t>(rect.x) * 4;
   for (int row = 0; row < rect.height; ++row) {
     std::memcpy(
-        destination + rect.offset + static_cast<size_t>(row * row_bytes),
-        source + (rect.y + row) * source_stride + rect.x * 4, row_bytes);
+        destination + rect.offset + static_cast<size_t>(row) * row_bytes,
+        source + static_cast<size_t>(rect.y + row) * source_stride + x_offset,
+        row_bytes);
   }
 }
 

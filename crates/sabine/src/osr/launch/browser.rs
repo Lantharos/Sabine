@@ -95,7 +95,6 @@ fn window_switches(
 ) -> Vec<OsString> {
     let mut switches: Vec<OsString> = vec![
         format!("--url={}", config.url).into(),
-        "--sabine-osr".into(),
         format!("--sabine-osr-endpoint={}", endpoint.argument()).into(),
         format!("--sabine-parent-pid={}", std::process::id()).into(),
     ];

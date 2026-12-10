@@ -55,7 +55,11 @@ void AcceleratedPaint::SettlePausedFrames() {
       ++it;
       continue;
     }
-    SettleFrame(it->first, it->second);
+    if (!SettleFrame(it->first, it->second)) {
+      next = std::min(next, std::chrono::milliseconds{16});
+      ++it;
+      continue;
+    }
     it = unsettled_frames_.erase(it);
   }
   if (!unsettled_frames_.empty()) {
@@ -63,30 +67,37 @@ void AcceleratedPaint::SettlePausedFrames() {
   }
 }
 
-void AcceleratedPaint::SettleFrame(const AcceleratedSurfaceKey& surface,
+bool AcceleratedPaint::SettleFrame(const AcceleratedSurfaceKey& surface,
                                    const UnsettledFrame& frame) {
   if (failed_) {
-    return;
+    return true;
   }
   if (GuestView* guest = owner_->guests_.ForBrowser(frame.browser)) {
     if (!guest->visible) {
-      return;
+      return true;
     }
   } else if (!owner_->FitsView(frame.content.visible.width,
                                frame.content.visible.height)) {
-    return;
+    return true;
   }
   const std::optional<AcceleratedTarget> target =
       owner_->AcceleratedTargetFor(frame.browser, PET_VIEW);
   if (!target) {
-    return;
+    return true;
   }
   AccelDmabufCopiedFrame copied_dmabuf{};
   const DmabufCopy result = CopyFinishedDmabufFrame(surface, &copied_dmabuf);
+  if (result == DmabufCopy::kSlotsBusy) {
+    return false;
+  }
+  if (result == DmabufCopy::kReopening) {
+    RepaintAllSoon();
+  }
   CopiedFrame copied{};
   if (ShareDmabufCopy(result, copied_dmabuf, &copied)) {
     Send(*target, copied, frame.content);
   }
+  return true;
 }
 
 }  // namespace sabine_osr

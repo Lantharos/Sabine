@@ -187,21 +187,26 @@ bool Collect(Query& query, void* display) {
                       query.dmabuf_version, OnDmabuf);
   query.offer.formats.version = query.dmabuf_version;
   if (query.dmabuf_version < 4) {
-    return query.client->display_roundtrip(display) >= 0 &&
-           !query.offer.formats.formats.empty();
+    const bool ok = query.client->display_roundtrip(display) >= 0 &&
+                    !query.offer.formats.formats.empty();
+    query.client->proxy_marshal_flags(dmabuf, kDestroy, nullptr,
+                                      query.dmabuf_version, 1);
+    return ok;
   }
   void* feedback =
       query.client->proxy_marshal_flags(dmabuf, dmabuf::kGetDefaultFeedback,
                                         &kLinuxDmabufFeedback, 4, 0, nullptr);
   query.client->proxy_add_dispatcher(feedback, OnFeedback, nullptr, &query);
+  bool ok = true;
   while (!query.done) {
     if (query.client->display_roundtrip(display) < 0) {
-      return false;
+      ok = false;
+      break;
     }
   }
   query.client->proxy_marshal_flags(feedback, kDestroy, nullptr, 4, 1);
   query.client->proxy_marshal_flags(dmabuf, kDestroy, nullptr, 4, 1);
-  return query.offer.formats.table_fd >= 0;
+  return ok && query.offer.formats.table_fd >= 0;
 }
 
 }  // namespace

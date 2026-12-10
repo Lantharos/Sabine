@@ -153,7 +153,10 @@ bool ReadRequest(int connection, std::vector<std::string>* lines) {
   char buffer[16384];
   while (request.size() < kRequestLimit &&
          request.find("\n\n") == std::string::npos) {
-    const ssize_t length = recv(connection, buffer, sizeof(buffer), 0);
+    ssize_t length = 0;
+    do {
+      length = recv(connection, buffer, sizeof(buffer), 0);
+    } while (length < 0 && errno == EINTR);
     if (length <= 0) {
       return false;
     }
@@ -217,7 +220,18 @@ std::string Answer(int connection) {
 void Respond(int connection) {
   const std::string error = Answer(connection);
   const std::string reply = error.empty() ? "ok\n" : "error\t" + error + "\n";
-  send(connection, reply.data(), reply.size(), MSG_NOSIGNAL);
+  size_t offset = 0;
+  while (offset < reply.size()) {
+    ssize_t sent = 0;
+    do {
+      sent = send(connection, reply.data() + offset, reply.size() - offset,
+                  MSG_NOSIGNAL);
+    } while (sent < 0 && errno == EINTR);
+    if (sent <= 0) {
+      return;
+    }
+    offset += static_cast<size_t>(sent);
+  }
 }
 
 void Listen() {

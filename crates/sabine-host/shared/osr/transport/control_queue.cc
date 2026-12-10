@@ -16,8 +16,8 @@ constexpr size_t kMaxQueuedControls = 256;
 bool ControlQueue::Reserve(size_t bytes) {
   std::unique_lock<std::mutex> lock(mutex_);
   space_.wait(lock, [&] {
-    return closed_ ||
-           (count_ < kMaxQueuedControls && bytes_ + bytes <= kMaxQueuedBytes);
+    return closed_ || (count_ < kMaxQueuedControls &&
+                       (bytes_ == 0 || bytes_ + bytes <= kMaxQueuedBytes));
   });
   if (closed_) {
     return false;

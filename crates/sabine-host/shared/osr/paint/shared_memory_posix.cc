@@ -19,6 +19,7 @@ int CreateFd() {
                   static_cast<int>(getpid()), sequence++);
     const int fd = shm_open(name, O_RDWR | O_CREAT | O_EXCL, 0600);
     if (fd >= 0) {
+      fcntl(fd, F_SETFD, FD_CLOEXEC);
       shm_unlink(name);
       return fd;
     }

@@ -24,7 +24,6 @@ class Guests {
   Guests(const Guests&) = delete;
   Guests& operator=(const Guests&) = delete;
 
-  GuestView* Find(const std::string& id) { return registry_.Find(id); }
   GuestView* FindByBrowser(const CefRefPtr<CefBrowser>& browser) {
     return registry_.FindByBrowser(browser);
   }
@@ -33,8 +32,6 @@ class Guests {
   GuestView* ForBrowser(const CefRefPtr<CefBrowser>& browser);
   GuestView* AwaitingBrowser();
   GuestView* TopmostAt(double x, double y) { return registry_.TopmostAt(x, y); }
-  std::vector<GuestView*> InZOrder() { return registry_.InZOrder(); }
-  bool Covered() const { return registry_.Covered(); }
   const std::string& focused_id() const { return focused_id_; }
   GuestView* Focused() { return registry_.Find(focused_id_); }
 

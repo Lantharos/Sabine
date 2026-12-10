@@ -4,6 +4,7 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <cstdio>
 
 #include "include/cef_version_info.h"
@@ -29,7 +30,11 @@ bool WaitForProducer(VulkanContext* vulkan, VkSemaphore drawn, int fd) {
     return false;
   }
   dma_buf_export_sync_file request{DMA_BUF_SYNC_READ, -1};
-  if (ioctl(fd, DMA_BUF_IOCTL_EXPORT_SYNC_FILE, &request) != 0) {
+  int ret = 0;
+  do {
+    ret = ioctl(fd, DMA_BUF_IOCTL_EXPORT_SYNC_FILE, &request);
+  } while (ret != 0 && errno == EINTR);
+  if (ret != 0) {
     return false;
   }
   VkImportSemaphoreFdInfoKHR import{
@@ -47,7 +52,11 @@ bool WaitForProducer(VulkanContext* vulkan, VkSemaphore drawn, int fd) {
 
 bool ImportFence(int dmabuf_fd, uint32_t usage, int fence) {
   dma_buf_import_sync_file request{usage, fence};
-  return ioctl(dmabuf_fd, DMA_BUF_IOCTL_IMPORT_SYNC_FILE, &request) == 0;
+  int ret = 0;
+  do {
+    ret = ioctl(dmabuf_fd, DMA_BUF_IOCTL_IMPORT_SYNC_FILE, &request);
+  } while (ret != 0 && errno == EINTR);
+  return ret == 0;
 }
 
 // Hands the copy's completion to the dma-bufs it touched: readers of the copy

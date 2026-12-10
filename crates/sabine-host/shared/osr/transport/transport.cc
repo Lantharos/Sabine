@@ -42,8 +42,10 @@ void Transport::StartReading() {
   reader_ = owner_;
   std::thread([this] {
     ReadControls();
-    CefPostTask(TID_UI, base::BindOnce(&Transport::ReaderStopped,
-                                       base::Unretained(this)));
+    if (!CefPostTask(TID_UI, base::BindOnce(&Transport::ReaderStopped,
+                                            base::Unretained(this)))) {
+      reader_ = nullptr;
+    }
   }).detach();
 }
 
@@ -80,9 +82,12 @@ void Transport::ReadControls() {
                           sabine_bytes::kPrefix) == 0) {
         const size_t length_start = start + sizeof(sabine_bytes::kPrefix) - 1;
         const size_t tab = pending.find('\t', length_start);
+        char* end = nullptr;
         const unsigned long long length =
-            std::strtoull(pending.c_str() + length_start, nullptr, 10);
-        if (tab >= newline || length > sabine_bytes::kMaxBodyBytes) {
+            std::strtoull(pending.c_str() + length_start, &end, 10);
+        if (tab >= newline || end == pending.c_str() + length_start ||
+            end != pending.c_str() + tab ||
+            length > sabine_bytes::kMaxBodyBytes) {
           fail("a message carried malformed bytes");
           return;
         }
