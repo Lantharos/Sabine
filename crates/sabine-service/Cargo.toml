@@ -18,7 +18,7 @@ path = "src/lib.rs"
 [[bin]]
 name = "sabine-service"
 path = "src/main.rs"
-required-features = ["cli"]
+required-features = ["cli", "dialog"]
 
 [[bin]]
 name = "sabine-service-daemon"
@@ -35,7 +35,7 @@ clap = { workspace = true, optional = true }
 dirs.workspace = true
 sabine-runtime.workspace = true
 sabine-host.workspace = true
-sabine-dialog = { workspace = true, optional = true }
+sabine-dialog = { workspace = true, features = ["window"], optional = true }
 serde.workspace = true
 serde_json.workspace = true
 serde_ignored.workspace = true

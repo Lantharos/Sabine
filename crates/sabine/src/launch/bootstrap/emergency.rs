@@ -1,8 +1,9 @@
 pub(crate) fn show(title: &str, message: &str) {
-    let message = format!(
-        "{message}\n\nLogs: {}",
-        sabine_dialog::log_directory().display()
-    );
+    let logs = sabine_runtime::diagnostic_path("startup")
+        .parent()
+        .map(|path| path.display().to_string())
+        .unwrap_or_default();
+    let message = format!("{message}\n\nLogs: {logs}");
     eprintln!("{title}: {message}");
     show_platform(title, &message);
 }

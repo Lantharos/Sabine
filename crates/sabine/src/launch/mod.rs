@@ -26,14 +26,7 @@ pub(crate) fn dispatch_host_mode_from_args(args: &[OsString]) -> bool {
         osr::launch::run_window_host();
         return true;
     }
-    let modes = [
-        bootstrap::BOOTSTRAP_ARG,
-        bootstrap::NOTICE_ARG,
-        bootstrap::FAILURE_ARG,
-        bootstrap::REOPEN_ARG,
-        bootstrap::BLOCKED_ARG,
-        crate::updates::APPLY_UPDATE_ARG,
-    ];
+    let modes = [bootstrap::REOPEN_ARG, crate::updates::APPLY_UPDATE_ARG];
     if args.iter().any(|arg| modes.iter().any(|mode| arg == mode)) {
         return bootstrap::run_from_args(args);
     }

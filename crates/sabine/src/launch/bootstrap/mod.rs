@@ -1,6 +1,5 @@
 mod emergency;
 mod failure;
-mod icons;
 pub(crate) mod installer;
 pub(crate) mod standalone;
 mod standing;
@@ -11,21 +10,15 @@ use crate::{SabineError, SabineResult};
 use sabine_runtime::{
     RuntimeConfig, RuntimeInfo, background_command, configure_background_command, resolve_runtime,
 };
-use sabine_service::{AppManifest, SabineService, prepare_machine_with_progress};
-use serde::{Deserialize, Serialize};
+use sabine_service::{AppManifest, SabineService};
+use serde::Serialize;
 use std::{
     ffi::OsString,
     io::Write,
     process::{Command, Stdio},
 };
 
-pub(crate) const NOTICE_ARG: &str = "--sabine-notice";
-
-pub(crate) const BLOCKED_ARG: &str = "--sabine-blocked";
-
-pub(crate) use failure::{FAILURE_ARG, REOPEN_ARG, Reopen, show_failure};
-
-pub(crate) const BOOTSTRAP_ARG: &str = "--sabine-bootstrap";
+pub(crate) use failure::{REOPEN_ARG, Reopen, show_failure};
 
 /// Runs the mode Sabine started this process in, whose arguments Sabine
 /// wrote itself.
@@ -39,74 +32,7 @@ pub(crate) fn run_from_args(raw_args: &[OsString]) -> bool {
     if let Some(index) = raw_args.iter().position(|arg| arg == REOPEN_ARG) {
         failure::reopen(&raw_args[index + 1..]);
     }
-    let args = raw_args
-        .iter()
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .collect::<Vec<_>>();
-    if let Some(index) = args.iter().position(|arg| arg == BLOCKED_ARG) {
-        let remove = args
-            .get(index + 1)
-            .zip(args.get(index + 2))
-            .is_some_and(|(title, body)| {
-                standing::confirm_removal(title, body).unwrap_or_else(|error| {
-                    sabine_runtime::report_error("notice", &error);
-                    emergency::show(title, body);
-                    false
-                })
-            });
-        std::process::exit(if remove { 0 } else { 2 });
-    }
-    if let Some(index) = args.iter().position(|arg| arg == FAILURE_ARG) {
-        failure::show(&args[index + 1..]);
-    }
-    if let Some(index) = args.iter().position(|arg| arg == NOTICE_ARG) {
-        if let (Some(title), Some(message)) = (args.get(index + 1), args.get(index + 2))
-            && let Err(error) = sabine_dialog::show_notice(title, message, icons::sabine)
-        {
-            sabine_runtime::report_error("startup", error);
-            emergency::show(title, message);
-        }
-        return true;
-    }
-    if !args.iter().any(|arg| arg == BOOTSTRAP_ARG) {
-        return false;
-    }
-    let BootstrapRequest { runtime, register } = match read_bootstrap() {
-        Ok(request) => request,
-        Err(error) => {
-            show_failure("Sabine setup could not start", &error, Reopen::Never);
-            std::process::exit(1);
-        }
-    };
-    let result = sabine_dialog::run_progress_window(
-        "Preparing Sabine",
-        icons::sabine,
-        move |state, proxy| {
-            let result = prepare_machine_with_progress(runtime, register, |progress| {
-                sabine_dialog::set_progress(&state, &proxy, progress.message, progress.fraction);
-            });
-            if let Err(error) = &result {
-                sabine_runtime::report_error("setup", error);
-            }
-            sabine_dialog::finish(
-                &state,
-                &proxy,
-                result.map(|_| ()).map_err(|error| error.to_string()),
-            );
-        },
-    );
-    match result {
-        Ok(sabine_dialog::ProgressOutcome::Complete) => true,
-        Ok(sabine_dialog::ProgressOutcome::Cancelled) => std::process::exit(2),
-        Ok(sabine_dialog::ProgressOutcome::Failed(error)) => {
-            show_failure("Sabine setup failed", &error, Reopen::Never);
-            std::process::exit(3);
-        }
-        Err(error) => {
-            show_failure("Sabine setup could not continue", &error, Reopen::Never);
-            std::process::exit(1);
-        }
-    }
+    false
 }
 
 /// Makes sure this machine has the Sabine service and a runtime, registering
@@ -192,6 +118,11 @@ fn run_bootstrap_install(
     config: &SabineWindowConfig,
     register: Option<AppManifest>,
 ) -> SabineResult<()> {
+    let service = sabine_service::resolve_service_executable()
+        .or_else(|_| sabine_service::ensure_service_executable(|_| {}))
+        .map_err(|error| SabineError::CreationFailed {
+            message: format!("failed to prepare Sabine service: {error}"),
+        })?;
     let request = serde_json::to_vec(&BootstrapRequest {
         runtime: config.runtime.clone(),
         register,
@@ -199,13 +130,10 @@ fn run_bootstrap_install(
     .map_err(|error| SabineError::CreationFailed {
         message: format!("failed to prepare Sabine bootstrap: {error}"),
     })?;
-    let executable = std::env::current_exe().map_err(|error| SabineError::CreationFailed {
-        message: format!("failed to locate app executable: {error}"),
-    })?;
-    let mut command = Command::new(executable);
+    let mut command = Command::new(service);
     configure_background_command(&mut command);
     let mut setup = command
-        .arg(BOOTSTRAP_ARG)
+        .args(["dialog", "bootstrap"])
         .stdin(Stdio::piped())
         .spawn()
         .map_err(|error| SabineError::CreationFailed {
@@ -253,13 +181,8 @@ pub(crate) fn app_manifest(config: &SabineWindowConfig) -> Option<AppManifest> {
 }
 
 /// What the setup process prepares, handed to it on its input.
-#[derive(Deserialize, Serialize)]
+#[derive(Serialize)]
 struct BootstrapRequest {
     runtime: RuntimeConfig,
     register: Option<AppManifest>,
-}
-
-fn read_bootstrap() -> Result<BootstrapRequest, String> {
-    serde_json::from_reader(std::io::stdin().lock())
-        .map_err(|error| format!("invalid Sabine setup request: {error}"))
 }

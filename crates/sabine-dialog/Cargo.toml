@@ -11,19 +11,35 @@ repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
 
+[features]
+default = ["window"]
+window = [
+    "dep:sabine-runtime",
+    "dep:sabine-platform",
+    "dep:serde_json",
+    "dep:cosmic-text",
+    "dep:image",
+    "dep:winit",
+    "dep:softbuffer",
+    "dep:objc2",
+    "dep:objc2-app-kit",
+    "dep:objc2-foundation",
+    "dep:windows",
+]
+
 [dependencies]
-sabine-runtime.workspace = true
-sabine-platform.workspace = true
-serde_json.workspace = true
-cosmic-text.workspace = true
-image.workspace = true
-winit.workspace = true
-softbuffer.workspace = true
+sabine-runtime = { workspace = true, optional = true }
+sabine-platform = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+cosmic-text = { workspace = true, optional = true }
+image = { workspace = true, optional = true }
+winit = { workspace = true, optional = true }
+softbuffer = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2.workspace = true
-objc2-app-kit = { workspace = true, features = ["NSAlert", "NSApplication", "NSButton", "NSControl", "NSFont", "NSFontDescriptor", "NSRunningApplication", "NSScrollView", "NSText", "NSTextView", "NSWindow", "objc2-core-foundation"] }
-objc2-foundation = { workspace = true, features = ["NSString"] }
+objc2 = { workspace = true, optional = true }
+objc2-app-kit = { workspace = true, optional = true, features = ["NSAlert", "NSApplication", "NSButton", "NSControl", "NSFont", "NSFontDescriptor", "NSRunningApplication", "NSScrollView", "NSText", "NSTextView", "NSWindow", "objc2-core-foundation"] }
+objc2-foundation = { workspace = true, optional = true, features = ["NSString"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows = { workspace = true, features = ["Win32_UI_WindowsAndMessaging"] }
+windows = { workspace = true, optional = true, features = ["Win32_UI_WindowsAndMessaging"] }

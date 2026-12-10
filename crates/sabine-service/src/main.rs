@@ -1,8 +1,15 @@
 use clap::{Parser, Subcommand};
+use sabine_runtime::RuntimeConfig;
 use sabine_service::{
-    AppManifest, AppUpdateStatus, SabineService, ensure_ready, load_policy, set_login_autostart,
+    AppManifest, AppUpdateStatus, SabineService, ensure_ready, load_policy,
+    prepare_machine_with_progress, set_login_autostart,
 };
+use serde::Deserialize;
 use std::{path::PathBuf, process::ExitCode};
+
+/// Exit code returned by `sabine-service dialog failure --reopen` when the
+/// user chose to reopen the app.
+const REOPEN_CODE: u8 = 10;
 
 #[derive(Parser)]
 #[command(
@@ -70,11 +77,48 @@ enum Command {
     },
     /// Fail when this Sabine would not run an app installed for every user.
     CheckApps,
+    /// Native-like dialog helpers invoked by Sabine apps.
+    #[command(hide = true)]
+    Dialog {
+        #[command(subcommand)]
+        command: DialogCommand,
+    },
+}
+
+#[derive(Subcommand)]
+enum DialogCommand {
+    Notice {
+        title: String,
+        message: String,
+    },
+    Failure {
+        title: String,
+        error: String,
+        #[arg(long)]
+        reopen: bool,
+    },
+    Confirm {
+        title: String,
+        body: String,
+        #[arg(long, default_value = "Cancel")]
+        cancel: String,
+        #[arg(long, default_value = "OK")]
+        confirm: String,
+        #[arg(long)]
+        cancel_by_default: bool,
+    },
+    Bootstrap,
+}
+
+#[derive(Deserialize)]
+struct BootstrapRequest {
+    runtime: RuntimeConfig,
+    register: Option<AppManifest>,
 }
 
 fn main() -> ExitCode {
     match run(Cli::parse()) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(error) => {
             eprintln!("{error}");
             ExitCode::FAILURE
@@ -82,7 +126,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
+fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let service = SabineService::default();
     match cli.command {
         Command::Uninstall => {
@@ -235,6 +279,107 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+        Command::Dialog { command } => return run_dialog(command),
     }
-    Ok(())
+    Ok(ExitCode::SUCCESS)
+}
+
+fn sabine_icon(attributes: sabine_dialog::WindowAttributes) -> sabine_dialog::WindowAttributes {
+    sabine_dialog::with_sabine_icon(attributes, sabine_service::icon_png)
+}
+
+fn run_dialog(command: DialogCommand) -> Result<ExitCode, Box<dyn std::error::Error>> {
+    match command {
+        DialogCommand::Notice { title, message } => {
+            sabine_dialog::show_notice(&title, &message, sabine_icon)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        DialogCommand::Failure {
+            title,
+            error,
+            reopen,
+        } => {
+            let chosen_reopen = sabine_dialog::show_failure(sabine_dialog::Failure {
+                title: &title,
+                error: &error,
+                icon: sabine_icon,
+                reopen,
+            })?;
+            Ok(if chosen_reopen {
+                ExitCode::from(REOPEN_CODE)
+            } else {
+                ExitCode::SUCCESS
+            })
+        }
+        DialogCommand::Confirm {
+            title,
+            body,
+            cancel,
+            confirm,
+            cancel_by_default,
+        } => {
+            let confirmed = sabine_dialog::confirm(sabine_dialog::Prompt {
+                title,
+                body,
+                cancel,
+                confirm,
+                cancel_by_default,
+                icon: sabine_icon,
+            })?;
+            Ok(if confirmed {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(2)
+            })
+        }
+        DialogCommand::Bootstrap => {
+            let BootstrapRequest { runtime, register } =
+                serde_json::from_reader(std::io::stdin().lock())
+                    .map_err(|error| format!("invalid Sabine setup request: {error}"))?;
+            let result = sabine_dialog::run_progress_window(
+                "Preparing Sabine",
+                sabine_icon,
+                move |state, proxy| {
+                    let result = prepare_machine_with_progress(runtime, register, |progress| {
+                        sabine_dialog::set_progress(
+                            &state,
+                            &proxy,
+                            progress.message,
+                            progress.fraction,
+                        );
+                    });
+                    if let Err(error) = &result {
+                        sabine_runtime::report_error("setup", error);
+                    }
+                    sabine_dialog::finish(
+                        &state,
+                        &proxy,
+                        result.map(|_| ()).map_err(|error| error.to_string()),
+                    );
+                },
+            );
+            match result {
+                Ok(sabine_dialog::ProgressOutcome::Complete) => Ok(ExitCode::SUCCESS),
+                Ok(sabine_dialog::ProgressOutcome::Cancelled) => Ok(ExitCode::from(2)),
+                Ok(sabine_dialog::ProgressOutcome::Failed(error)) => {
+                    let _ = sabine_dialog::show_failure(sabine_dialog::Failure {
+                        title: "Sabine setup failed",
+                        error: &error,
+                        icon: sabine_icon,
+                        reopen: false,
+                    });
+                    Ok(ExitCode::from(3))
+                }
+                Err(error) => {
+                    let _ = sabine_dialog::show_failure(sabine_dialog::Failure {
+                        title: "Sabine setup could not continue",
+                        error: &error,
+                        icon: sabine_icon,
+                        reopen: false,
+                    });
+                    Ok(ExitCode::FAILURE)
+                }
+            }
+        }
+    }
 }
