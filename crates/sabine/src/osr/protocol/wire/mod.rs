@@ -28,10 +28,7 @@ use accel::parse_main_direct;
 use accel::parse_retired_resources;
 use header::{read_header, read_i32, read_u32};
 use kinds::*;
-use page::{
-    parse_cursor, parse_drag_start, parse_guest_capture, parse_guest_order, parse_ime_surrounding,
-    parse_json,
-};
+use page::{parse_cursor, parse_drag_start, parse_guest_order, parse_ime_surrounding, parse_json};
 use paint::{BatchHeader, BatchSurface, parse_inline_batch};
 use regions::parse_draggable_regions;
 use resources::SharedResources;
@@ -236,7 +233,6 @@ impl WireReader {
                     .to_owned(),
             ),
             KIND_GUEST_ORDER => parse_guest_order(&self.scratch),
-            KIND_GUEST_CAPTURE_REQUESTED => parse_guest_capture(&self.scratch)?,
             KIND_DRAGGABLE_REGIONS_CHANGED => {
                 let (drag, exclusion) = parse_draggable_regions(&self.scratch)?;
                 OsrMessage::DraggableRegionsChanged { drag, exclusion }

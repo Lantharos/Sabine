@@ -89,11 +89,6 @@ impl OsrNativeHost {
                 self.overlays.stack(order);
                 repaint.redraw = true;
             }
-            OsrMessage::GuestCaptureRequested {
-                browser_id,
-                request_id,
-                guest_id,
-            } => self.capture_guest(&browser_id, &request_id, &guest_id),
             OsrMessage::DraggableRegionsChanged { drag, exclusion } => {
                 self.page_drag_regions = drag;
                 self.page_drag_exclusion_regions = exclusion;

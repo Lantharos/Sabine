@@ -23,7 +23,6 @@ constexpr uint32_t kGuestBatch = 18;
 constexpr uint32_t kGuestSharedBatch = 19;
 constexpr uint32_t kGuestHidden = 20;
 constexpr uint32_t kDraggableRegionsChanged = 21;
-constexpr uint32_t kGuestCaptureRequested = 22;
 constexpr uint32_t kBridgeRequest = 23;
 constexpr uint32_t kFullscreenRequested = 27;
 constexpr uint32_t kExitFullscreenRequested = 28;

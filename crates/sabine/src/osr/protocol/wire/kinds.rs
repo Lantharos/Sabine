@@ -19,7 +19,6 @@ pub(super) const KIND_GUEST_BATCH: u32 = 18;
 pub(super) const KIND_GUEST_SHARED_BATCH: u32 = 19;
 pub(super) const KIND_GUEST_HIDDEN: u32 = 20;
 pub(super) const KIND_DRAGGABLE_REGIONS_CHANGED: u32 = 21;
-pub(super) const KIND_GUEST_CAPTURE_REQUESTED: u32 = 22;
 pub(super) const KIND_BRIDGE_REQUEST: u32 = 23;
 pub(super) const KIND_MAIN_ACCEL: u32 = 24;
 pub(super) const KIND_POPUP_ACCEL: u32 = 25;

@@ -71,11 +71,6 @@ pub(crate) enum OsrMessage {
     GuestHidden(String),
     /// The order guests stack in, bottom first.
     GuestOrder(Vec<Arc<str>>),
-    GuestCaptureRequested {
-        browser_id: String,
-        request_id: String,
-        guest_id: String,
-    },
     DraggableRegionsChanged {
         drag: Vec<WindowRegionRect>,
         exclusion: Vec<WindowRegionRect>,

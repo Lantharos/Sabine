@@ -5,7 +5,6 @@
 // adding a half-texel inset here resamples the whole page into a blurry mess.
 
 mod external;
-mod readback;
 
 use std::ops::Range;
 
@@ -159,7 +158,6 @@ impl GpuRenderer {
         let mut entry = CachedTexture {
             texture,
             bind_group,
-            origin: (0, 0),
             width,
             height,
             uv_origin: [0.0, 0.0],

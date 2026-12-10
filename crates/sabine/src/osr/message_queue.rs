@@ -313,11 +313,6 @@ fn message_retained_bytes(message: &OsrMessage) -> usize {
             frame.line.capacity() + frame.body.as_ref().map_or(0, Vec::capacity)
         }
         OsrMessage::FocusRequested(text) => text.as_ref().map_or(0, String::capacity),
-        OsrMessage::GuestCaptureRequested {
-            browser_id,
-            request_id,
-            guest_id,
-        } => browser_id.capacity() + request_id.capacity() + guest_id.capacity(),
         OsrMessage::DraggableRegionsChanged { drag, exclusion } => {
             (drag.capacity() + exclusion.capacity())
                 * std::mem::size_of::<sabine_platform::WindowRegionRect>()

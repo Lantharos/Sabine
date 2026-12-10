@@ -7,11 +7,92 @@
 
 #include "common/bridge_policy.h"
 #include "common/json.h"
+#include "include/base/cef_callback.h"
+#include "include/cef_devtools_message_observer.h"
+#include "include/wrapper/cef_closure_task.h"
 #include "include/wrapper/cef_helpers.h"
 #include "osr/guest/events.h"
 #include "osr/handler.h"
 
 using namespace sabine_osr;
+
+namespace {
+
+int g_next_capture_id = 1 << 29;
+
+class GuestCaptureObserver : public CefDevToolsMessageObserver {
+ public:
+  GuestCaptureObserver(CefRefPtr<SabineOsrHandler> owner,
+                       std::string browser_id,
+                       std::string request_id,
+                       int message_id)
+      : owner_(std::move(owner)),
+        browser_id_(std::move(browser_id)),
+        request_id_(std::move(request_id)),
+        message_id_(message_id) {}
+
+  void Hold(CefRefPtr<CefRegistration> registration) {
+    registration_ = std::move(registration);
+  }
+
+  void FailNow(const std::string& message) {
+    Finish(false, JsonMessage(message));
+  }
+
+  void OnDevToolsMethodResult(CefRefPtr<CefBrowser> browser,
+                              int message_id,
+                              bool success,
+                              const void* result,
+                              size_t result_size) override {
+    if (message_id != message_id_) {
+      return;
+    }
+    const std::string data =
+        success && result && result_size > 0
+            ? JsonObject::Parse(
+                  std::string(static_cast<const char*>(result), result_size))
+                  .String("data")
+            : std::string();
+    if (!data.empty()) {
+      Finish(true, "{\"dataUrl\":\"" +
+                       JsonEscape("data:image/png;base64," + data) + "\"}");
+    } else {
+      Finish(false, JsonMessage("guest has no frame to capture"));
+    }
+  }
+
+  void OnDevToolsAgentDetached(CefRefPtr<CefBrowser> browser) override {
+    Finish(false, JsonMessage("guest closed during capture"));
+  }
+
+ private:
+  void Finish(bool ok, std::string payload) {
+    if (finished_) {
+      return;
+    }
+    finished_ = true;
+    CefPostTask(TID_UI, base::BindOnce(&GuestCaptureObserver::CompleteOnUi,
+                                       CefRefPtr<GuestCaptureObserver>(this),
+                                       ok, std::move(payload)));
+  }
+
+  void CompleteOnUi(bool ok, std::string payload) {
+    CEF_REQUIRE_UI_THREAD();
+    registration_ = nullptr;
+    owner_->ResolveBridgeResponse(browser_id_, request_id_, ok, payload);
+  }
+
+  CefRefPtr<SabineOsrHandler> owner_;
+  std::string browser_id_;
+  std::string request_id_;
+  int message_id_;
+  bool finished_ = false;
+  CefRefPtr<CefRegistration> registration_;
+
+  IMPLEMENT_REFCOUNTING(GuestCaptureObserver);
+};
+
+}  // namespace
 
 bool Guests::RunOperation(const std::string& operation,
                           const JsonObject& payload,
@@ -232,16 +313,16 @@ bool Guests::HandleBridgeCommand(const std::string& command,
           JsonMessage("guest browser is not visible"));
       return true;
     }
-    std::string request = browser_id;
-    request.push_back('\0');
-    request += request_id;
-    request.push_back('\0');
-    request += id;
-    if (!transport_.Send(kGuestCaptureRequested, 0, 0, 0, 0, request.data(),
-                         static_cast<uint32_t>(request.size()))) {
-      owner_->ResolveBridgeResponse(
-          browser_id, request_id, false,
-          JsonMessage("failed to request guest capture"));
+    const int message_id = ++g_next_capture_id;
+    CefRefPtr<GuestCaptureObserver> observer(
+        new GuestCaptureObserver(owner_, browser_id, request_id, message_id));
+    CefRefPtr<CefBrowserHost> host = guest->browser->GetHost();
+    observer->Hold(host->AddDevToolsMessageObserver(observer));
+    CefRefPtr<CefDictionaryValue> params = CefDictionaryValue::Create();
+    params->SetString("format", "png");
+    if (host->ExecuteDevToolsMethod(message_id, "Page.captureScreenshot",
+                                    params) == 0) {
+      observer->FailNow("failed to request guest capture");
     }
     return true;
   }

@@ -113,25 +113,6 @@ pub(super) fn parse_ime_surrounding(payload: &[u8]) -> io::Result<OsrMessage> {
     })
 }
 
-pub(super) fn parse_guest_capture(payload: &[u8]) -> io::Result<OsrMessage> {
-    let mut parts = payload
-        .splitn(3, |byte| *byte == 0)
-        .map(|part| String::from_utf8(part.to_vec()).unwrap_or_default());
-    let mut next = || parts.next().unwrap_or_default();
-    let (browser_id, request_id, guest_id) = (next(), next(), next());
-    if browser_id.is_empty() || request_id.is_empty() || guest_id.is_empty() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "invalid guest capture request",
-        ));
-    }
-    Ok(OsrMessage::GuestCaptureRequested {
-        browser_id,
-        request_id,
-        guest_id,
-    })
-}
-
 /// The guests' ids, bottom first, each ended by a NUL byte.
 pub(super) fn parse_guest_order(payload: &[u8]) -> OsrMessage {
     OsrMessage::GuestOrder(
