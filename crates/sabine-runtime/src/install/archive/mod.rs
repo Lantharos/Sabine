@@ -11,7 +11,7 @@ use std::{
 const MAX_ENTRIES: usize = 100_000;
 const MAX_EXPANDED_SIZE: u64 = 16 * 1024 * 1024 * 1024;
 
-/// Extracts a zip archive or a plain, gzip, bzip2 or zstd tar archive into
+/// Extracts a zip archive or a plain, gzip, bzip2, xz or zstd tar archive into
 /// the empty directory `destination`, confining every entry and link to it.
 /// Callers validate the payload before activating it.
 pub fn extract_archive(archive: &Path, destination: &Path) -> io::Result<()> {
@@ -23,7 +23,7 @@ pub fn extract_archive(archive: &Path, destination: &Path) -> io::Result<()> {
     }
     let destination = destination.canonicalize()?;
     let mut input = File::open(archive)?;
-    let mut signature = [0u8; 4];
+    let mut signature = [0u8; 6];
     input.read_exact(&mut signature)?;
     input.rewind()?;
     let input = BufReader::with_capacity(64 * 1024, input);
@@ -33,7 +33,9 @@ pub fn extract_archive(archive: &Path, destination: &Path) -> io::Result<()> {
         tar::extract(flate2::read::MultiGzDecoder::new(input), &destination)?
     } else if signature.starts_with(b"BZh") {
         tar::extract(bzip2::read::MultiBzDecoder::new(input), &destination)?
-    } else if signature == [0x28, 0xb5, 0x2f, 0xfd] {
+    } else if signature == [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00] {
+        tar::extract(lzma_rust2::XzReader::new(input, true), &destination)?
+    } else if signature.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) {
         tar::extract(zstd::stream::read::Decoder::new(input)?, &destination)?
     } else {
         tar::extract(input, &destination)?
@@ -136,6 +138,34 @@ mod tests {
         assert_eq!(
             fs::read(scratch.path().join("staging/app/notes")).unwrap(),
             b"notes"
+        );
+    }
+
+    #[test]
+    fn extracts_xz_tarballs() {
+        use std::io::Write;
+
+        let mut builder = ::tar::Builder::new(Vec::new());
+        let mut header = ::tar::Header::new_gnu();
+        header.set_size(3);
+        builder
+            .append_data(&mut header, "cef/ver", &b"160"[..])
+            .unwrap();
+        let raw = builder.into_inner().unwrap();
+        let mut encoder =
+            lzma_rust2::XzWriter::new(Vec::new(), lzma_rust2::XzOptions::with_preset(0)).unwrap();
+        encoder.write_all(&raw).unwrap();
+        let tarball = encoder.finish().unwrap();
+
+        let scratch = tempfile::tempdir().unwrap();
+        let archive = scratch.path().join("cef.tar.xz");
+        fs::write(&archive, tarball).unwrap();
+
+        extract_archive(&archive, &scratch.path().join("staging")).unwrap();
+
+        assert_eq!(
+            fs::read(scratch.path().join("staging/cef/ver")).unwrap(),
+            b"160"
         );
     }
 }
