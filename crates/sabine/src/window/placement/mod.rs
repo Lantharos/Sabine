@@ -52,15 +52,14 @@ pub(crate) fn centered_window_position(
 }
 
 /// The size of a window opening at `share` of the launch screen's width and
-/// height, within `min` and `max`.
+/// height, no smaller than `min` and no larger than `size`.
 pub(crate) fn screen_share_size(
     event_loop: &dyn ActiveEventLoop,
     (width_share, height_share): (f64, f64),
     min: (u32, u32),
-    max: Option<sabine_bridge::WindowSize>,
+    max: (u32, u32),
 ) -> Option<(u32, u32)> {
     let screen = logical_size(&launch_monitor(event_loop)?)?;
-    let max = max.map_or((u32::MAX, u32::MAX), |size| (size.width, size.height));
     let fit = |length: u32, share: f64, min: u32, max: u32| {
         ((f64::from(length) * share).round() as u32).clamp(min, max.max(min))
     };

@@ -94,7 +94,7 @@ impl OsrHostConfig {
             event_loop,
             share,
             (self.min_width, self.min_height),
-            self.max_size,
+            (self.width, self.height),
         ) {
             self.width = width;
             self.height = height;
