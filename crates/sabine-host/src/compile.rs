@@ -71,13 +71,43 @@ fn missing_sdk_parts(runtime_dir: &Path) -> Vec<&'static str> {
     .collect()
 }
 
+/// The scratch directory the host is configured and compiled in.
+///
+/// On Windows it lives in a short directory under the Sabine data directory
+/// instead of the runtime: the runtime's folder name is long, and MSBuild's
+/// compiler check fails once CMake's scratch paths below the build directory
+/// pass MAX_PATH, which happens with build directories of about 140 characters.
+fn host_work_dir(runtime_dir: &Path, fingerprint: &str) -> PathBuf {
+    if cfg!(windows) {
+        let key = sabine_runtime::Fingerprint::default()
+            .path(runtime_dir)
+            .bytes(fingerprint.as_bytes())
+            .finish();
+        sabine_runtime::sabine_data_dir()
+            .join("host-build")
+            .join(key)
+    } else {
+        runtime_dir.join(".sabine-host-build").join(fingerprint)
+    }
+}
+
 fn run_build(runtime_dir: &Path) -> Result<(), String> {
     let fingerprint = crate::sources::host_source_fingerprint();
-    let work_dir = runtime_dir.join(".sabine-host-build").join(&fingerprint);
+    let work_dir = host_work_dir(runtime_dir, &fingerprint);
+    let result = build_in(runtime_dir, &fingerprint, &work_dir);
+    // The Windows scratch directory is not pruned with its runtime, so keep
+    // it only while a failed build may need inspecting.
+    if cfg!(windows) && result.is_ok() {
+        let _ = std::fs::remove_dir_all(&work_dir);
+    }
+    result
+}
+
+fn build_in(runtime_dir: &Path, fingerprint: &str, work_dir: &Path) -> Result<(), String> {
     let source_dir = work_dir.join("src");
     let build_dir = work_dir.join("build");
     if work_dir.exists() {
-        std::fs::remove_dir_all(&work_dir).map_err(|error| error.to_string())?;
+        std::fs::remove_dir_all(work_dir).map_err(|error| error.to_string())?;
     }
     std::fs::create_dir_all(&source_dir).map_err(|error| error.to_string())?;
     std::fs::create_dir_all(&build_dir).map_err(|error| error.to_string())?;
