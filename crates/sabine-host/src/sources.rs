@@ -110,6 +110,22 @@ fn script_header(source: &str, constant: &str, script: &str) -> String {
     )
 }
 
+pub(crate) fn host_source_fingerprint() -> String {
+    let mut hash = HOST_FILES_HASH;
+    for (_, _, _, script) in SCRIPTS {
+        hash_bytes(&mut hash, script.as_bytes());
+    }
+    hash_bytes(&mut hash, crate::HOST_PROTOCOL_VERSION.as_bytes());
+    format!("{hash:016x}")
+}
+
+fn hash_bytes(hash: &mut u64, bytes: &[u8]) {
+    for byte in bytes {
+        *hash ^= u64::from(*byte);
+        *hash = (*hash).wrapping_mul(0x100000001b3);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -140,21 +156,5 @@ mod tests {
         assert!(pieces.len() > 1);
         assert!(pieces.iter().all(|piece| piece.len() <= MSVC_LITERAL_PIECE));
         assert_eq!(pieces.concat(), script);
-    }
-}
-
-pub(crate) fn host_source_fingerprint() -> String {
-    let mut hash = HOST_FILES_HASH;
-    for (_, _, _, script) in SCRIPTS {
-        hash_bytes(&mut hash, script.as_bytes());
-    }
-    hash_bytes(&mut hash, crate::HOST_PROTOCOL_VERSION.as_bytes());
-    format!("{hash:016x}")
-}
-
-fn hash_bytes(hash: &mut u64, bytes: &[u8]) {
-    for byte in bytes {
-        *hash ^= u64::from(*byte);
-        *hash = (*hash).wrapping_mul(0x100000001b3);
     }
 }
