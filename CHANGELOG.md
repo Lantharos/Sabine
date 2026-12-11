@@ -8,6 +8,8 @@
   motion, and receive the desktop's own shortcuts while they have the keyboard.
 - `examples/sabine-surface` animates a native surface from GBM dma-bufs, with explicit sync, or
   from a memfd.
+- Apps run on the newest runtime on the machine, wherever it is installed, instead of an older one
+  in the user's folder ahead of a newer system-wide one.
 
 # Sabine 0.122
 

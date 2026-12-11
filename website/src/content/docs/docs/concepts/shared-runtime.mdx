@@ -71,7 +71,7 @@ sabine runtime remove 156.0.15+gcf671c0+chromium-156.0.8078.80
 
 ### Which runtime an app uses
 
-Apps resolve a runtime at launch from the validated runtimes on the machine, newest first, among those from CEF 154 on. By default the user's own runtimes come first, then a system-wide one, then one bundled with the app. `RuntimeConfig` in Rust can change that order; see [Rust API](/docs/reference/rust-api/#runtime-and-environment).
+Apps resolve a runtime at launch from the validated runtimes on the machine, among those from CEF 154 on, and take the newest. When the same version is installed in more than one place, the user's own comes first by default, then a system-wide one, then one bundled with the app. `RuntimeConfig` in Rust can change that order or require one place; see [Rust API](/docs/reference/rust-api/#runtime-and-environment).
 
 ## The daemon
 

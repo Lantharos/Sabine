@@ -891,13 +891,13 @@ pub struct RuntimeConfig {
 
 pub enum RuntimeMode {
     SystemRequired,  // only a system-wide runtime
-    SystemPreferred, // system-wide, then the user's, then bundled
-    SharedPreferred, // the user's, then system-wide, then bundled
+    SystemPreferred, // newest, and on a tie system-wide, then the user's, then bundled
+    SharedPreferred, // newest, and on a tie the user's, then system-wide, then bundled
     Bundled,         // only the runtime bundled with the app
 }
 ```
 
-Within each location, the newest validated runtime wins. Apps rarely need to change this; offline bundles set `bundled_dir` from the manifest's folder. See [Shared runtime](/docs/concepts/shared-runtime/#which-runtime-an-app-uses).
+The newest validated runtime wins wherever it is installed; the mode only breaks ties between the same version in different places, or limits the choice to one place. Apps rarely need to change this; offline bundles set `bundled_dir` from the manifest's folder. See [Shared runtime](/docs/concepts/shared-runtime/#which-runtime-an-app-uses).
 
 ## Errors
 

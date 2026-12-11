@@ -26,8 +26,8 @@ pub(crate) fn select_runtime(
 
     compatible.sort_by_key(|runtime| {
         (
-            runtime_priority(config.mode, &runtime.location),
             std::cmp::Reverse(version_sort_key(&runtime.version)),
+            runtime_priority(config.mode, &runtime.location),
         )
     });
     compatible.into_iter().next()
