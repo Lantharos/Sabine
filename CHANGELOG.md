@@ -1,3 +1,27 @@
+# Unreleased
+
+- Windows compose their page, popups, guests, native video, backdrop and chrome directly in the
+  desktop's own compositor — Wayland subsurfaces on Linux, DirectComposition swapchains on Windows,
+  and Core Animation layers on macOS — with no `wgpu` renderer in the window host.
+- Every window an app opens runs inside one shared window-host process instead of spawning a new
+  process per window, sharing the event loop, display connection, theme and display watchers, font
+  system and stdio bridge.
+- `guest.capturePreview()` captures guest previews directly from Chromium through DevTools instead
+  of reading textures back through a GPU device.
+- Failure notices show **Show logs** and **Dismiss** instead of reopening the app automatically,
+  and startup, setup and failure dialogs run through `sabine-service` so apps don't carry their own
+  dialog window renderer.
+- Pointer events over a page's open popup reach the page instead of a guest sitting behind it.
+- On Windows, a minimized window counts as minimized regardless of the size Windows reports, and
+  compiling the CEF host uses a shorter build directory under Sabine's data folder.
+- On Linux, `AMD_DEBUG=nodcc` is added only for CEF runtimes before 160; runtimes from CEF 160 on
+  keep AMD delta color compression enabled.
+- Sabine unpacks `.tar.xz` archives alongside `.tar.bz2`, `.tar.gz`, `.tar.zst` and `.zip`.
+- `.screen_share(width, height)` keeps a window no larger than its requested size.
+- Package installers run without holding the app update lock, and Sabine's `sabine://` scheme
+  handler, Linux seccomp filter, shared runtime server, OSR transport and file locking are hardened
+  against leaks and edge-case failures.
+
 # Sabine 0.120
 
 - On Windows, a maximized or resized window shows its page at the new size instead of keeping the
