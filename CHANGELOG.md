@@ -1,4 +1,4 @@
-# Unreleased
+# Sabine 0.123
 
 - Native surfaces show frames an app's Rust code makes, from dma-bufs or shared memory, beneath
   the page on Linux without copying them, paced by the desktop's frame callbacks and with explicit
