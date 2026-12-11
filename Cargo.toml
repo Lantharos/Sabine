@@ -11,6 +11,7 @@ members = [
     "crates/sabine-cli",
     "examples/sabine-notes",
     "examples/sabine-pen",
+    "examples/sabine-surface",
 ]
 default-members = [
     "crates/sabine-platform",

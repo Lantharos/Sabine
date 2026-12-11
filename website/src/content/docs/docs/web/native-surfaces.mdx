@@ -1,0 +1,140 @@
+---
+title: Native surfaces
+description: Show frames your Rust code makes, such as a virtual machine's screen or a camera, beneath the page without copying them.
+sidebar:
+  order: 5
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+A native surface is a hole in the page that your app's Rust code fills with its own frames. The
+frames are dma-bufs or shared memory the code already has, a virtual machine's screen or a
+renderer's output, and the desktop shows them directly beneath the page: no copy, no upload into
+Chromium, and nothing redrawn but what changed. The page keeps drawing its own interface on top.
+
+Native surfaces need Linux on Wayland. On other platforms and in opaque windows,
+`NativeSurface.isSupported()` is `false`, like [native video](/docs/web/native-video/).
+
+## The page
+
+The page creates the surface under an element, then tells the app its id, for example through a
+[command](/docs/bridge/commands/):
+
+```ts
+import { bridge, NativeSurface } from "@lantharos/sabine";
+
+const screen = document.querySelector<HTMLElement>("#screen")!;
+const surface = await NativeSurface.create(screen, { input: true });
+await bridge.invoke("vm.show", { surface: surface.id });
+```
+
+The surface fills the element's box and follows it as it moves, resizes and scrolls, with the same
+[layout rules](/docs/web/native-video/#layout) as native video: the window must be transparent,
+everything the page paints beneath the element must be too, and `cutout` clips the surface out of
+an opaque container. Surfaces have square corners, so draw rounded corners over them when you
+want them. The hole opens once the app shows its first frame, so the page looks as it did until
+then.
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `input` | `false` | Sends the pointer over the surface to the app, and the keyboard once it is clicked or focused. |
+| `inhibitShortcuts` | `false` | Lets the desktop's own shortcuts, such as switching windows, reach the app while the surface has the keyboard. |
+| `cutout` | | A container to clip the surface's shape out of. |
+
+| Member | Meaning |
+| --- | --- |
+| `id` | What the app claims the surface by. |
+| `connected` | Whether the app claimed the surface. |
+| `focused` | Whether the keyboard goes to the app. |
+| `pointerLocked` | Whether the pointer is locked to the surface. |
+| `attach(element, options)`, `detach()`, `updateRect()` | Move the surface to another element, take it off, or re-read its position during a transform. |
+| `focus()`, `blur()` | Give the keyboard to the app or back to the page. |
+| `lockPointer()`, `unlockPointer()` | Hide the pointer and send the app its unaccelerated motion, or stop. |
+| `inhibitShortcuts(enabled)` | Change `inhibitShortcuts` later, for a toggle in the interface. |
+| `destroy()` | Remove the surface. Reloading the page removes its surfaces too. |
+
+It dispatches `connect` and `disconnect` as the app claims and lets go of it, `focus` and `blur`
+as the keyboard moves, and `pointerlockchange`.
+
+## The app
+
+The app claims the surface with the window's id and the surface's, from its
+[process handle](/docs/reference/rust-api/), and gets a `NativeSurface` it can move to any thread:
+
+```rust
+use sabine::{Damage, SurfaceEvent, SurfaceShm};
+
+let surface = process.native_surface(window, surface_id)?;
+let screen = surface.import_shm(SurfaceShm {
+    fd: memfd.as_fd(),
+    offset: 0,
+    width: 1280,
+    height: 800,
+    stride: 1280 * 4,
+    format: u32::from_le_bytes(*b"XR24"),
+})?;
+surface.present(&screen, &[Damage::ALL])?;
+
+loop {
+    match surface.recv() {
+        SurfaceEvent::Frame { .. } => {
+            let changed = wait_for_changes();
+            surface.present(&screen, &changed)?;
+        }
+        SurfaceEvent::Key { code, pressed } => send_key(code, pressed),
+        SurfaceEvent::Closed => break,
+        _ => {}
+    }
+}
+```
+
+Import each buffer once and present it as often as it changes. Formats are DRM fourcc codes, and
+`present` takes the rectangles that changed since the previous present, in buffer pixels.
+
+| Method | Effect |
+| --- | --- |
+| `import_dmabuf(SurfaceDmabuf)` | Imports a dma-buf of up to four planes, with its format and modifier. |
+| `import_shm(SurfaceShm)` | Imports a region of shared memory, such as a memfd. |
+| `import_timeline(fd)` | Imports a DRM syncobj timeline for explicit sync. |
+| `present(buffer, damage)` | Shows a buffer, with implicit sync for dma-bufs. |
+| `present_synced(buffer, damage, acquire, release)` | Shows a dma-buf once `acquire` signals; `release` signals when the desktop is done with it. |
+| `release_focus()`, `unlock_pointer()` | Give the keyboard back to the page, or end pointer lock, for a release shortcut of your own. |
+| `recv()`, `try_recv()` | The next event. The surface is also a file descriptor to poll with your own loop. |
+
+Dropping a buffer or timeline forgets it, and dropping the last clone of the surface gives the
+hole back to the page.
+
+### Events
+
+| Event | Meaning |
+| --- | --- |
+| `Ready { formats, explicit_sync }` | The dma-buf formats and modifiers the desktop takes, and whether `present_synced` works. |
+| `Resized { width, height, scale }` | The hole's size in physical pixels, to render at for sharp output. |
+| `Frame { time }` | The desktop showed the last present and is ready for the next. |
+| `Released(id)` | The desktop no longer reads that buffer, so it can be drawn into again. |
+| `Visible(bool)` | Whether the surface can be seen. |
+| `Failed { id, message }` | A buffer or timeline couldn't be used, by its `id()`. |
+| `Focus(bool)`, `PointerLock(bool)` | The keyboard or the pointer lock moved. |
+| `Key { code, pressed }` | A key, as a Linux evdev code, with no repeats. |
+| `PointerMotion { x, y }`, `PointerLeft` | The pointer over the surface, in physical pixels from its corner. |
+| `PointerRelative { dx, dy }` | Unaccelerated motion while the pointer is locked. |
+| `PointerButton { code, pressed }`, `Scroll(delta)` | Buttons, as evdev codes such as `0x110` for the left one, and the wheel. |
+| `Closed` | The page removed the surface or the window closed. |
+
+### Pacing
+
+Present the first frame as soon as you have one, then at most one per `Frame` event: frames
+arrive at the display's refresh rate and stop while the surface is hidden, minimized or covered,
+so a producer that waits for them never draws what nobody sees. `Visible(true)` is followed by a
+`Frame` to resume with. A source that changes less often, like an idle desktop, presents only
+when it changes.
+
+With two or more buffers, draw into one the desktop has released. With one, as for a virtual
+machine's scanout, present it again whenever its damage arrives.
+
+<Aside>
+While a surface has the keyboard, keys go only to it and the page sees none of them, so give
+people a way out, such as a button or a key combination that calls `release_focus()`. A click
+anywhere else on the page also takes the keyboard back. Pointer lock ends when the window loses
+the keyboard.
+</Aside>

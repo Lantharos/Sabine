@@ -344,6 +344,12 @@ impl SabineWindowConfig {
     pub(crate) fn native_media(&self) -> bool {
         crate::media::supported(self)
     }
+
+    /// Whether pages in this window can place native surfaces, which show
+    /// through the page like native media and exist on Linux only.
+    pub(crate) fn native_surfaces(&self) -> bool {
+        cfg!(target_os = "linux") && crate::media::supported(self)
+    }
 }
 
 /// Spellchecking in a window's pages. What stays unset keeps what the app's

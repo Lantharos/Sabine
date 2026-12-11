@@ -40,6 +40,12 @@ enum HostProcessEvent {
         control: HostControl,
     },
     FrozenPageMessaged(u32),
+    #[cfg(target_os = "linux")]
+    SurfaceClaimed {
+        window_id: u32,
+        surface: u64,
+        socket: std::os::fd::OwnedFd,
+    },
     Quit,
 }
 
@@ -50,6 +56,8 @@ pub(super) struct MultiWindowHost {
     windows: Vec<OsrNativeHost>,
     proxy: EventLoopProxy,
     events: mpsc::Receiver<HostProcessEvent>,
+    #[cfg(target_os = "linux")]
+    host_events: mpsc::Sender<HostProcessEvent>,
     relays: Arc<Mutex<HashMap<u32, ControlRelay>>>,
     appearance: Rc<AppearanceWatcher>,
     display_generation: Arc<AtomicU64>,
@@ -74,6 +82,8 @@ impl MultiWindowHost {
         let display_generation = Arc::new(AtomicU64::new(1));
         let display_watcher = start_display_watcher(Arc::clone(&display_generation), proxy.clone());
         let (host_sender, host_receiver) = mpsc::channel();
+        #[cfg(target_os = "linux")]
+        let host_events = host_sender.clone();
         start_parent_reader(host_sender, proxy.clone(), Arc::clone(&relays));
         let (sender, receiver) = mpsc::sync_channel(8);
         let first = OsrNativeHost::new(
@@ -92,6 +102,8 @@ impl MultiWindowHost {
             windows: vec![first],
             proxy,
             events: host_receiver,
+            #[cfg(target_os = "linux")]
+            host_events,
             relays,
             appearance,
             display_generation,
@@ -103,6 +115,24 @@ impl MultiWindowHost {
             #[cfg(target_os = "linux")]
             closing_pages: Vec::new(),
         }
+    }
+
+    /// Hands each native surface the app claims to the window whose page
+    /// made it.
+    #[cfg(target_os = "linux")]
+    pub(super) fn serve_surface_claims(&self, claims: std::os::fd::OwnedFd) {
+        let events = self.host_events.clone();
+        let proxy = self.proxy.clone();
+        crate::surface::serve(claims, move |window_id, surface, socket| {
+            let claimed = HostProcessEvent::SurfaceClaimed {
+                window_id,
+                surface,
+                socket,
+            };
+            if events.send(claimed).is_ok() {
+                proxy.wake_up();
+            }
+        });
     }
 
     fn process_host_events(&mut self, event_loop: &dyn ActiveEventLoop) {
@@ -169,6 +199,20 @@ impl MultiWindowHost {
                         .find(|window| window.window_id == window_id)
                     {
                         window.thaw("message");
+                    }
+                }
+                #[cfg(target_os = "linux")]
+                HostProcessEvent::SurfaceClaimed {
+                    window_id,
+                    surface,
+                    socket,
+                } => {
+                    if let Some(window) = self
+                        .windows
+                        .iter_mut()
+                        .find(|window| window.window_id == window_id)
+                    {
+                        window.connect_native_surface(surface, socket);
                     }
                 }
                 HostProcessEvent::Quit => {
@@ -280,6 +324,18 @@ impl ApplicationHandler for MultiWindowHost {
             window.on_window_event(event_loop, id, event);
         }
         self.reap_closed(event_loop);
+    }
+
+    #[cfg(target_os = "linux")]
+    fn device_event(
+        &mut self,
+        _event_loop: &dyn ActiveEventLoop,
+        _device_id: Option<winit::event::DeviceId>,
+        event: winit::event::DeviceEvent,
+    ) {
+        for window in &mut self.windows {
+            window.surface_device_event(&event);
+        }
     }
 
     fn about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) {

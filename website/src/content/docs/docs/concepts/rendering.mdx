@@ -160,7 +160,7 @@ Windows are opaque unless they are transparent: `.transparent(true)`, or a backg
 
 The window's background color is used before the first frame, under the opaque region and by Sabine's loading screen. It follows the desktop's light or dark appearance, so a light window never shows a dark surface while it opens, closes or fades. It is passed to Chromium too, so the page doesn't jump from a different surface color before the document paints. Set one color with `.background_color(SabineColor::rgb8(r, g, b))`, or one for each appearance with `.background_colors(light, dark)`; the defaults are `#fafaf9` and `#111113`.
 
-Native video plays on a surface beneath the page, so it needs a transparent window. See [Glass and effects](/docs/windows/glass-and-effects/) and [Native video](/docs/web/native-video/).
+Native video and native surfaces show beneath the page, so they need a transparent window. See [Glass and effects](/docs/windows/glass-and-effects/), [Native video](/docs/web/native-video/) and [Native surfaces](/docs/web/native-surfaces/).
 
 ## Lost graphics devices
 
@@ -172,7 +172,7 @@ On Windows, when the browser's copy device finds itself removed, or finds Chromi
 
 ## Compositor restarts
 
-On Linux, a window outlives the Wayland compositor when the desktop starts a new one on the same socket after a crash, as Luft's Kestrel and KDE Plasma do. The window's event loop connects to the new compositor and drops everything it made on the old connection: its surfaces, clipboard, on-screen keyboard request and native video. It then opens again with the same size and state and shows the page's last frame until the next one arrives. The page, its bridge connections and the app keep running. Native video stops with an `error` event, since its decoder drew into the lost connection.
+On Linux, a window outlives the Wayland compositor when the desktop starts a new one on the same socket after a crash, as Luft's Kestrel and KDE Plasma do. The window's event loop connects to the new compositor and drops everything it made on the old connection: its surfaces, clipboard, on-screen keyboard request and native video. It then opens again with the same size and state and shows the page's last frame until the next one arrives. The page, its bridge connections and the app keep running. Native video stops with an `error` event, since its decoder drew into the lost connection. Native surfaces dispatch `disconnect`, and their apps receive `Closed`; claiming a surface again shows it on the new connection.
 
 Chromium needs a compositor connection even though it renders off screen, and its Wayland platform ends the browser when that connection breaks. So the browser gets a Wayland display of its own inside the Sabine host: a socket in `$XDG_RUNTIME_DIR/sabine/` that offers what Chromium binds, with the buffer formats, render device and keyboard layout the desktop's compositor had when the browser started. Frames still travel to the window as dma-bufs. When the desktop's compositor doesn't take dma-bufs, the browser connects to it directly instead.
 

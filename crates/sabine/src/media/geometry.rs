@@ -50,10 +50,10 @@ impl Rect {
 
 /// Where a page wants its media drawn, in page CSS pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct PageRect {
-    pub(super) bounds: Rect,
-    pub(super) clip: Option<Rect>,
-    pub(super) radius: f64,
+pub(crate) struct PageRect {
+    pub(crate) bounds: Rect,
+    pub(crate) clip: Option<Rect>,
+    pub(crate) radius: f64,
 }
 
 /// Window area that shows a media surface through the page.
@@ -75,22 +75,22 @@ pub(crate) struct SurfaceRect {
 
 /// How a player lays its video into its surface buffer, in physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Frame {
-    pub(super) buffer: (i32, i32),
-    pub(super) destination: (i32, i32),
-    pub(super) video: [f32; 4],
-    pub(super) radius: f32,
+pub(crate) struct Frame {
+    pub(crate) buffer: (i32, i32),
+    pub(crate) destination: (i32, i32),
+    pub(crate) video: [f32; 4],
+    pub(crate) radius: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Layout {
-    pub(super) hole: MediaHole,
-    pub(super) frame: Frame,
+pub(crate) struct Layout {
+    pub(crate) hole: MediaHole,
+    pub(crate) frame: Frame,
     /// The whole element in window coordinates, of which `hole` is the visible part.
-    pub(super) bounds: Rect,
-    pub(super) radius: f64,
+    pub(crate) bounds: Rect,
+    pub(crate) radius: f64,
     /// Physical pixels per window unit.
-    pub(super) scale: f64,
+    pub(crate) scale: f64,
 }
 
 /// The page content area inside the window, how far the page is zoomed, and
@@ -103,7 +103,7 @@ pub(crate) struct Viewport {
 }
 
 impl PageRect {
-    pub(super) fn layout(self, viewport: Viewport) -> Option<Layout> {
+    pub(crate) fn layout(self, viewport: Viewport) -> Option<Layout> {
         let content = viewport.content;
         let zoom = viewport.zoom;
         let radius = self.radius * zoom;

@@ -166,6 +166,10 @@ impl OsrNativeHost {
             command if command.starts_with(sabine_bridge::media::COMMAND_PREFIX) => {
                 self.answer_media(&request)
             }
+            #[cfg(target_os = "linux")]
+            command if command.starts_with(sabine_bridge::surface::COMMAND_PREFIX) => {
+                self.answer_surface(&request)
+            }
             command if command.starts_with(sabine_bridge::NOTIFICATION_COMMAND_PREFIX) => {
                 self.answer_notification(&request)
             }

@@ -13,7 +13,7 @@ use wayland_protocols::wp::viewporter::client::{
     wp_viewport::WpViewport, wp_viewporter::WpViewporter,
 };
 
-pub(super) struct State;
+struct State;
 
 impl Dispatch<WlRegistry, GlobalListContents> for State {
     fn event(
@@ -36,8 +36,9 @@ delegate_noop!(State: WpViewport);
 delegate_noop!(State: ignore WlSurface);
 
 /// A second view of the window's Wayland connection with its own event queue,
-/// so video surfaces never touch the queue the window toolkit dispatches.
-pub(super) struct MediaWayland {
+/// so surfaces beneath the page never touch the queue the window toolkit
+/// dispatches.
+pub(crate) struct MediaWayland {
     connection: Connection,
     queue: EventQueue<State>,
     compositor: WlCompositor,
@@ -45,21 +46,21 @@ pub(super) struct MediaWayland {
     viewporter: WpViewporter,
 }
 
-/// The half of a video surface the window thread positions.
-pub(super) struct Placement {
-    pub(super) subsurface: WlSubsurface,
+/// The half of a surface beneath the page the window thread positions.
+pub(crate) struct Placement {
+    pub(crate) subsurface: WlSubsurface,
 }
 
-/// The half of a video surface its player renders into.
-pub(super) struct Target {
-    pub(super) surface: WlSurface,
-    pub(super) viewport: WpViewport,
+/// The half of a surface beneath the page its producer presents to.
+pub(crate) struct Target {
+    pub(crate) surface: WlSurface,
+    pub(crate) viewport: WpViewport,
 }
 
 impl MediaWayland {
     /// # Safety
     /// `display` must be the live `wl_display` of the window's connection.
-    pub(super) unsafe fn connect(display: *mut c_void) -> Result<Self, String> {
+    pub(crate) unsafe fn connect(display: *mut c_void) -> Result<Self, String> {
         let backend = unsafe { Backend::from_foreign_display(display.cast()) };
         let connection = Connection::from_backend(backend);
         let (globals, queue) =
@@ -81,11 +82,15 @@ impl MediaWayland {
         })
     }
 
-    /// Creates a video surface stacked directly beneath the window surface.
+    pub(crate) fn connection(&self) -> &Connection {
+        &self.connection
+    }
+
+    /// Creates a surface stacked directly beneath the window surface.
     ///
     /// # Safety
     /// `parent` must be the live `wl_surface` of the window on this connection.
-    pub(super) unsafe fn create_surface(
+    pub(crate) unsafe fn create_surface(
         &self,
         parent: *mut c_void,
     ) -> Result<(Placement, Target), String> {
@@ -106,7 +111,7 @@ impl MediaWayland {
         Ok((Placement { subsurface }, Target { surface, viewport }))
     }
 
-    pub(super) fn flush(&mut self) {
+    pub(crate) fn flush(&mut self) {
         let _ = self.queue.dispatch_pending(&mut State);
         let _ = self.connection.flush();
     }
@@ -127,11 +132,11 @@ impl Drop for Placement {
 }
 
 impl Target {
-    pub(super) fn surface_pointer(&self) -> *mut c_void {
+    pub(crate) fn surface_pointer(&self) -> *mut c_void {
         self.surface.id().as_ptr().cast()
     }
 
-    pub(super) fn hide(&self) {
+    pub(crate) fn hide(&self) {
         self.surface.attach(None, 0, 0);
         self.surface.commit();
         self.flush();

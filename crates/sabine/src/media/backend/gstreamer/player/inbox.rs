@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::media::backend::gstreamer::gst::{Gst, Handle};
-use crate::media::backend::gstreamer::wayland::Target;
+use crate::media::beneath::Target;
 use crate::media::command::Command;
 use crate::media::geometry::Frame;
 

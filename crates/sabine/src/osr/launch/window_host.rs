@@ -233,12 +233,11 @@ fn open_window_in_host(
         }
     }
 
-    let mut child = spawn_osr_host_child(
-        config,
-        &open_line,
-        #[cfg(target_os = "linux")]
-        process.confinement.as_ref(),
-    )?;
+    #[cfg(target_os = "linux")]
+    let (mut child, surfaces) =
+        spawn_osr_host_child(config, &open_line, process.confinement.as_ref())?;
+    #[cfg(not(target_os = "linux"))]
+    let mut child = spawn_osr_host_child(config, &open_line)?;
     #[cfg(target_os = "windows")]
     let host_pid = child.id();
     let writer = BridgeWriter::spawn(
@@ -289,6 +288,8 @@ fn open_window_in_host(
         child,
         writer,
         registry,
+        #[cfg(target_os = "linux")]
+        surfaces,
     });
     Ok((window_id, ready))
 }
@@ -368,7 +369,34 @@ fn window_config_json(
     Ok(body.to_string())
 }
 
+#[cfg(target_os = "linux")]
 fn spawn_osr_host_child(
+    config: &SabineWindowConfig,
+    initial_open_line: &str,
+    confinement: Option<&crate::launch::confine::Confinement>,
+) -> SabineResult<(std::process::Child, crate::surface::SurfaceClaims)> {
+    let mut command = window_host_command()?;
+    let (surfaces, host_end) =
+        crate::surface::SurfaceClaims::pass_to(&mut command).map_err(|error| {
+            SabineError::CreationFailed {
+                message: format!("failed to connect native surfaces: {error}"),
+            }
+        })?;
+    let child = start_osr_host_child(command, config, initial_open_line, confinement)?;
+    drop(host_end);
+    Ok((child, surfaces))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn spawn_osr_host_child(
+    config: &SabineWindowConfig,
+    initial_open_line: &str,
+) -> SabineResult<std::process::Child> {
+    start_osr_host_child(window_host_command()?, config, initial_open_line)
+}
+
+fn start_osr_host_child(
+    mut command: Command,
     config: &SabineWindowConfig,
     initial_open_line: &str,
     #[cfg(target_os = "linux")] confinement: Option<&crate::launch::confine::Confinement>,
@@ -376,7 +404,6 @@ fn spawn_osr_host_child(
     let app_id = require_app_id(config)?;
     #[cfg(not(target_os = "linux"))]
     let _ = app_id;
-    let mut command = window_host_command()?;
     sabine_runtime::configure_background_command(&mut command);
     command
         .arg(OSR_HOST_ARG)
@@ -427,7 +454,7 @@ fn bridge_policy(config: &SabineWindowConfig, url: &str) -> serde_json::Value {
             .filter(|descriptor| !descriptor.allowed_origins.is_empty())
             .map(|descriptor| (descriptor.name.clone(), serde_json::json!(descriptor.allowed_origins)))
             .collect::<serde_json::Map<String, serde_json::Value>>(),
-        "commands": sabine_bridge::page_commands(config.bridge.commands(), config.native_media()),
+        "commands": sabine_bridge::page_commands(config.bridge.commands(), config.native_media(), config.native_surfaces()),
         "bytes": true,
         "consoleLog": config.logs_page_console(),
         "permissions": config.permission_names(),

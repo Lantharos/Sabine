@@ -159,7 +159,11 @@ impl OsrNativeHost {
                 color: self.background_color(),
             });
         }
-        for hole in self.media.holes() {
+        #[cfg(target_os = "linux")]
+        let holes = self.media.holes().chain(self.native_surfaces.holes());
+        #[cfg(not(target_os = "linux"))]
+        let holes = self.media.holes();
+        for hole in holes {
             list.push(DisplayCommand::Cutout(RoundedRectCommand {
                 x: hole.bounds.x as f32,
                 y: hole.bounds.y as f32,

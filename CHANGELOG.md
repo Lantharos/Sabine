@@ -1,3 +1,14 @@
+# Unreleased
+
+- Native surfaces show frames an app's Rust code makes, from dma-bufs or shared memory, beneath
+  the page on Linux without copying them, paced by the desktop's frame callbacks and with explicit
+  sync where the desktop offers it. Pages place them with `NativeSurface`, and apps claim them
+  with `SabineProcessHandle::native_surface`.
+- Native surfaces can take the keyboard as evdev key codes, lock the pointer with unaccelerated
+  motion, and receive the desktop's own shortcuts while they have the keyboard.
+- `examples/sabine-surface` animates a native surface from GBM dma-bufs, with explicit sync, or
+  from a memfd.
+
 # Sabine 0.122
 
 - `.screen_share(width, height)` grows a window on larger screens again, up to `.max_size`.

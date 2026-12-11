@@ -8,6 +8,7 @@ export * from "./types/desktop/menu.js";
 export * from "./types/events.js";
 export * from "./types/desktop/files.js";
 export * from "./types/guest.js";
+export * from "./types/media/native-surface.js";
 export * from "./types/media/native-video.js";
 export * from "./types/desktop/print.js";
 export * from "./types/page/downloads.js";

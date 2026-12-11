@@ -72,6 +72,7 @@ impl OsrNativeHost {
         {
             self.deliver_clipboard_drops();
             self.deliver_kestrel_answers();
+            self.deliver_surface_notices();
         }
         #[cfg(target_os = "macos")]
         {
@@ -136,9 +137,15 @@ impl OsrNativeHost {
                         self.menu_key_pressed(&event.logical_key);
                     }
                 } else if !(escape && pressed && self.cancel_page_drag()) {
+                    #[cfg(target_os = "linux")]
+                    if self.surface_key(&event) {
+                        return;
+                    }
                     self.send_key_event(&event);
                 }
             }
+            #[cfg(target_os = "linux")]
+            WindowEvent::Ime(_) if self.surface_input.focused.is_some() => {}
             WindowEvent::Ime(ime) => self.forward_ime(ime),
             #[cfg(target_os = "windows")]
             WindowEvent::ThemeChanged(theme) => {
@@ -165,6 +172,11 @@ impl OsrNativeHost {
                 ..
             } => {
                 self.set_occluded(false);
+                #[cfg(target_os = "linux")]
+                if primary {
+                    let scale = self.scale();
+                    self.surface_pointer_moved(position.x / scale, position.y / scale);
+                }
                 self.pointer_moved(event_loop, position, source, primary);
             }
             WindowEvent::PointerEntered {
@@ -176,7 +188,13 @@ impl OsrNativeHost {
                 kind,
                 primary,
                 ..
-            } => self.pointer_left(event_loop, position, kind, primary),
+            } => {
+                #[cfg(target_os = "linux")]
+                if primary {
+                    self.surface_pointer_left();
+                }
+                self.pointer_left(event_loop, position, kind, primary);
+            }
             WindowEvent::PointerButton {
                 state,
                 position,
@@ -185,10 +203,20 @@ impl OsrNativeHost {
                 ..
             } => {
                 self.set_occluded(false);
+                #[cfg(target_os = "linux")]
+                if primary && self.popup_menu.is_none() && !self.sheets.is_open() {
+                    let scale = self.scale();
+                    let (x, y) = (position.x / scale, position.y / scale);
+                    if self.surface_pointer_button(&button, state.is_pressed(), x, y) {
+                        return;
+                    }
+                }
                 self.pointer_button(event_loop, state, position, button, primary);
             }
             WindowEvent::MouseWheel { .. }
                 if self.popup_menu.is_some() || self.sheets.is_open() => {}
+            #[cfg(target_os = "linux")]
+            WindowEvent::MouseWheel { delta, .. } if self.surface_wheel(delta) => {}
             WindowEvent::MouseWheel { delta, .. } => self.forward_mouse_wheel(delta),
             WindowEvent::PinchGesture { delta, .. } => self.forward_pinch(delta),
             WindowEvent::RotationGesture { delta, .. } => self.forward_rotation(delta),

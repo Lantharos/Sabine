@@ -5,6 +5,7 @@ export { dialog, menu } from "./src/desktop/menu.js";
 export { events } from "./src/events.js";
 export { files } from "./src/desktop/files.js";
 export { Guest, guest } from "./src/guest.js";
+export { NativeSurface } from "./src/media/native-surface.js";
 export { NativeVideo } from "./src/media/native-video.js";
 export { downloads } from "./src/page/downloads.js";
 export { print } from "./src/desktop/print.js";

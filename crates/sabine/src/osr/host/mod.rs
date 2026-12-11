@@ -9,6 +9,8 @@ mod page;
 mod paint;
 mod print;
 mod socket;
+#[cfg(target_os = "linux")]
+mod surfaces;
 pub(in crate::osr) mod types;
 mod ui;
 pub(in crate::osr) mod viewport;
@@ -30,6 +32,8 @@ static STARTED: LazyLock<Instant> = LazyLock::new(Instant::now);
 
 pub(crate) fn run() -> Result<(), String> {
     LazyLock::force(&STARTED);
+    #[cfg(target_os = "linux")]
+    let surface_claims = crate::surface::take_host_end();
     crate::render::load_fonts();
     let (first_id, config) = read_initial_open(&mut std::io::stdin().lock())?;
     let mut event_loop_builder = EventLoop::builder();
@@ -44,6 +48,10 @@ pub(crate) fn run() -> Result<(), String> {
         .map_err(|error| error.to_string())?;
     let proxy = event_loop.create_proxy();
     let mut host = MultiWindowHost::new(first_id, config, proxy);
+    #[cfg(target_os = "linux")]
+    if let Some(claims) = surface_claims {
+        host.serve_surface_claims(claims);
+    }
     let ran = event_loop
         .run_on_demand_ext()
         .ok_or_else(|| "The event loop can't run on demand here".to_string())

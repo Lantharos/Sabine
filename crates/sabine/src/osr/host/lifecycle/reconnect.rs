@@ -13,6 +13,8 @@ impl OsrNativeHost {
         self.drop_presented_window();
         self.closing_pages.clear();
         self.media.disconnect();
+        self.surfaces_lost_keyboard();
+        self.native_surfaces.disconnect();
         self.clipboard = None;
         self.input_panel = InputPanelState::Unconnected;
     }

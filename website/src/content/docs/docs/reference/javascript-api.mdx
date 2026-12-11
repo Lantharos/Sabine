@@ -38,6 +38,7 @@ in code that also runs in a browser.
 | `guest`, `Guest` | object, class | [Guests](#guests) |
 | `activity` | object | [Activity](#activity) |
 | `NativeVideo` | class | [Native video](#nativevideo) |
+| `NativeSurface` | class | [Native surfaces](#nativesurface) |
 | `clipboard` | object | [Clipboard](#clipboard) |
 | `menu` | object | [Menus](#menu) |
 | `dialog` | object | [Dialogs](#dialog) |
@@ -1006,6 +1007,46 @@ in opaque windows. It dispatches `loadedmetadata`, `loadeddata`, `canplay`, `can
 ```ts
 const native = await NativeVideo.create(fileUrl(path), { element: stage, autoplay: true });
 native.addEventListener("timeupdate", () => render(native.currentTime, native.duration));
+```
+
+## `NativeSurface`
+
+```ts
+class NativeSurface extends EventTarget {
+  static isSupported(): boolean;
+  static create(element: Element, options?: NativeSurfaceOptions): Promise<NativeSurface>;
+  readonly id: number;
+  readonly connected: boolean;
+  readonly focused: boolean;
+  readonly pointerLocked: boolean;
+  attach(element: Element, options?: NativeSurfaceAttachOptions): void;
+  detach(): void;
+  updateRect(): void;
+  focus(): Promise<void>;
+  blur(): Promise<void>;
+  lockPointer(): Promise<void>;
+  unlockPointer(): Promise<void>;
+  inhibitShortcuts(enabled: boolean): Promise<void>;
+  destroy(): void;
+}
+
+interface NativeSurfaceAttachOptions {
+  cutout?: HTMLElement;
+}
+
+interface NativeSurfaceOptions extends NativeSurfaceAttachOptions {
+  input?: boolean;
+  inhibitShortcuts?: boolean;
+}
+```
+
+A hole beneath the page that the app's Rust code fills with frames, claimed by `id`. It dispatches
+`connect`, `disconnect`, `focus`, `blur` and `pointerlockchange`. `isSupported()` is `true` in
+transparent windows on Linux. [Native surfaces](/docs/web/native-surfaces/) covers both sides.
+
+```ts
+const surface = await NativeSurface.create(screen, { input: true });
+await bridge.invoke("vm.show", { surface: surface.id });
 ```
 
 ## `clipboard`

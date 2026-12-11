@@ -9,7 +9,7 @@ use glow::HasContext;
 use khronos_egl as khronos;
 
 use super::gst::{Gst, Handle, types};
-use super::wayland::Target;
+use crate::media::beneath::Target;
 use crate::media::command::{Events, Failures};
 use crate::media::geometry::Frame;
 use shader::{Picture, VideoProgram};

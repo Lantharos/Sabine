@@ -3,7 +3,6 @@
 mod gst;
 mod player;
 mod present;
-mod wayland;
 
 use std::thread::JoinHandle;
 
@@ -11,11 +10,11 @@ use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, Raw
 use winit::window::Window;
 
 use super::{Backend, Player};
+use crate::media::beneath::{MediaWayland, Placement};
 use crate::media::command::{Command, Events, PlayerOptions};
 use crate::media::geometry::Layout;
 use gst::Handle;
 use player::{Control, Worker};
-use wayland::{MediaWayland, Placement};
 
 #[derive(Default)]
 pub(in crate::media) struct GStreamer {

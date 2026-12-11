@@ -145,6 +145,9 @@ impl OsrNativeHost {
         if let Err(error) = self.media.attach(window.as_ref(), self.media_viewport()) {
             sabine_runtime::report_error("media", error);
         }
+        #[cfg(target_os = "linux")]
+        self.native_surfaces
+            .attach(window.as_ref(), self.media_viewport());
         #[cfg(target_os = "windows")]
         {
             self.taskbar.attach(&window);
@@ -295,6 +298,11 @@ impl OsrNativeHost {
                 .max(f64::from(self.config.min_height)) as u32;
         }
         self.media.detach();
+        #[cfg(target_os = "linux")]
+        {
+            self.surfaces_lost_keyboard();
+            self.native_surfaces.detach();
+        }
         #[cfg(target_os = "linux")]
         {
             self.placement = None;
@@ -487,9 +495,11 @@ impl OsrNativeHost {
             .filter(|_| self.config.transparent)
             .map(|opaque| opaque.resolved_rects(width, height))
             .unwrap_or_default();
-        let holes = self
-            .media
-            .holes()
+        #[cfg(target_os = "linux")]
+        let holes = self.media.holes().chain(self.native_surfaces.holes());
+        #[cfg(not(target_os = "linux"))]
+        let holes = self.media.holes();
+        let holes = holes
             .map(|hole| {
                 let surface = hole.surface;
                 sabine_platform::WindowRegionRect::new(

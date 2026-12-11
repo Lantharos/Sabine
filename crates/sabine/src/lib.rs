@@ -10,6 +10,8 @@ mod menu;
 mod osr;
 mod render;
 mod storage;
+#[cfg(target_os = "linux")]
+mod surface;
 mod updates;
 mod window;
 
@@ -44,6 +46,11 @@ pub use sabine_platform::{
 pub use sabine_runtime::{RuntimeConfig, RuntimeMode};
 pub use sabine_service::{AppEnvironment, Permission};
 pub use storage::{Secrets, Store, StoreChange};
+#[cfg(target_os = "linux")]
+pub use surface::{
+    Damage, DmabufFormat, DmabufPlane, NativeSurface, ScrollDelta, SurfaceBuffer, SurfaceDmabuf,
+    SurfaceEvent, SurfaceShm, SurfaceTimeline, SyncPoint,
+};
 pub use updates::{AppUpdate, AppUpdates, UpdateProgress, UpdateState, UpdateStatus};
 pub use window::{
     AppChrome, Download, DownloadControl, DownloadDecision, DownloadState, PermissionDecision,

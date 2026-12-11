@@ -17,7 +17,7 @@
   ],
   "sideEffects": false,
   "scripts": {
-    "check": "tsc -p packages/sabine && tsc -p examples/sabine-notes"
+    "check": "tsc -p packages/sabine && tsc -p examples/sabine-notes && tsc -p examples/sabine-surface"
   },
   "devDependencies": {
     "typescript": "^7.0.2"

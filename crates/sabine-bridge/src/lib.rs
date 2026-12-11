@@ -35,7 +35,7 @@ pub use commands::{
     NOTIFICATION_COMMAND_PREFIX, NOTIFICATION_SHOW_COMMAND, OPEN_LINK_COMMAND, PAGE_ZOOM_COMMAND,
     POWER_STATE_COMMAND, PRINT_FILES_COMMAND, RESTORED_STATE_COMMAND, REVEAL_COMMAND,
     SET_CONTROL_REGIONS_COMMAND, SET_REGIONS_COMMAND, SHOW_FOLDER_COMMAND, WINDOW_CONTROL_COMMAND,
-    clipboard, media, menu, page_commands,
+    clipboard, media, menu, page_commands, surface,
 };
 pub use guest::{
     GuestBounds, GuestCreateOptions, GuestDownloadAction, GuestHostControl, GuestPopupPolicy,

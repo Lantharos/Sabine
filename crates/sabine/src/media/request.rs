@@ -91,6 +91,19 @@ struct Flag {
     value: bool,
 }
 
+/// Where a page wants the native surface with this id drawn, or `None` to
+/// hide it.
+pub(crate) fn placement(params: Value) -> Result<(u64, Option<PageRect>), serde_json::Error> {
+    let placement: Placement = serde_json::from_value(params)?;
+    let rect = (placement.visible && placement.bounds.width > 0.0 && placement.bounds.height > 0.0)
+        .then_some(PageRect {
+            bounds: placement.bounds,
+            clip: placement.clip,
+            radius: placement.radius.max(0.0),
+        });
+    Ok((placement.id, rect))
+}
+
 fn one() -> f64 {
     1.0
 }
@@ -130,16 +143,8 @@ impl Request {
             }
             commands::DESTROY_COMMAND => Self::Destroy(id(params)?),
             commands::SET_RECT_COMMAND => {
-                let placement: Placement = serde_json::from_value(params).map_err(invalid)?;
-                let rect = (placement.visible
-                    && placement.bounds.width > 0.0
-                    && placement.bounds.height > 0.0)
-                    .then_some(PageRect {
-                        bounds: placement.bounds,
-                        clip: placement.clip,
-                        radius: placement.radius.max(0.0),
-                    });
-                Self::SetRect(placement.id, rect)
+                let (id, rect) = placement(params).map_err(invalid)?;
+                Self::SetRect(id, rect)
             }
             commands::PLAY_COMMAND => Self::Command(id(params)?, Command::Play),
             commands::PAUSE_COMMAND => Self::Command(id(params)?, Command::Pause),

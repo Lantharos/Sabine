@@ -51,6 +51,13 @@ pub(crate) enum ProcessCommand {
         launch: bool,
         answer: crossbeam_channel::Sender<bool>,
     },
+    /// App code claims a native surface a page of one of its windows made.
+    #[cfg(target_os = "linux")]
+    ClaimSurface {
+        window: WindowId,
+        surface: u64,
+        answer: crossbeam_channel::Sender<SabineResult<crate::surface::NativeSurface>>,
+    },
 }
 
 /// A window app code built, or one of the app's pages a page asked for.
@@ -81,6 +88,8 @@ pub(crate) struct SharedWindowHost {
     pub(crate) child: ManagedChild,
     pub(crate) writer: BridgeWriter,
     pub(crate) registry: HostWindowRegistry,
+    #[cfg(target_os = "linux")]
+    pub(crate) surfaces: crate::surface::SurfaceClaims,
 }
 
 pub struct SabineProcess {
@@ -387,7 +396,32 @@ impl SabineProcess {
                     self.closing_windows.push(window);
                 }
             }
+            #[cfg(target_os = "linux")]
+            ProcessCommand::ClaimSurface {
+                window,
+                surface,
+                answer,
+            } => {
+                let _ = answer.send(self.claim_surface(window, surface));
+            }
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn claim_surface(
+        &self,
+        window: WindowId,
+        surface: u64,
+    ) -> SabineResult<crate::surface::NativeSurface> {
+        let failed = |message: String| crate::SabineError::CreationFailed { message };
+        let host = self
+            .host
+            .as_ref()
+            .filter(|_| self.open_windows().any(|open| open == window))
+            .ok_or_else(|| failed(format!("window {window} is not open")))?;
+        host.surfaces
+            .claim(window, surface)
+            .map_err(|error| failed(format!("could not claim native surface {surface}: {error}")))
     }
 
     #[cfg(target_os = "linux")]

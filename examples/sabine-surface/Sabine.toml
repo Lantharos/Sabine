@@ -1,0 +1,12 @@
+[app]
+id = "com.sabine.surface"
+name = "Sabine Surface"
+version = "0.1.0"
+
+[web]
+root = "."
+dist = "ui/dist"
+entry = "ui/dist/index.html"
+dev_port = 5174
+dev_command = "bun run dev"
+build = "bun run build"

@@ -170,6 +170,32 @@ impl SabineProcessHandle {
         self.launcher.clear_recent_documents()
     }
 
+    /// Claims the native surface with id `surface` that a page of `window`
+    /// made, for app code to show frames on. The page names both, and gets a
+    /// `connect` event once claimed; claiming again replaces the earlier
+    /// claim.
+    #[cfg(target_os = "linux")]
+    pub fn native_surface(
+        &self,
+        window: WindowId,
+        surface: u64,
+    ) -> SabineResult<crate::surface::NativeSurface> {
+        let (answer, answered) = crossbeam_channel::bounded(1);
+        self.command_sender
+            .send(ProcessCommand::ClaimSurface {
+                window,
+                surface,
+                answer,
+            })
+            .ok()
+            .and_then(|()| answered.recv().ok())
+            .unwrap_or_else(|| {
+                Err(crate::SabineError::CreationFailed {
+                    message: "the app is quitting".into(),
+                })
+            })
+    }
+
     /// The power source and screen lock as the desktop last reported them.
     /// Changes arrive as [`PlatformEvent::Power`](sabine_platform::PlatformEvent::Power).
     pub fn power_state(&self) -> PowerState {

@@ -12,6 +12,7 @@ use crate::osr::host::page::BridgeRequest;
 #[derive(Default)]
 pub(in crate::osr::host) struct ShortcutInhibition {
     requested: bool,
+    surface: bool,
     inhibitor: Option<ShortcutInhibitor>,
     #[cfg(windows)]
     system_keys: Rc<RefCell<VecDeque<SystemKey>>>,
@@ -35,7 +36,26 @@ impl OsrNativeHost {
 
     fn set_shortcuts_inhibited(&mut self, enabled: bool) -> Result<(), String> {
         self.shortcuts.requested = enabled;
-        if !enabled {
+        self.reconcile_shortcut_inhibitor()
+    }
+
+    /// Inhibits the desktop's shortcuts while a native surface that asks for
+    /// it has the keys, whatever the page asked for the whole window.
+    #[cfg(target_os = "linux")]
+    pub(in crate::osr::host) fn inhibit_surface_shortcuts(
+        &mut self,
+        enabled: bool,
+    ) -> Result<(), String> {
+        self.shortcuts.surface = enabled;
+        let result = self.reconcile_shortcut_inhibitor();
+        if result.is_err() {
+            self.shortcuts.surface = false;
+        }
+        result
+    }
+
+    fn reconcile_shortcut_inhibitor(&mut self) -> Result<(), String> {
+        if !self.shortcuts.requested && !self.shortcuts.surface {
             self.shortcuts.inhibitor = None;
             return Ok(());
         }
@@ -43,7 +63,8 @@ impl OsrNativeHost {
     }
 
     pub(in crate::osr::host) fn restore_shortcut_inhibitor(&mut self) -> Result<(), String> {
-        if !self.shortcuts.requested || self.shortcuts.inhibitor.is_some() {
+        let wanted = self.shortcuts.requested || self.shortcuts.surface;
+        if !wanted || self.shortcuts.inhibitor.is_some() {
             return Ok(());
         }
         let Some(window) = self.window.clone() else {

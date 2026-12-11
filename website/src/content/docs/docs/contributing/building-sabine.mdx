@@ -27,6 +27,7 @@ this website. This page covers working on Sabine itself; to build apps with it, 
 - examples/
   - sabine-notes/ a small app that uses the recommended APIs
   - sabine-pen/ a drawing page for trying pen input
+  - sabine-surface/ a native surface animated from GPU dma-bufs or shared memory
 - scripts/ release, icon and platform check scripts
 - assets/ Sabine's banner and icon masters
 - website/ this site
@@ -163,6 +164,10 @@ cargo run -p sabine-cli -- dev examples/sabine-notes
 This prepares the runtime and host, starts the page's Bun server on port 5173, regenerates
 `ui/bindings.ts` and runs the app against your working tree. The `notes` template of
 `sabine new` is made from this example, so keep the two in step.
+
+`examples/sabine-surface` runs the same way on Linux. It renders into GBM dma-bufs with OpenGL ES,
+or into a memfd when started with `--shm`, and prints how many frames it shows each second and
+how much of the surface each one changed. Click the surface to pause it; the arrow keys move the square.
 
 ## Checks
 

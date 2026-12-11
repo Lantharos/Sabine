@@ -5,6 +5,7 @@ pub(crate) mod activity;
 pub mod clipboard;
 pub mod media;
 pub mod menu;
+pub mod surface;
 pub(crate) mod window;
 
 pub const POPUP_OPEN_COMMAND: &str = "sabine.popup.open";
@@ -113,9 +114,18 @@ const WINDOW_COMMANDS: [&str; 24] = [
 ];
 
 /// Every command a window's pages may call: the app's own, Sabine's, and the
-/// native media commands when the window can show native media.
-pub fn page_commands(mut commands: Vec<String>, native_media: bool) -> Vec<String> {
+/// native media and surface commands when the window can show them.
+pub fn page_commands(
+    mut commands: Vec<String>,
+    native_media: bool,
+    native_surfaces: bool,
+) -> Vec<String> {
     let media: &[&str] = if native_media { &media::COMMANDS } else { &[] };
+    let surfaces: &[&str] = if native_surfaces {
+        &surface::COMMANDS
+    } else {
+        &[]
+    };
     let builtin = activity::COMMANDS
         .iter()
         .chain(&WINDOW_COMMANDS)
@@ -123,7 +133,8 @@ pub fn page_commands(mut commands: Vec<String>, native_media: bool) -> Vec<Strin
         .chain(&SPELLCHECK_COMMANDS)
         .chain(&menu::COMMANDS)
         .chain(&crate::guest::COMMANDS)
-        .chain(media);
+        .chain(media)
+        .chain(surfaces);
     for command in builtin {
         if !commands.iter().any(|existing| existing == command) {
             commands.push(command.to_string());

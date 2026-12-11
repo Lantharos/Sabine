@@ -1,0 +1,116 @@
+:root {
+  color-scheme: dark;
+  font: 13px system-ui, sans-serif;
+  color: #e6e8ee;
+  --chrome: #16181f;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding-inline: calc(var(--sabine-controls-left, 0px) + 12px) 6px;
+  background: var(--chrome);
+  user-select: none;
+  -webkit-app-region: drag;
+}
+
+:root[data-controls="page"] header {
+  padding-inline-end: 144px;
+}
+
+.title {
+  flex: 1;
+  font-weight: 600;
+}
+
+button {
+  -webkit-app-region: no-drag;
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 10px;
+  color: inherit;
+  background: #262a35;
+  font: inherit;
+}
+
+button:hover {
+  background: #2e3340;
+}
+
+.window-controls {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: none;
+  height: 38px;
+}
+
+:root[data-controls="page"] .window-controls {
+  display: flex;
+}
+
+.window-control {
+  position: relative;
+  width: 46px;
+}
+
+.window-control::before,
+.window-control::after {
+  position: absolute;
+  content: "";
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 1px;
+  margin: -0.5px 0 0 -5px;
+  background: currentColor;
+}
+
+.window-control.maximize::before {
+  height: 10px;
+  margin-top: -5px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.window-control.minimize::after,
+.window-control.maximize::after {
+  content: none;
+}
+
+.window-control.close::before {
+  transform: rotate(45deg);
+}
+
+.window-control.close::after {
+  transform: rotate(-45deg);
+}
+
+main {
+  flex: 1;
+  display: flex;
+  border: 12px solid var(--chrome);
+  border-top-width: 0;
+}
+
+#screen {
+  flex: 1;
+}
+
+#screen.focused {
+  outline: 2px solid #5cd6f2;
+}

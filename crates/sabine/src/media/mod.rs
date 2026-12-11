@@ -2,6 +2,8 @@
 //! beneath the page, for media Chromium cannot decode.
 
 mod backend;
+#[cfg(target_os = "linux")]
+pub(crate) mod beneath;
 mod command;
 mod geometry;
 mod playing;
@@ -15,12 +17,13 @@ use serde_json::{Value, json};
 use winit::window::Window;
 
 pub(crate) use command::Events;
-pub(crate) use geometry::{MediaHole, Rect, Viewport};
+pub(crate) use geometry::{Layout, MediaHole, PageRect, Rect, Viewport};
+#[cfg(target_os = "linux")]
+pub(crate) use request::placement;
 pub(crate) use source::SourcePolicy;
 
 use backend::{Backend, Native, Player};
 use command::PlayerOptions;
-use geometry::{Layout, PageRect};
 use playing::PlayingSessions;
 use request::Request;
 

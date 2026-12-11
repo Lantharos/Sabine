@@ -182,6 +182,10 @@ pub(super) struct OsrNativeHost {
     #[cfg(target_os = "macos")]
     pub(super) surface_broker: Option<crate::osr::accel::SurfaceBroker>,
     pub(super) media: crate::media::MediaHost,
+    #[cfg(target_os = "linux")]
+    pub(super) native_surfaces: crate::surface::SurfaceHost,
+    #[cfg(target_os = "linux")]
+    pub(super) surface_input: super::surfaces::SurfaceInput,
     pub(super) accessibility: super::accessibility::Accessibility,
     pub(super) clipboard: Option<crate::clipboard::SystemClipboard>,
     #[cfg(target_os = "linux")]
@@ -227,6 +231,11 @@ impl OsrNativeHost {
         #[cfg(target_os = "linux")]
         let memory = crate::osr::host::page::window_memory(&config);
         let input_latency = super::input::InputLatency::traced(&config);
+        #[cfg(target_os = "linux")]
+        let native_surfaces = crate::surface::SurfaceHost::new({
+            let proxy = proxy.clone();
+            move || proxy.wake_up()
+        });
         let permissions = super::page::PagePermissions::new(config.app_id.as_deref());
         let surface_size = winit::dpi::PhysicalSize::new(config.width, config.height);
         let visible = config.visible;
@@ -361,6 +370,10 @@ impl OsrNativeHost {
             #[cfg(target_os = "macos")]
             surface_broker: None,
             media: Default::default(),
+            #[cfg(target_os = "linux")]
+            native_surfaces,
+            #[cfg(target_os = "linux")]
+            surface_input: Default::default(),
             accessibility: Default::default(),
             clipboard: None,
             #[cfg(target_os = "linux")]

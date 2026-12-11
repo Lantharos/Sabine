@@ -46,17 +46,25 @@ impl OsrNativeHost {
     pub(in crate::osr::host) fn relayout_media(&mut self) {
         let viewport = self.media_viewport();
         self.media.set_viewport(viewport);
+        #[cfg(target_os = "linux")]
+        self.native_surfaces.set_viewport(viewport);
         self.sync_media();
     }
 
     pub(in crate::osr::host) fn clear_media(&mut self) {
         self.media.clear();
+        #[cfg(target_os = "linux")]
+        self.clear_native_surfaces();
         self.sync_media();
     }
 
-    /// Re-presents the window after the page's media holes moved.
+    /// Re-presents the window after the page's media or surface holes moved.
     pub(in crate::osr::host) fn sync_media(&mut self) {
-        if self.media.take_changed() {
+        #[cfg(target_os = "linux")]
+        let changed = self.media.take_changed() | self.native_surfaces.take_changed();
+        #[cfg(not(target_os = "linux"))]
+        let changed = self.media.take_changed();
+        if changed {
             self.update_effect_regions();
             if let Some(window) = &self.window {
                 window.request_redraw();

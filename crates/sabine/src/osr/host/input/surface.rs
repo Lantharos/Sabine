@@ -76,6 +76,8 @@ impl OsrNativeHost {
         } else {
             self.cancel_popup_menu();
             self.lose_pointer_capture();
+            #[cfg(target_os = "linux")]
+            self.surfaces_lost_keyboard();
         }
         self.send_control(if focused { "focus\t1\n" } else { "focus\t0\n" });
         if !focused && self.config.hide_on_blur && self.config.visible {
@@ -96,6 +98,8 @@ impl OsrNativeHost {
         }
         self.occluded = occluded;
         self.media.set_occluded(occluded);
+        #[cfg(target_os = "linux")]
+        self.native_surfaces.set_occluded(occluded);
         self.schedule_lifecycle_sync(if occluded { "occluded" } else { "visible" });
         if !occluded && let Some(window) = &self.window {
             window.request_redraw();
