@@ -1,4 +1,4 @@
-# Unreleased
+# Sabine 0.122
 
 - `.screen_share(width, height)` grows a window on larger screens again, up to `.max_size`.
 
