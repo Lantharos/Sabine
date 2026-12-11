@@ -1,8 +1,8 @@
 use std::process::ExitCode;
 
 use sabine_runtime::{
-    RuntimeConfig, RuntimeInfo, detect_runtime, prune_user_runtimes, remove_user_runtime_version,
-    resolve_runtime,
+    RuntimeConfig, RuntimeInfo, RuntimeRemoval, detect_runtime, prune_user_runtimes,
+    remove_user_runtime_version, resolve_runtime,
 };
 use sabine_service::SabineService;
 
@@ -164,11 +164,22 @@ fn install_runtime() -> Result<(), String> {
 
 fn remove_runtime(version: &str) -> ExitCode {
     match remove_user_runtime_version(version) {
-        Ok(true) => {
+        Ok(RuntimeRemoval::Removed) => {
             println!("Removed CEF runtime {version}.");
             ExitCode::SUCCESS
         }
-        Ok(false) => {
+        Ok(RuntimeRemoval::InUse(holders)) => {
+            let holders = holders
+                .iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(", ");
+            eprintln!(
+                "CEF runtime {version} is in use by process {holders}; close the apps running on it and try again."
+            );
+            ExitCode::from(1)
+        }
+        Ok(RuntimeRemoval::NotFound) => {
             eprintln!("No user-local CEF runtime {version} found.");
             ExitCode::from(1)
         }

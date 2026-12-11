@@ -284,7 +284,7 @@ Manages the CEF runtime apps share.
 | `sabine runtime install --system-wide --root <path>` | Stages that machine-wide installation under a folder, such as an OS image |
 | `sabine runtime list` | Lists the runtimes found, with their version, where they are (`system`, `user` or `bundled`), and whether they are quarantined |
 | `sabine runtime list --json` | The same as JSON: `{"runtimes": [{"version", "location_type", "path", "verified"}]}` |
-| `sabine runtime remove <version>` | Removes one of your own runtimes, by the version `list` shows |
+| `sabine runtime remove <version>` | Removes one of your own runtimes, by the version `list` shows, unless an app still runs on it; it names those processes |
 | `sabine runtime prune` | Removes all but the newest two of your own runtimes; `--keep <n>` keeps another number |
 | `sabine runtime doctor` | Checks that a compatible runtime is installed and that the host renders a page on it |
 | `sabine runtime doctor --json` | The same as JSON, with `status`, `host_ready`, `probe_error` and `runtimes` |

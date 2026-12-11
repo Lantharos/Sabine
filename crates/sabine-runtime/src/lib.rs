@@ -68,7 +68,8 @@ pub use process::{
     wait_for_exit,
 };
 pub use types::{
-    RuntimeConfig, RuntimeInfo, RuntimeInstallProgress, RuntimeLocation, RuntimeMode, RuntimeUpdate,
+    RuntimeConfig, RuntimeInfo, RuntimeInstallProgress, RuntimeLocation, RuntimeMode,
+    RuntimeRemoval, RuntimeUpdate,
 };
 
 pub use diagnostics::{capture_diagnostics, diagnostic_path, record_diagnostic, report_error};

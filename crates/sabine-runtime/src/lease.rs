@@ -52,45 +52,56 @@ impl Drop for RuntimeLease {
     }
 }
 
-/// Whether the process that wrote `lease` still runs. Apps built with Sabine
-/// 0.65 and earlier record only their process id.
-fn lease_holder_running(lease: &str) -> bool {
+/// The process that wrote `lease`, while it still runs. Apps built with
+/// Sabine 0.65 and earlier record only their process id.
+fn running_lease_holder(lease: &str) -> Option<u32> {
     let value = |key: &str| {
         lease.lines().find_map(|line| {
             line.strip_prefix(key)
                 .and_then(|value| value.trim().parse::<u64>().ok())
         })
     };
-    let Some(pid) = value("pid=").and_then(|pid| u32::try_from(pid).ok()) else {
-        return false;
-    };
-    match value("started=") {
+    let pid = value("pid=").and_then(|pid| u32::try_from(pid).ok())?;
+    let running = match value("started=") {
         Some(started) => ProcessIdentity { pid, started }.is_running(),
         None => process_alive(pid),
-    }
+    };
+    running.then_some(pid)
 }
 
 pub(crate) fn runtime_is_leased(runtime_dir: &Path) -> Result<bool, RuntimeError> {
+    Ok(!runtime_lease_holders(runtime_dir)?.is_empty())
+}
+
+/// The processes still running on `runtime_dir`. Leases whose holder has
+/// exited are removed on the way.
+pub(crate) fn runtime_lease_holders(runtime_dir: &Path) -> Result<Vec<u32>, RuntimeError> {
     let directory = runtime_dir.join(".leases");
     if !directory.is_dir() {
-        return Ok(false);
+        return Ok(Vec::new());
     }
-    let mut leased = false;
+    let mut holders = Vec::new();
     for entry in std::fs::read_dir(&directory)? {
         let path = entry?.path();
         if !path.is_file() {
             continue;
         }
-        if std::fs::read_to_string(&path).is_ok_and(|lease| lease_holder_running(&lease)) {
-            leased = true;
-        } else {
-            let _ = std::fs::remove_file(path);
+        match std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|lease| running_lease_holder(&lease))
+        {
+            Some(pid) => holders.push(pid),
+            None => {
+                let _ = std::fs::remove_file(path);
+            }
         }
     }
-    if !leased {
+    if holders.is_empty() {
         let _ = std::fs::remove_dir(directory);
     }
-    Ok(leased)
+    holders.sort_unstable();
+    holders.dedup();
+    Ok(holders)
 }
 
 pub(crate) fn runtime_mutation_lock() -> std::io::Result<crate::FileLock> {
@@ -109,7 +120,7 @@ mod tests {
     fn a_reused_process_id_does_not_hold_a_lease() {
         let owner = ProcessIdentity::current().unwrap();
         let lease = |started: u64| format!("pid={}\nstarted={started}", owner.pid);
-        assert!(lease_holder_running(&lease(owner.started)));
-        assert!(!lease_holder_running(&lease(owner.started + 1)));
+        assert_eq!(running_lease_holder(&lease(owner.started)), Some(owner.pid));
+        assert_eq!(running_lease_holder(&lease(owner.started + 1)), None);
     }
 }

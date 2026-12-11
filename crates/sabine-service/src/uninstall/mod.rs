@@ -45,7 +45,8 @@ pub fn uninstall_system(purge: bool) -> ServiceResult<bool> {
         if matches!(
             runtime.location,
             sabine_runtime::RuntimeLocation::UserLocal(_)
-        ) && !sabine_runtime::remove_user_runtime_version(&runtime.version)?
+        ) && let sabine_runtime::RuntimeRemoval::InUse(_) =
+            sabine_runtime::remove_user_runtime_version(&runtime.version)?
         {
             return Err(ServiceError::Update(format!(
                 "CEF {} is in use; close Sabine apps and retry",

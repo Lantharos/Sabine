@@ -18,6 +18,15 @@ pub struct RuntimeInfo {
     pub verified: bool,
 }
 
+/// What removing a user-local runtime version did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RuntimeRemoval {
+    Removed,
+    /// These processes still run on it, so it was kept.
+    InUse(Vec<u32>),
+    NotFound,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RuntimeLocation {
     System(PathBuf),

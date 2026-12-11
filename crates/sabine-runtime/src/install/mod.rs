@@ -24,10 +24,10 @@ use crate::discovery::version::{detect_version, runtime_sort_key};
 use crate::download::index::latest_install_plan;
 use crate::download::{download_file, first_extracted_runtime_dir, verify_with_progress};
 use crate::error::RuntimeError;
-use crate::lease::{runtime_is_leased, runtime_mutation_lock};
+use crate::lease::{runtime_is_leased, runtime_lease_holders, runtime_mutation_lock};
 use crate::types::{
     RuntimeConfig, RuntimeInfo, RuntimeInstallProgress, RuntimeInstallStep, RuntimeLocation,
-    RuntimeUpdate,
+    RuntimeRemoval, RuntimeUpdate,
 };
 
 const INSTALL_LOCK_TIMEOUT: Duration = Duration::from_secs(600);
@@ -301,24 +301,31 @@ pub fn prune_user_runtimes(keep_latest: usize) -> Result<usize, RuntimeError> {
     Ok(removed)
 }
 
-pub fn remove_user_runtime_version(version: &str) -> Result<bool, RuntimeError> {
+pub fn remove_user_runtime_version(version: &str) -> Result<RuntimeRemoval, RuntimeError> {
     std::fs::create_dir_all(user_runtime_path())?;
     let _lock = RuntimeInstallLock::acquire(|_| {})?;
     let _mutation = runtime_mutation_lock()?;
-    let mut removed = false;
+    let mut found = false;
+    let mut holders = Vec::new();
     for path in std::fs::read_dir(user_runtime_path())?
         .flatten()
         .map(|entry| entry.path())
         .filter(|path| path.is_dir() && is_runtime_dir(path))
         .filter(|path| detect_version(path) == version)
     {
-        if runtime_is_leased(&path)? {
-            continue;
+        found = true;
+        let running = runtime_lease_holders(&path)?;
+        if running.is_empty() {
+            remove_runtime_and_execution_cache(&path)?;
+        } else {
+            holders.extend(running);
         }
-        remove_runtime_and_execution_cache(&path)?;
-        removed = true;
     }
-    Ok(removed)
+    Ok(match (found, holders.is_empty()) {
+        (false, _) => RuntimeRemoval::NotFound,
+        (true, true) => RuntimeRemoval::Removed,
+        (true, false) => RuntimeRemoval::InUse(holders),
+    })
 }
 
 struct RuntimeInstallLock {

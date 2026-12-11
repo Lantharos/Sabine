@@ -10,6 +10,8 @@
   from a memfd.
 - Apps run on the newest runtime on the machine, wherever it is installed, instead of an older one
   in the user's folder ahead of a newer system-wide one.
+- `sabine runtime remove` says which processes still run on a runtime it keeps, instead of saying
+  the runtime wasn't found.
 
 # Sabine 0.122
 
