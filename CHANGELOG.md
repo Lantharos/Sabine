@@ -1,3 +1,9 @@
+# Sabine 0.122
+
+- Windows bundles can ship their own helper programs among their resources; release checks look
+  only at the app's executable.
+- Signing a Windows bundle leaves programs and libraries their makers already signed as they are.
+
 # Sabine 0.121
 
 - Windows compose their page, popups, guests, native video, backdrop and chrome directly in the

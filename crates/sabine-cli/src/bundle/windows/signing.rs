@@ -1,5 +1,6 @@
 use std::{
-    fs,
+    fs::{self, File},
+    io::Read,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -76,7 +77,8 @@ impl WindowsSigning {
     }
 
     /// Signs the programs and libraries the app ships, leaving the shared
-    /// Chromium runtime of an offline bundle as its builders signed it.
+    /// Chromium runtime of an offline bundle, and anything its makers already
+    /// signed, as they signed it.
     pub(in crate::bundle) fn sign_app(&self, directory: &Path) -> Result<(), String> {
         let mut code = Vec::new();
         collect_code(directory, &directory.join("resources/runtimes"), &mut code)?;
@@ -130,9 +132,33 @@ fn collect_code(directory: &Path, runtimes: &Path, code: &mut Vec<PathBuf>) -> R
             }
         } else if path.extension().is_some_and(|extension| {
             extension.eq_ignore_ascii_case("exe") || extension.eq_ignore_ascii_case("dll")
-        }) {
+        }) && !signed(&path)?
+        {
             code.push(path);
         }
     }
     Ok(())
+}
+
+/// Whether a Windows program already carries an Authenticode signature,
+/// found in the certificate table its PE header points to.
+fn signed(path: &Path) -> Result<bool, String> {
+    let mut header = Vec::with_capacity(4096);
+    File::open(path)
+        .and_then(|file| file.take(4096).read_to_end(&mut header))
+        .map_err(|error| format!("couldn't read {}: {error}", path.display()))?;
+    let read = |offset: usize| -> Option<u32> {
+        Some(u32::from_le_bytes(
+            header.get(offset..offset + 4)?.try_into().ok()?,
+        ))
+    };
+    let Some(pe) = read(0x3c).map(|offset| offset as usize) else {
+        return Ok(false);
+    };
+    let directories = match header.get(pe + 24..pe + 26) {
+        Some([0x0b, 0x01]) => pe + 24 + 96,
+        Some([0x0b, 0x02]) => pe + 24 + 112,
+        _ => return Ok(false),
+    };
+    Ok(read(directories + 4 * 8 + 4).is_some_and(|size| size > 0))
 }

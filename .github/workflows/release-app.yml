@@ -336,7 +336,7 @@ jobs:
           STANDALONE: ${{ needs.plan.outputs.standalone }}
         run: |
           $msi = @(Get-ChildItem dist/release/windows-x86_64-msi -Filter *.msi -File)
-          $stagedExe = @(Get-ChildItem dist/msi -Filter *.exe -File -Recurse)
+          $stagedExe = @(Get-ChildItem dist/msi -Filter *.exe -File -Recurse | Where-Object { $_.FullName -notmatch '[\\/]resources[\\/]' })
           if ($msi.Count -ne 1 -or $stagedExe.Count -ne 1) {
             throw "expected one MSI and one staged executable"
           }
