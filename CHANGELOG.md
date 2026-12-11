@@ -1,3 +1,7 @@
+# Unreleased
+
+- `.screen_share(width, height)` grows a window on larger screens again, up to `.max_size`.
+
 # Sabine 0.122
 
 - Windows bundles can ship their own helper programs among their resources; release checks look
