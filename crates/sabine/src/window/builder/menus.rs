@@ -2,7 +2,7 @@ use crate::window::{MenuItemListener, SabineWindow};
 use crate::{MenuActivation, MenuItem};
 
 impl SabineWindow {
-    /// Sets the app menu bar, which `[[menu]]` in `Sabine.toml` also sets.
+    /// Sets the app menu bar, which `[[menu]]` in `App.toml` also sets.
     /// macOS shows it as the app's main menu, with a standard one when the
     /// app sets none. Windows draws it as the window's menu bar when the
     /// window has the system's titlebar. Pages read it with `menu.appMenu`

@@ -33,7 +33,7 @@ pub struct CrashReports {
 }
 
 impl CrashReports {
-    /// The crash reports of the app with `app_id`, as `Sabine.toml` names it.
+    /// The crash reports of the app with `app_id`, as `App.toml` names it.
     /// Development runs keep theirs under the development app id.
     pub fn for_app(app_id: &str) -> Self {
         Self::at(AppEnvironment::current().app_data_dir(app_id).join(FOLDER))

@@ -58,12 +58,11 @@ impl StandaloneUpdates {
     /// The newest release once it has been out for a day, when it is newer
     /// than the running app.
     pub fn check(&self) -> ServiceResult<Option<AppUpdateOffer>> {
-        let release = fetch_release(
-            &self
-                .update
-                .source
-                .manifest_url(&self.id, &self.update.channel)?,
-        )?;
+        let release = fetch_release(&crate::update_manifest_url(
+            &self.update.source,
+            &self.id,
+            &self.update.channel,
+        )?)?;
         verify_app_release(&release, &self.update.public_key)?;
         validate_release(&release, &self.id, &self.update.channel)?;
         if !version_is_newer(&release.version, &self.version)

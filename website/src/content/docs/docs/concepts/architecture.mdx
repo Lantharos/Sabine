@@ -31,7 +31,7 @@ A Sabine app is one Rust executable, but it never runs as one process. Your code
 
 ### Your app process
 
-This is the executable you build. `SabineWindow::main` applies `Sabine.toml` and your builder, then launches the window and waits for it. Everything you register on the builder runs here:
+This is the executable you build. `SabineWindow::main` applies `App.toml` and your builder, then launches the window and waits for it. Everything you register on the builder runs here:
 
 - Bridge handlers. Synchronous handlers run on four worker threads per window; async handlers are awaited on `sabine::async_runtime()`, a two-thread Tokio runtime started on first use.
 - Desktop services: the tray icon, global shortcuts, the single-instance endpoint, autostart and URL handler registration, and the queue of URLs and documents the app was asked to open.
@@ -117,7 +117,7 @@ On Linux, every Chromium process stays in the systemd unit the app was started i
 
 1. **Internal modes.** The executable checks its arguments first. A window host, setup window, notice or prompt runs its job and exits; an ordinary launch continues. A window host starts only when its switch is the sole argument, and reads its configuration from the app over its input.
 
-2. **Configuration.** Sabine finds `Sabine.toml` and applies it, then runs your builder, so settings made in Rust win. When `sabine bindings` started the app, it writes or checks the TypeScript bindings and exits here.
+2. **Configuration.** Sabine finds `App.toml` and applies it, then runs your builder, so settings made in Rust win. When `sabine bindings` started the app, it writes or checks the TypeScript bindings and exits here.
 
 3. **Development identity.** In development the app id, single-instance id and autostart id get a `.dev` suffix, update sources are left out, and URL handlers, native messaging hosts and autostart entries aren't registered with the desktop, so a development run never touches the installed app.
 

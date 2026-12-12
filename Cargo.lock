@@ -3070,6 +3070,7 @@ dependencies = [
  "shell-words",
  "specta",
  "tempfile",
+ "thermal-apps",
  "thermal-commands",
  "thermal-desktop",
  "thiserror 2.0.21",
@@ -3125,6 +3126,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thermal-apps",
  "toml",
  "toml_edit",
  "windows",
@@ -3242,6 +3244,7 @@ dependencies = [
  "serde_ignored",
  "serde_json",
  "tempfile",
+ "thermal-apps",
  "thiserror 2.0.21",
  "toml",
  "windows",
@@ -3751,6 +3754,17 @@ dependencies = [
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "thermal-apps"
+version = "0.124.0"
+dependencies = [
+ "dirs",
+ "serde",
+ "serde_ignored",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]

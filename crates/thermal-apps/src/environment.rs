@@ -8,28 +8,28 @@ pub enum AppEnvironment {
 }
 
 impl AppEnvironment {
-    /// The environment this run uses. Builds made for production, such as
-    /// `sabine bundle`'s, always run in production; other builds follow
-    /// `SABINE_ENV` and `SABINE_DEV_URL` at run time.
+    /// The variable that selects the environment, at run time and while the
+    /// app compiles.
+    pub const VARIABLE: &str = "THERMAL_ENV";
+
+    /// The environment this run uses. Builds made for production always run
+    /// in production; other builds follow `THERMAL_ENV` at run time and run
+    /// in production without it.
     pub fn current() -> Self {
         if Self::production_build() {
             return Self::Production;
         }
-        match std::env::var("SABINE_ENV").as_deref() {
+        match std::env::var(Self::VARIABLE).as_deref() {
             Ok("development") => Self::Development,
-            Ok("production") => Self::Production,
-            _ if std::env::var("SABINE_DEV_URL").is_ok_and(|url| !url.trim().is_empty()) => {
-                Self::Development
-            }
             _ => Self::Production,
         }
     }
 
-    /// Whether this binary was built for production, with `SABINE_ENV` set to
-    /// `production` while it compiled. Production builds ignore the
+    /// Whether this binary was built for production, with `THERMAL_ENV` set
+    /// to `production` while it compiled. Production builds ignore the
     /// variables that point a development run at its project.
     pub fn production_build() -> bool {
-        cfg!(sabine_production_build)
+        cfg!(thermal_production_build)
     }
 
     /// The environment an app id was registered from.
@@ -58,7 +58,7 @@ impl AppEnvironment {
 
     /// The folder an app keeps its files in: its app id below the desktop's
     /// data folder (`%APPDATA%`, `~/Library/Application Support` or
-    /// `$XDG_DATA_HOME`), which Sabine's sandbox lets the app write. Development
+    /// `$XDG_DATA_HOME`), which the app's sandbox lets it write. Development
     /// runs use the `.dev` app id.
     pub fn app_data_dir(self, app_id: &str) -> PathBuf {
         dirs::data_dir()
@@ -77,7 +77,7 @@ impl AppEnvironment {
         let folder = dirs::state_dir().map(|state| state.join(app_id).join("logs"));
         #[cfg(target_os = "windows")]
         let folder = dirs::data_local_dir().map(|local| local.join(app_id).join("logs"));
-        folder.unwrap_or_else(|| std::env::temp_dir().join("sabine-logs"))
+        folder.unwrap_or_else(|| std::env::temp_dir().join("app-logs"))
     }
 
     /// Keeps an existing production data location and isolates development below it.

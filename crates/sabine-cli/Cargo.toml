@@ -26,6 +26,7 @@ dunce.workspace = true
 editpe.workspace = true
 sabine-host.workspace = true
 sabine-runtime.workspace = true
+thermal-apps.workspace = true
 sabine-service.workspace = true
 semver.workspace = true
 serde.workspace = true

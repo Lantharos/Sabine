@@ -1,11 +1,11 @@
 ---
-title: Sabine.toml
-description: Every table and key of the Sabine.toml manifest, with its type, default and meaning.
+title: App.toml
+description: Every table and key of the App.toml manifest, with its type, default and meaning.
 sidebar:
   order: 1
 ---
 
-`Sabine.toml` sits next to your app's `Cargo.toml` and describes the app to the `sabine` CLI and to
+`App.toml` sits next to your app's `Cargo.toml` and describes the app to the `sabine` CLI and to
 the app itself at runtime: its identity, its web content, how it's packaged and updated, and what it
 needs from a sandbox. Bridge handlers, window chrome and sizes stay in Rust.
 
@@ -56,8 +56,8 @@ label = "File"
 items = [{ id = "new", label = "New Note", accelerator = "Primary+N" }, { role = "quit" }]
 ```
 
-Every table is optional, and a project without a `Sabine.toml` uses the defaults. Paths are relative
-to the folder that holds `Sabine.toml`. A key Sabine doesn't know is an error for the `sabine`
+Every table is optional, and a project without a `App.toml` uses the defaults. Paths are relative
+to the folder that holds `App.toml`. A key Sabine doesn't know is an error for the `sabine`
 command, which names it, so a misspelled key never silently does nothing. The app itself only warns
 about one, in its output and the `manifest` log, so a bundle made by a newer `sabine` still starts;
 in `[sandbox]`, `[permissions]` and `[spellcheck]` an unknown key is an error there too.
@@ -68,16 +68,15 @@ in `[sandbox]`, `[permissions]` and `[spellcheck]` an unknown key is an error th
 builder runs, so values you set in Rust win. Sabine looks for the manifest in this order:
 
 1. the file named by `SABINE_MANIFEST_PATH`, which `sabine dev` sets to the project's manifest
-2. `resources/Sabine.toml` next to the executable, where bundles put their production manifest
-3. `../Resources/Sabine.toml` from the executable, inside a macOS bundle
-4. `Sabine.toml` in the current folder, then in `CARGO_MANIFEST_DIR`
+2. `resources/App.toml` next to the executable, where bundles put their production manifest
+3. `../Resources/App.toml` from the executable, inside a macOS bundle
+4. `App.toml` in the current folder, then in `CARGO_MANIFEST_DIR`
 
 `SabineWindow::with_manifest(path)` applies a particular file instead. At runtime the app uses
-`[app]` `id`, `name`, `version`, `mime_types`, `extensions`, `shared_runtime` and `standalone`, the production
-keys of `[web]`, `[window]`, `[updates]`, `[resources]` and, on Linux, `[sandbox]`. The other keys
+`[app]` `id`, `name`, `version`, `mime_types` and `extensions`, `[sabine]`, the production keys of `[web]`, `[window]`, `[updates]`, `[resources]` and, on Linux, `[sandbox]`. The other keys
 are for the CLI.
 
-Bundles don't ship your `Sabine.toml`. `sabine bundle` writes a production manifest with only what
+Bundles don't ship your `App.toml`. `sabine bundle` writes a production manifest with only what
 the app needs at runtime; see [The production manifest](#the-production-manifest).
 
 ## `[app]`
@@ -100,8 +99,6 @@ the app needs at runtime; see [The production manifest](#the-production-manifest
 | `listed` | boolean | `true` | Whether the app appears in launchers. An unlisted app still handles its URL schemes and documents |
 | `autostart_arguments` | string | | Arguments desktops add to the command when someone turns on starting at login, such as `"--background"` |
 | `mime_types` | array of strings | `[]` | Document MIME types the app opens, and `x-scheme-handler/<scheme>` entries for URL schemes it handles |
-| `shared_runtime` | boolean | `true` | Linux only: whether the app's pages run in the Chromium Sabine apps share. `false` starts a Chromium of the app's own |
-| `standalone` | boolean | `false` | Whether the app ships its own Chromium and Sabine host instead of using the Sabine installed on the computer. See [Standalone apps](/docs/distribution/bundling/#standalone-apps) |
 | `cargo_manifest` | string | `"Cargo.toml"` | The Cargo manifest of the app's executable, for projects whose app lives in another crate |
 | `command` | string | | A native command that development launchers run instead of `cargo run`; `[install] command` wins over it |
 
@@ -165,6 +162,15 @@ app under **Open with** on Windows, as shared MIME globs on Linux and as documen
 A file the app is handed opens as a document when it has one of these extensions, or, on Linux,
 when the desktop's MIME database gives it one of the document types in `mime_types` or a kind of
 one, whatever its extension. Elsewhere, only the extensions count.
+
+## `[sabine]`
+
+Which Sabine runs the app.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shared_runtime` | boolean | `true` | Linux only: whether the app's pages run in the Chromium Sabine apps share. `false` starts a Chromium of the app's own |
+| `standalone` | boolean | `false` | Whether the app ships its own Chromium and Sabine host instead of using the Sabine installed on the computer. See [Standalone apps](/docs/distribution/bundling/#standalone-apps) |
 
 ## `[web]`
 
@@ -344,13 +350,13 @@ replaces the menu bar the manifest sets. See [Menus](/docs/windows/menus/#the-ap
 
 ## The production manifest
 
-`sabine bundle` writes its own `Sabine.toml` into the bundle, next to the executable in
+`sabine bundle` writes its own `App.toml` into the bundle, next to the executable in
 `resources/` (`Contents/Resources/` on macOS). It holds:
 
-- `[app]` with `id`, `name`, `version`, `sabine` (the oldest Sabine build that runs the app, such
-  as `"0.95"`; see [Compatibility](/docs/distribution/releases-and-updates/#compatibility)),
-  `shared_runtime = false` and `standalone = true` when you set them, `mime_types` and
-  `[app.extensions]`
+- `[app]` with `id`, `name`, `version`, `mime_types` and `[app.extensions]`
+- `[sabine]` with `version`, the oldest Sabine build that runs the app, such as `"0.95"` (see
+  [Compatibility](/docs/distribution/releases-and-updates/#compatibility)), and
+  `shared_runtime = false` and `standalone = true` when you set them
 - `[web]` with `entry` pointing at the packaged assets in `web/`, or `url` for a remote app, plus
   `allowed_origins` and `local_files`
 - `[resources]` pointing at the copies in `files/`

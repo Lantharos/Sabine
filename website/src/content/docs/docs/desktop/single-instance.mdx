@@ -170,7 +170,7 @@ fn main() {
         return;
     }
     let window = SabineWindow::for_current_app()
-        .expect("the app's Sabine.toml is readable")
+        .expect("the app's App.toml is readable")
         .app()
         .single_instance(SingleInstancePolicy::FocusExisting);
     match window.launch() {

@@ -37,7 +37,7 @@ pub(crate) fn shared_runtime_environment() -> Vec<(&'static str, String)> {
     identities(SABINE_ID, SABINE_NAME)
 }
 
-/// The sound server's role for the first `Sabine.toml` category that says
+/// The sound server's role for the first `App.toml` category that says
 /// what the app's sound is.
 pub(crate) fn role(categories: &[String]) -> Option<&'static str> {
     categories

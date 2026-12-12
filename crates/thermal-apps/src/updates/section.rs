@@ -1,11 +1,10 @@
 use serde::Deserialize;
 
 use super::{
-    AppArtifactKind, AppInstallMode, AppUpdateConfig, AppUpdateSource, ServiceError, UpdatePolicy,
-    app::stable_channel,
+    AppArtifactKind, AppInstallMode, AppUpdateConfig, AppUpdateSource, UpdatePolicy, stable_channel,
 };
 
-/// `[updates]` in `Sabine.toml`.
+/// `[updates]` in `App.toml`.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct AppUpdatesSection {
     provider: Option<Provider>,
@@ -80,10 +79,7 @@ impl AppUpdatesSection {
         config
             .source
             .validate(&config.channel)
-            .map_err(|error| match error {
-                ServiceError::InvalidManifest(message) => format!("[updates]: {message}"),
-                error => error.to_string(),
-            })?;
+            .map_err(|message| format!("[updates]: {message}"))?;
         Ok(Some(config))
     }
 }

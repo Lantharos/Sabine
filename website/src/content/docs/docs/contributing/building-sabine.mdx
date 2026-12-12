@@ -15,6 +15,7 @@ this website. This page covers working on Sabine itself; to build apps with it, 
 <FileTree>
 - crates/
   - sabine/ the public window API apps use
+  - thermal-apps/ `App.toml`, development and production identities, sandbox and update settings
   - thermal-desktop/ notifications, tray, appearance, power, secrets and portals
   - sabine-platform/ window types, compositor regions and window primitives
   - sabine-runtime/ CEF runtime discovery, downloads and files
@@ -43,7 +44,7 @@ provides the public window API. Inside `src/`:
 
 | Folder | Holds |
 | --- | --- |
-| `window/` | `SabineWindow`, its builder and configuration, `Sabine.toml` reading, glass |
+| `window/` | `SabineWindow`, its builder and configuration, `App.toml` reading, glass |
 | `desktop/` | Tray icons, global shortcuts, autostart, single instance and other desktop services |
 | `launch/` | Host arguments, first-run setup and installer modes, the Linux app sandbox |
 | `host/` | Process handles and browser profile paths |
@@ -54,6 +55,10 @@ provides the public window API. Inside `src/`:
 
 Sabine renders offscreen on every desktop. It has no windowed CEF, WebView2 or other renderer
 fallback, and it targets Linux on Wayland, Windows, and Apple Silicon macOS only.
+
+**`thermal-apps`** reads the sections of `App.toml` every app has, `[app]`, `[updates]`,
+`[sandbox]`, `[install]`, `[bindings]` and `[[menu]]`, and owns the development and production
+identities. Sabine reads its own sections from the same file.
 
 **`thermal-desktop`** holds the desktop services an app uses beside its windows, with nothing tied
 to Chromium or winit: notifications, tray and shortcut types, appearance, idle and power, sleep
@@ -82,7 +87,7 @@ style of the desktop it runs on.
 **`sabine-service`** registers apps, maintains the runtime and installs app and Sabine updates. It
 builds the `sabine-service` and `sabine-service-daemon` binaries.
 
-**`sabine-cli`** is the `sabine` command: `Sabine.toml` parsing in `src/project/`, `sabine dev`,
+**`sabine-cli`** is the `sabine` command: `App.toml` parsing in `src/project/`, `sabine dev`,
 bundling, installs, release tooling and the `sabine new` templates.
 
 ### The host's sources

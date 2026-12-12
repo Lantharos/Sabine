@@ -62,7 +62,7 @@ pub(super) mod windows {
     }
 
     pub(in crate::install) fn remove(install: &Path) -> Result<(), String> {
-        let Ok(manifest) = std::fs::read_to_string(install.join("resources/Sabine.toml")) else {
+        let Ok(manifest) = std::fs::read_to_string(install.join("resources/App.toml")) else {
             return Ok(());
         };
         let Some((id, associations)) = manifest_associations(&manifest) else {

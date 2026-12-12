@@ -84,7 +84,7 @@ pub(crate) struct SabineWindowConfig {
     pub documents: DocumentTypes,
     pub lifecycle: SabineLifecyclePolicy,
     pub runtime: RuntimeConfig,
-    /// `standalone` in the bundled `Sabine.toml`: the app ships its own
+    /// `standalone` in the bundled `App.toml`: the app ships its own
     /// Chromium and host and never uses the Sabine installed on the computer.
     pub(crate) standalone: bool,
     pub bridge: BridgeRegistry,
@@ -92,7 +92,7 @@ pub(crate) struct SabineWindowConfig {
     pub local_files: bool,
     /// What the app's pages may ask the person for.
     pub permissions: Vec<sabine_service::DeclaredPermission>,
-    /// The name `Sabine.toml` gives the app, which its windows' titles may not be.
+    /// The name `App.toml` gives the app, which its windows' titles may not be.
     #[cfg(target_os = "linux")]
     pub(crate) app_name: Option<String>,
     /// What the app's sound is to the sound server, from its categories.
@@ -195,12 +195,12 @@ impl SabineWindowConfig {
                 .validate()
                 .map_err(|message| SabineError::CreationFailed { message })?;
         }
-        sabine_service::manifest::AppAction::validate_all(&self.desktop_services.app_actions)
+        thermal_apps::manifest::AppAction::validate_all(&self.desktop_services.app_actions)
             .map_err(|message| SabineError::CreationFailed { message })?;
         let app_id = self.app_id.as_deref().map(str::trim).unwrap_or_default();
         if !sabine_service::valid_app_id(app_id) {
             return Err(SabineError::CreationFailed {
-                message: "the app needs an id of letters, digits, dots, hyphens and underscores: set `id` or `name` in Sabine.toml, or call .app_id(...)"
+                message: "the app needs an id of letters, digits, dots, hyphens and underscores: set `id` or `name` in App.toml, or call .app_id(...)"
                     .to_string(),
             });
         }
@@ -433,9 +433,9 @@ pub struct DesktopServiceConfig {
     pub native_messaging_hosts: Vec<NativeMessagingHost>,
     pub single_instance_id: Option<String>,
     pub single_instance_policy: Option<SingleInstancePolicy>,
-    /// From `[[app.actions]]` in `Sabine.toml`, which also lists them in the
+    /// From `[[app.actions]]` in `App.toml`, which also lists them in the
     /// app's Linux desktop entry when it is bundled.
-    pub app_actions: Vec<sabine_service::manifest::AppAction>,
+    pub app_actions: Vec<thermal_apps::manifest::AppAction>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

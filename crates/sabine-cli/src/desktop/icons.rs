@@ -42,11 +42,11 @@ pub fn export(
     source: &Path,
     out: &Path,
 ) -> Result<std::process::ExitCode, String> {
-    let app = crate::project::read_sabine_file(source)?.app;
+    let app = crate::project::read_app_file(source)?.app;
     let image = image
         .or_else(|| app.icon.map(|icon| source.join(icon)))
         .or_else(|| crate::project::detect_icon(source))
-        .ok_or("name an image, or set [app] icon in Sabine.toml")?;
+        .ok_or("name an image, or set [app] icon in App.toml")?;
     let id = app.id.unwrap_or_else(|| "icon".to_string());
     export_icon_set(&id, &image, out)?;
     println!(

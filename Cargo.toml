@@ -9,6 +9,7 @@ members = [
     "crates/sabine-host",
     "crates/sabine-dialog",
     "crates/sabine",
+    "crates/thermal-apps",
     "crates/sabine-service",
     "crates/sabine-cli",
     "examples/sabine-notes",
@@ -24,6 +25,7 @@ default-members = [
     "crates/sabine-host",
     "crates/sabine-dialog",
     "crates/sabine",
+    "crates/thermal-apps",
     "crates/sabine-service",
     "crates/sabine-cli",
     "examples/sabine-notes",
@@ -45,6 +47,7 @@ categories = ["gui", "rendering"]
 sabine-runtime = { path = "crates/sabine-runtime", version = "0.125.0" }
 sabine-platform = { path = "crates/sabine-platform", version = "0.125.0" }
 sabine-dialog = { path = "crates/sabine-dialog", version = "0.125.0", default-features = false }
+thermal-apps = { path = "crates/thermal-apps", version = "0.125.0" }
 thermal-desktop = { path = "crates/thermal-desktop", version = "0.125.0" }
 thermal-commands = { path = "crates/thermal-commands", version = "0.125.0", default-features = false }
 sabine-bridge = { path = "crates/sabine-bridge", version = "0.125.0", default-features = false }

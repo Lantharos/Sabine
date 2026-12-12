@@ -58,7 +58,7 @@ sabine new my-notes --template notes
 ```
 
 Creates a folder named after the app with a Rust executable, a TypeScript page, a
-`Sabine.toml`, a `.gitignore`, a default icon in `assets/icon.svg` and a release workflow in
+`App.toml`, a `.gitignore`, a default icon in `assets/icon.svg` and a release workflow in
 `.github/workflows/release.yml`. The Rust crate and the `@lantharos/sabine` package are pinned to
 the CLI's own Sabine release, and the workflow to the commit of its tag, which `sabine new` looks up
 on GitHub; offline, it leaves the workflow for `sabine release-init` to write.
@@ -99,16 +99,16 @@ Runs the app from its project:
 
 1. prepares the CEF runtime and host if this machine has none
 2. loads the development environment files
-3. rewrites the TypeScript bindings when `Sabine.toml` has `[bindings]`, while the next two steps
+3. rewrites the TypeScript bindings when `App.toml` has `[bindings]`, while the next two steps
    run
 4. installs the web project's dependencies when it has a `package.json` and no `node_modules`
 5. starts the web development server, reuses one already listening on its port, or waits for the
    one at `dev_url` when nothing tells it how to start one
 6. runs `cargo run`, with the app id suffixed `.dev`, `SABINE_DEV_URL` pointing at the server and
-   `SABINE_MANIFEST_PATH` at the project's `Sabine.toml`
+   `SABINE_MANIFEST_PATH` at the project's `App.toml`
 
 While the app runs, `sabine dev` watches the package's `src` folder, `Cargo.toml`, `Cargo.lock`,
-`build.rs` and `Sabine.toml`. A change closes the app, rewrites the bindings and runs it again. When
+`build.rs` and `App.toml`. A change closes the app, rewrites the bindings and runs it again. When
 the build fails or the app exits with an error, it waits for the next change instead of stopping;
 an app you close normally ends `sabine dev`.
 
@@ -126,7 +126,7 @@ an app you close normally ends `sabine dev`.
 | `-- <args>` | Arguments passed on to the app |
 
 The development environment files are `.env`, `.env.local`, `.env.development` and
-`.env.development.local` in the project and the web root, with `NODE_ENV` and `SABINE_ENV` set to
+`.env.development.local` in the project and the web root, with `NODE_ENV` and `THERMAL_ENV` set to
 `development`; variables already set in your shell win. The web server's port, URL and command come
 from [`[web]`](/docs/reference/manifest/#web).
 
@@ -138,7 +138,7 @@ sabine bindings --check
 ```
 
 Builds and runs the app so it writes its [TypeScript bindings](/docs/bridge/typed-bindings/) to
-`[bindings] path`, then exits without opening a window. `Sabine.toml` must have a `[bindings]`
+`[bindings] path`, then exits without opening a window. `App.toml` must have a `[bindings]`
 table.
 
 | Argument or flag | Meaning |
@@ -158,7 +158,7 @@ sabine bundle . --target deb --no-web-build --json
 Builds the app into packages. [Bundling](/docs/distribution/bundling/) explains each target and
 what goes into it. The app and its page build once for all the targets, which have to run on the
 same operating system. Before the page builds, its dependencies install when it has no
-`node_modules`, and the built app writes its TypeScript bindings when `Sabine.toml` has
+`node_modules`, and the built app writes its TypeScript bindings when `App.toml` has
 `[bindings]`.
 
 | Argument or flag | Default | Meaning |
@@ -308,7 +308,7 @@ sabine release-init --repository example/tern
 ```
 
 Creates a new update signing key, saves a copy only you can read and prints where, stores it as
-the repository's `SABINE_UPDATE_SIGNING_KEY` Actions secret, turns on immutable releases, writes the `[updates]` table of the `Sabine.toml` in the
+the repository's `SABINE_UPDATE_SIGNING_KEY` Actions secret, turns on immutable releases, writes the `[updates]` table of the `App.toml` in the
 current folder, and writes the release workflow. An app that updated from another source moves to
 GitHub releases. It stops when the app already has a signing key.
 Needs the GitHub CLI, signed in. See

@@ -6,7 +6,7 @@ use objc2::{
 };
 use objc2_app_kit::{NSApplication, NSApplicationDelegate, NSMenu, NSMenuItem};
 use objc2_foundation::{NSArray, NSObject, NSObjectProtocol, NSString, NSURL, ns_string};
-use sabine_service::manifest::AppAction;
+use thermal_apps::manifest::AppAction;
 use thermal_desktop::{PlatformEvent, SingleInstanceActivation, SingleInstancePolicy};
 
 use super::{UiQueue, main_queue_thread};

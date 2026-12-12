@@ -44,7 +44,7 @@ pub(crate) fn write_manifest(request: ManifestRequest) -> Result<(), String> {
     } = request;
     let app = resolve_app(source, ConfigOverrides::default())?;
     let updates = app.updates.ok_or_else(|| {
-        "Sabine.toml names no update source; configure [updates], or build inside GitHub Actions"
+        "App.toml names no update source; configure [updates], or build inside GitHub Actions"
             .to_string()
     })?;
     let tag = format!("v{}", app.version);
@@ -57,7 +57,7 @@ pub(crate) fn write_manifest(request: ManifestRequest) -> Result<(), String> {
     }
     if updates.channel != channel {
         return Err(format!(
-            "requested channel {channel} does not match Sabine.toml channel {}",
+            "requested channel {channel} does not match App.toml channel {}",
             updates.channel
         ));
     }

@@ -29,7 +29,7 @@ import { tag } from "~/version";
     - dist/ the built page, packaged with the app
   - .gitignore
   - Cargo.toml
-  - Sabine.toml the app manifest
+  - App.toml the app manifest
   - package.json
   - tsconfig.json
   - vite.config.ts
@@ -44,7 +44,7 @@ Cargo package is the app, so an existing Rust workspace or web project can keep 
 
 ## The manifest
 
-`Sabine.toml` sits at the project root. The CLI reads it for development and packaging, and the
+`App.toml` sits at the project root. The CLI reads it for development and packaging, and the
 app reads it at startup, from the project during development and from the bundle once installed.
 The template's manifest:
 
@@ -147,7 +147,7 @@ its own:
 | Production | `.env`, `.env.local`, `.env.production`, `.env.production.local` |
 
 Variables already set in the environment win over the files. The values reach `cargo` and the
-page's build command; `NODE_ENV` and `SABINE_ENV` are set to `development` or `production`.
+page's build command; `NODE_ENV` and `THERMAL_ENV` are set to `development` or `production`.
 Environment files are build inputs and are never installed with the app. Which values end up in
 the page is up to your frontend tooling, so keep secrets out of variables your bundler exposes.
 `sabine bundle --env-file <path>` adds more files to a build.

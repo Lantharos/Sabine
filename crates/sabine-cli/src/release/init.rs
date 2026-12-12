@@ -18,7 +18,7 @@ pub(crate) fn initialize_github_release(
     rotate_key: bool,
 ) -> Result<String, String> {
     let project = std::env::current_dir().map_err(|error| error.to_string())?;
-    let manifest = project.join("Sabine.toml");
+    let manifest = project.join("App.toml");
     if !manifest.is_file() && !project.join("Cargo.toml").is_file() {
         return Err("run sabine release-init from the app's project folder".to_string());
     }
@@ -98,7 +98,7 @@ fn existing_key(
         .and_then(|updates| updates.get("public_key"))
         .and_then(toml_edit::Item::as_str)
         .is_some_and(|key| !key.trim().is_empty());
-    Ok(public_key.then(|| "[updates] public_key in Sabine.toml".to_string()))
+    Ok(public_key.then(|| "[updates] public_key in App.toml".to_string()))
 }
 
 /// Keeps a copy of the private key that only this user can read, outside the

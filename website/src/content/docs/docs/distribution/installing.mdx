@@ -32,16 +32,16 @@ checkout, with the same web server handling, environment files and `.dev` identi
 
 | Option | Effect |
 | --- | --- |
-| `--id <id>` | Uses this app id instead of the one in `Sabine.toml` |
-| `--name <name>` | Uses this name instead of the one in `Sabine.toml` |
+| `--id <id>` | Uses this app id instead of the one in `App.toml` |
+| `--name <name>` | Uses this name instead of the one in `App.toml` |
 | `--command <command>` | Runs this native command instead of `cargo run`, like `sabine dev --command` |
 | `--autostart` | Starts the app when you log in |
 | `--no-desktop` | Registers the app without a launcher entry or shortcut |
 
 Without `--command`, the launcher uses `[install] command`, then `[app] command`, from
-`Sabine.toml`, and otherwise `cargo run`.
+`App.toml`, and otherwise `cargo run`.
 
-`sabine update .` rewrites the launcher from the project's current `Sabine.toml`.
+`sabine update .` rewrites the launcher from the project's current `App.toml`.
 
 ## Production install
 

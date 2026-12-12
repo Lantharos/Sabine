@@ -64,7 +64,7 @@ Every Chromium helper initializes the sandbox from the runtime's `libcef_sandbox
 The bridge is the only way from a page to your native code, and Sabine has no permission layer beyond it: anything a page in an allowed document can call is something your app chose to expose. What Sabine guarantees is which documents can call at all. The full rules are in [Bridge security](/docs/bridge/security/); in short:
 
 - Pages served from your app's files at `sabine://app/` are trusted.
-- A remote page is trusted only when its document's origin exactly matches an allowed origin. `.url(...)` allows that URL's exact origin, `.allowed_origin(...)` and `allowed_origins` in `Sabine.toml` add others, and development URLs add the loopback variants local toolchains need. The document's security origin has to match too, so a page sandboxed by its Content Security Policy doesn't inherit trust just by keeping an allowed URL.
+- A remote page is trusted only when its document's origin exactly matches an allowed origin. `.url(...)` allows that URL's exact origin, `.allowed_origin(...)` and `allowed_origins` in `App.toml` add others, and development URLs add the loopback variants local toolchains need. The document's security origin has to match too, so a page sandboxed by its Content Security Policy doesn't inherit trust just by keeping an allowed URL.
 - A command registered with `BridgeCommandDescriptor::allowed_origin` lets one more origin call that one command, without window controls or app events.
 - `file://` pages, opaque documents and developer tools pages get no bridge.
 - Commands must be registered before launch. The host rejects any other command, before the request reaches your app.
@@ -130,7 +130,7 @@ So no process can open another app's profile by claiming its app id. Only apps i
 
 ## The app sandbox
 
-Chromium's sandbox confines web content; the app sandbox confines your app itself. An app declares what it needs in `[sandbox]` in `Sabine.toml`, using Flatpak's names, and on Linux Sabine enforces that declaration as the app launches with Landlock and a system call filter that every process the app starts inherits, Chromium included. Windows and macOS carry the declaration in every bundle but don't enforce it yet.
+Chromium's sandbox confines web content; the app sandbox confines your app itself. An app declares what it needs in `[sandbox]` in `App.toml`, using Flatpak's names, and on Linux Sabine enforces that declaration as the app launches with Landlock and a system call filter that every process the app starts inherits, Chromium included. Windows and macOS carry the declaration in every bundle but don't enforce it yet.
 
 Pages that run in the shared Chromium run in its process, which only Chromium's own sandbox confines. See [App sandbox](/docs/distribution/app-sandbox/).
 

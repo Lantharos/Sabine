@@ -1,8 +1,8 @@
-use sabine_service::manifest::MenuEntry;
+use thermal_apps::manifest::MenuEntry;
 
 use super::{MenuItem, MenuRole};
 
-/// The app menu that `[[menu]]` in `Sabine.toml` describes.
+/// The app menu that `[[menu]]` in `App.toml` describes.
 pub(crate) fn from_manifest(entries: Vec<MenuEntry>) -> Result<Vec<MenuItem>, String> {
     let items = items_from_manifest(entries)?;
     super::check(&items)?;

@@ -15,7 +15,7 @@ struct Bindings {
 pub fn run_bindings(source: &Path, check: bool) -> Result<ExitCode, String> {
     let source = std::path::absolute(source).map_err(|error| error.to_string())?;
     let bindings = configured(&source)?
-        .ok_or("Sabine.toml has no [bindings] section naming the file to write")?;
+        .ok_or("App.toml has no [bindings] section naming the file to write")?;
     let environment = BuildEnvironment::load(
         &source,
         None,
@@ -94,9 +94,9 @@ impl Bindings {
 }
 
 fn configured(source: &Path) -> Result<Option<Bindings>, String> {
-    let sabine = crate::project::read_sabine_file(source)?;
+    let sabine = crate::project::read_app_file(source)?;
     Ok(sabine.bindings.as_ref().map(|bindings| Bindings {
-        manifest: sabine.cargo_manifest(source),
+        manifest: sabine.app.cargo_manifest(source),
         target: source.join(&bindings.path),
     }))
 }

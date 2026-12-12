@@ -49,7 +49,7 @@ struct Inner {
 static STORES: LazyLock<Mutex<HashMap<PathBuf, Weak<Inner>>>> = LazyLock::new(Mutex::default);
 
 impl Store {
-    /// The store of the app with `app_id`, as `Sabine.toml` names it. Every
+    /// The store of the app with `app_id`, as `App.toml` names it. Every
     /// call for the same app returns the same store while one is in use.
     /// Development runs use the development app id's store.
     pub fn open(app_id: &str) -> Self {

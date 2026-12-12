@@ -10,7 +10,7 @@ use notify::{
 };
 
 const QUIET: Duration = Duration::from_millis(250);
-const PACKAGE_FILES: [&str; 4] = ["Cargo.toml", "Cargo.lock", "build.rs", "Sabine.toml"];
+const PACKAGE_FILES: [&str; 4] = ["Cargo.toml", "Cargo.lock", "build.rs", "App.toml"];
 
 /// Changes to the app's Rust package: its sources and its manifests.
 pub(super) struct RustChanges {

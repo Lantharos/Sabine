@@ -100,7 +100,7 @@ What an app relies on from the installed Sabine:
 - the service's commands apps run, such as `apply-update`, and what the daemon does for them
 - the files apps and the service both read and write in Sabine's data folder, such as the app
   registry and the installation state
-- `Sabine.toml` as the installed service reads it from a bundle a store installs, including keys
+- `App.toml` as the installed service reads it from a bundle a store installs, including keys
   that sections such as `[sandbox]` refuse when they don't know them, and the release manifests
   the daemon reads for app updates
 - the package formats the service installs and updates apps from, such as `.tar.zst` archives

@@ -8,7 +8,7 @@ use sabine_service::{
 };
 
 use super::CargoPackage;
-use super::file::read_sabine_file;
+use super::file::read_app_file;
 use super::updates::resolve_updates;
 use super::web::{WebBundle, resolve_web};
 use crate::{
@@ -59,11 +59,11 @@ pub(crate) struct ConfigOverrides {
 
 pub(crate) fn resolve_app(source: &Path, overrides: ConfigOverrides) -> Result<BundleApp, String> {
     let source_dir = existing_path(source)?;
-    let sabine = read_sabine_file(&source_dir)?;
+    let sabine = read_app_file(&source_dir)?;
     let listing = Listing::of(&sabine.app);
-    let cargo_manifest = sabine.cargo_manifest(&source_dir);
+    let cargo_manifest = sabine.app.cargo_manifest(&source_dir);
     let updates = resolve_updates(sabine.updates)?;
-    let standalone = sabine.app.standalone.unwrap_or(false);
+    let standalone = sabine.sabine.standalone.unwrap_or(false);
     if standalone
         && updates
             .as_ref()
@@ -185,7 +185,7 @@ pub(crate) fn resolve_app(source: &Path, overrides: ConfigOverrides) -> Result<B
         web,
         updates,
         window: sabine.window,
-        shared_runtime: sabine.app.shared_runtime.unwrap_or(true),
+        shared_runtime: sabine.sabine.shared_runtime.unwrap_or(true),
         standalone,
         sandbox,
         permissions,
@@ -197,13 +197,13 @@ pub(crate) fn resolve_app(source: &Path, overrides: ConfigOverrides) -> Result<B
 /// What the app in `source_dir` lets its pages ask for.
 #[cfg(target_os = "macos")]
 pub(crate) fn declared_permissions(source_dir: &Path) -> Result<Vec<DeclaredPermission>, String> {
-    let sabine = read_sabine_file(source_dir)?;
+    let sabine = read_app_file(source_dir)?;
     let sandbox = sabine.sandbox.map(SandboxSection::resolve).transpose()?;
     sabine.permissions.resolve(sandbox.as_ref())
 }
 
 /// `[resources]`: names the app looks files and folders up by, each with
-/// its path from `Sabine.toml`.
+/// its path from `App.toml`.
 fn resolve_resources(
     source_dir: &Path,
     resources: &BTreeMap<String, String>,

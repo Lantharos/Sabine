@@ -2,7 +2,7 @@ use serde::Deserialize;
 
 const MAX_LANGUAGES: usize = 16;
 
-/// `[spellcheck]` as written in `Sabine.toml`.
+/// `[spellcheck]` as written in `App.toml`.
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpellcheckSection {

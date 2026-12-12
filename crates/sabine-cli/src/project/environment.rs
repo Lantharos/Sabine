@@ -51,7 +51,7 @@ impl BuildEnvironment {
         command
             .envs(&self.values)
             .env("NODE_ENV", self.mode.as_str())
-            .env("SABINE_ENV", self.mode.as_str());
+            .env(sabine_service::AppEnvironment::VARIABLE, self.mode.as_str());
         if self.mode == sabine_service::AppEnvironment::Production {
             for key in ["SABINE_DEV_URL", "SABINE_APP_ID", "SABINE_MANIFEST_PATH"] {
                 command.env_remove(key);

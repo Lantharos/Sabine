@@ -6,7 +6,7 @@ export interface SpellcheckSettings {
 
 /**
  * Spellchecking in the app's pages. Changes last in the app's profile, until
- * the app sets other settings in `Sabine.toml` or Rust.
+ * the app sets other settings in `App.toml` or Rust.
  */
 export interface SabineSpellcheckApi {
   get(): Promise<SpellcheckSettings>;

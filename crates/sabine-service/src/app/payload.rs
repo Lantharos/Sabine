@@ -456,12 +456,12 @@ mod tests {
             }
             fs::write(
                 root.join(INVENTORY),
-                r#"{"id":"com.example.notes","files":["notes","resources/Sabine.toml"]}"#,
+                r#"{"id":"com.example.notes","files":["notes","resources/App.toml"]}"#,
             )
             .unwrap();
         };
 
-        install(&["notes", "resources/Sabine.toml", "resources/notes.db"]);
+        install(&["notes", "resources/App.toml", "resources/notes.db"]);
         remove_app_payload(&root, "com.example.notes").unwrap();
         let mut left = fs::read_dir(&root)
             .unwrap()
@@ -472,7 +472,7 @@ mod tests {
         assert!(root.join("resources/notes.db").is_file());
         fs::remove_dir_all(&root).unwrap();
 
-        install(&["notes", "resources/Sabine.toml"]);
+        install(&["notes", "resources/App.toml"]);
         remove_app_payload(&root, "com.example.notes").unwrap();
         assert!(!root.exists());
     }

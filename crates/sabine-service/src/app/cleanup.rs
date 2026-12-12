@@ -2,10 +2,9 @@ use std::path::{Path, PathBuf};
 
 use super::{
     data::{browser_profile_path, shared_browser_profile_paths},
-    environment::AppEnvironment,
     registry::RegistryLock,
 };
-use crate::{RegisteredApp, SabineService, ServiceResult, types::unix_timestamp};
+use crate::{AppEnvironment, RegisteredApp, SabineService, ServiceResult, types::unix_timestamp};
 use sabine_runtime::remove_path;
 
 const DAY: u64 = 24 * 60 * 60;

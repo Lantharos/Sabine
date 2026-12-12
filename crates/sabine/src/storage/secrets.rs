@@ -10,7 +10,7 @@ pub struct Secrets {
 }
 
 impl Secrets {
-    /// The secrets of the app with `app_id`, as `Sabine.toml` names it.
+    /// The secrets of the app with `app_id`, as `App.toml` names it.
     /// Development runs keep theirs under the development app id.
     pub fn new(app_id: &str) -> Self {
         Self {

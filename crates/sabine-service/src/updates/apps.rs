@@ -9,7 +9,8 @@ use crate::schelf::{Trust, Withdrawal, update_download_url};
 use crate::types::{
     AppArtifact, AppArtifactKind, AppInstallMode, AppReleaseManifest, AppUpdateSource,
     AppUpdateStatus, PendingAppUpdate, SabineVersion, ServiceError, ServiceResult, is_https_url,
-    safe_relative_path, unix_timestamp, update_artifact_target, version_is_newer,
+    safe_relative_path, unix_timestamp, update_artifact_target, update_manifest_url,
+    version_is_newer,
 };
 use crate::{release_is_soaked, verify_app_release};
 
@@ -124,13 +125,14 @@ impl SabineService {
             return unavailable(AppUpdateStatus::StoreManaged);
         }
         let schelf = (update.source == AppUpdateSource::Schelf).then(|| Trust::new(&self.root));
-        let release = match fetch_release(&update.source.manifest_url(id, &update.channel)?) {
-            Err(ServiceError::Gone(_)) if schelf.is_some() => {
-                Withdrawal::of(&self.root, id).record(unix_timestamp())?;
-                return unavailable(AppUpdateStatus::Withdrawn);
-            }
-            release => release?,
-        };
+        let release =
+            match fetch_release(&update_manifest_url(&update.source, id, &update.channel)?) {
+                Err(ServiceError::Gone(_)) if schelf.is_some() => {
+                    Withdrawal::of(&self.root, id).record(unix_timestamp())?;
+                    return unavailable(AppUpdateStatus::Withdrawn);
+                }
+                release => release?,
+            };
         if schelf.is_some() {
             Withdrawal::of(&self.root, id).clear()?;
         }

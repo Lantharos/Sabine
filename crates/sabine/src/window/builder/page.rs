@@ -9,7 +9,7 @@ use crate::window::{
 
 impl SabineWindow {
     /// Lets the app's pages, and guests it allows, ask for `permission`, as
-    /// `[permissions]` in `Sabine.toml` does. Every other request is denied.
+    /// `[permissions]` in `App.toml` does. Every other request is denied.
     pub fn permission(mut self, permission: Permission) -> Self {
         if !self
             .config

@@ -13,7 +13,7 @@ pub(super) fn write_app_template(
     fs::create_dir_all(root.join("src"))?;
     fs::create_dir_all(root.join("ui/src"))?;
     fs::write(root.join("Cargo.toml"), cargo_toml(name))?;
-    fs::write(root.join("Sabine.toml"), app_sabine_toml(name, id))?;
+    fs::write(root.join("App.toml"), app_toml(name, id))?;
     fs::write(root.join("package.json"), package_json(name, frontend))?;
     fs::write(root.join("vite.config.ts"), vite_config(frontend))?;
     fs::write(root.join("tsconfig.json"), tsconfig(frontend))?;
@@ -32,7 +32,7 @@ pub(super) fn write_app_template(
     Ok(())
 }
 
-fn app_sabine_toml(name: &str, id: &str) -> String {
+fn app_toml(name: &str, id: &str) -> String {
     format!(
         r#"[app]
 id = "{id}"

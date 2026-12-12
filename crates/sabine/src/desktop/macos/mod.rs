@@ -67,7 +67,7 @@ pub(super) fn register_deep_links(registration: &DeepLinkRegistration) -> Result
         sabine_runtime::report_error(
             "desktop",
             format!(
-                "URL scheme {scheme} is missing from the application bundle, so macOS doesn't open its links in the app; add x-scheme-handler/{scheme} to app.mime_types in Sabine.toml and rebuild the macOS bundle"
+                "URL scheme {scheme} is missing from the application bundle, so macOS doesn't open its links in the app; add x-scheme-handler/{scheme} to app.mime_types in App.toml and rebuild the macOS bundle"
             ),
         );
     }

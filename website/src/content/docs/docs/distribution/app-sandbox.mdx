@@ -1,12 +1,12 @@
 ---
 title: App sandbox
-description: Declare what your app needs from a sandbox in Sabine.toml, and how Linux enforces it with Landlock and a system call filter.
+description: Declare what your app needs from a sandbox in App.toml, and how Linux enforces it with Landlock and a system call filter.
 sidebar:
   order: 5
 ---
 import { Steps, Tabs, TabItem } from "@astrojs/starlight/components";
 
-An app says what it needs from a sandbox in the `[sandbox]` table of `Sabine.toml`, using the
+An app says what it needs from a sandbox in the `[sandbox]` table of `App.toml`, using the
 names Flatpak uses. A store or the system can show the declaration before the app is installed, and
 enforce it when the app starts. On Linux, Sabine enforces it itself when nothing else does.
 
@@ -87,9 +87,9 @@ system reads without starting the app:
 
 | Bundle | Manifest |
 | --- | --- |
-| AppImage, deb, rpm, Linux tarballs | `usr/lib/sabine/<app id>/resources/Sabine.toml` |
-| macOS | `Contents/Resources/Sabine.toml` |
-| Windows | `resources/Sabine.toml` next to the program |
+| AppImage, deb, rpm, Linux tarballs | `usr/lib/sabine/<app id>/resources/App.toml` |
+| macOS | `Contents/Resources/App.toml` |
+| Windows | `resources/App.toml` next to the program |
 
 ## Linux
 

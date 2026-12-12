@@ -8,20 +8,25 @@ use std::{
 use crate::{InstalledApp, SabineService, SabineVersion, ServiceResult};
 
 #[cfg(not(target_os = "macos"))]
-const MANIFEST: &str = "resources/Sabine.toml";
+const MANIFEST: &str = "resources/App.toml";
 #[cfg(target_os = "macos")]
-const MANIFEST: &str = "Contents/Resources/Sabine.toml";
+const MANIFEST: &str = "Contents/Resources/App.toml";
 
 #[derive(Deserialize)]
 struct Manifest {
     app: ManifestApp,
+    sabine: Option<ManifestSabine>,
 }
 
 #[derive(Deserialize)]
 struct ManifestApp {
     id: String,
     name: String,
-    sabine: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ManifestSabine {
+    version: Option<String>,
 }
 
 /// Every Sabine app installed on this machine: those Sabine installed for this
@@ -62,7 +67,7 @@ fn system_apps() -> Vec<InstalledApp> {
 fn read_manifest(path: &Path) -> Option<InstalledApp> {
     let manifest = toml::from_str::<Manifest>(&fs::read_to_string(path).ok()?).ok()?;
     Some(InstalledApp {
-        sabine: SabineVersion::parse(&manifest.app.sabine?)?,
+        sabine: SabineVersion::parse(&manifest.sabine?.version?)?,
         id: manifest.app.id,
         name: manifest.app.name,
         system: true,

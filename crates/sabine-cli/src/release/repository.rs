@@ -10,7 +10,7 @@ pub(super) fn ensure_only_app(source_dir: &Path) -> Result<(), String> {
     let others: Vec<&str> = manifests
         .iter()
         .map(String::as_str)
-        .filter(|path| *path != "Sabine.toml")
+        .filter(|path| *path != "App.toml")
         .collect();
     if others.is_empty() {
         return Ok(());
@@ -21,13 +21,13 @@ pub(super) fn ensure_only_app(source_dir: &Path) -> Result<(), String> {
     ))
 }
 
-/// Every `Sabine.toml` git tracks in the repository around `source_dir`,
+/// Every `App.toml` git tracks in the repository around `source_dir`,
 /// relative to it, or `None` outside a git repository.
 fn tracked_manifests(source_dir: &Path) -> Option<Vec<String>> {
     let output = Command::new("git")
         .arg("-C")
         .arg(source_dir)
-        .args(["ls-files", "-z", "--", ":(top,glob)**/Sabine.toml"])
+        .args(["ls-files", "-z", "--", ":(top,glob)**/App.toml"])
         .output()
         .ok()
         .filter(|output| output.status.success())?;

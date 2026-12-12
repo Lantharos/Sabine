@@ -39,7 +39,7 @@ pub(super) fn write_notes_template(root: &Path, name: &str, id: &str) -> std::io
     fs::create_dir_all(root.join("src"))?;
     fs::create_dir_all(root.join("ui/fonts"))?;
     fs::write(root.join("Cargo.toml"), cargo_toml(name))?;
-    fs::write(root.join("Sabine.toml"), notes_sabine_toml(name, id))?;
+    fs::write(root.join("App.toml"), notes_app_toml(name, id))?;
     fs::write(root.join("package.json"), notes_package_json(name))?;
     fs::write(root.join("tsconfig.json"), notes_tsconfig())?;
     for (path, contents) in FILES {
@@ -52,8 +52,8 @@ pub(super) fn write_notes_template(root: &Path, name: &str, id: &str) -> std::io
 }
 
 /// The example's manifest with the new app's identity.
-fn notes_sabine_toml(name: &str, id: &str) -> String {
-    let (_, web) = include_str!(example!("Sabine.toml"))
+fn notes_app_toml(name: &str, id: &str) -> String {
+    let (_, web) = include_str!(example!("App.toml"))
         .split_once("[web]")
         .expect("the example's manifest has a [web] section");
     format!(

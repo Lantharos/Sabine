@@ -51,7 +51,7 @@ impl Permission {
         Self::Downloads,
     ];
 
-    /// The name `Sabine.toml`, pages and the browser host use.
+    /// The name `App.toml`, pages and the browser host use.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Camera => "camera",
@@ -96,7 +96,7 @@ enum Declaration {
     Reason(String),
 }
 
-/// `[permissions]` as written in `Sabine.toml`: each permission the app's
+/// `[permissions]` as written in `App.toml`: each permission the app's
 /// pages may ask for, set to `true` or to the reason the app needs it.
 #[derive(Debug, Default, Deserialize)]
 #[serde(transparent)]

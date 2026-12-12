@@ -3,7 +3,6 @@ pub mod manifest;
 mod permissions;
 mod spellcheck;
 mod system;
-mod updates_section;
 
 use std::{
     path::{Component, Path, PathBuf},
@@ -12,9 +11,8 @@ use std::{
 use thiserror::Error;
 
 pub use app::{
-    APPIMAGE_PROGRAM_ENV, AppArtifact, AppArtifactKind, AppInstallMode, AppManifest,
-    AppReleaseManifest, AppUpdateConfig, AppUpdateSource, AppUpdateStatus, MaintenanceReport,
-    PendingAppUpdate, RegisteredApp, UpdatePolicy,
+    APPIMAGE_PROGRAM_ENV, AppArtifact, AppManifest, AppReleaseManifest, AppUpdateStatus,
+    MaintenanceReport, PendingAppUpdate, RegisteredApp, update_manifest_url,
 };
 pub use permissions::{DeclaredPermission, Permission, PermissionsSection};
 pub use spellcheck::{SpellcheckSection, validate_spellcheck_languages};
@@ -22,7 +20,10 @@ pub use system::{
     HeldSystemUpdate, InstalledApp, SabineVersion, SystemCompatibility, SystemReleaseArtifact,
     SystemReleaseManifest, SystemRequirement,
 };
-pub use updates_section::AppUpdatesSection;
+pub use thermal_apps::updates::{
+    AppArtifactKind, AppInstallMode, AppUpdateConfig, AppUpdateSource, AppUpdatesSection,
+    UpdatePolicy, stable_channel,
+};
 
 pub const REGISTRY_VERSION: u32 = 1;
 pub const SABINE_VERSION: &str = "0.125";

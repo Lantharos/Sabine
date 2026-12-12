@@ -241,15 +241,17 @@ mod tests {
             "https://dl.schelf.store/sabine/com.example.tern/stable.json"
         );
         assert_eq!(
-            crate::AppUpdateSource::Schelf
-                .manifest_url("com.example.tern", "beta")
+            crate::update_manifest_url(&crate::AppUpdateSource::Schelf, "com.example.tern", "beta")
                 .unwrap(),
             "https://dl.schelf.store/sabine/com.example.tern/beta.json"
         );
         assert!(
-            crate::AppUpdateSource::Schelf
-                .manifest_url("com.example.tern", "../../trust/v1/store-keys")
-                .is_err()
+            crate::update_manifest_url(
+                &crate::AppUpdateSource::Schelf,
+                "com.example.tern",
+                "../../trust/v1/store-keys"
+            )
+            .is_err()
         );
     }
 

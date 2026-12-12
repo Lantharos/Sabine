@@ -8,7 +8,7 @@ It provides windows, palettes, trays, guest views, and a typed Rust–web bridge
 
 ## How it works
 
-An app combines a Rust executable, a web UI, and a `Sabine.toml` manifest. The UI can be packaged assets or a production URL. The manifest identifies the app and its web entry; Rust configures the window and registers native commands for the page to call.
+An app combines a Rust executable, a web UI, and a `App.toml` manifest. The UI can be packaged assets or a production URL. The manifest identifies the app and its web entry; Rust configures the window and registers native commands for the page to call.
 
 When the app starts, Sabine checks the shared service and Chromium runtime. If they are missing, a native setup window prepares them before the app opens. The app then starts a native host process: Chromium renders the page offscreen, while Sabine handles the window, input, and GPU composition. The page calls registered Rust handlers through Sabine's bridge, which restricts commands to allowed origins. Embedded guest pages have no bridge access by default.
 
@@ -27,7 +27,7 @@ sabine dev
 
 `sabine new my-notes --template notes` starts from a small notes app instead: a glass window that draws its own titlebar, with a typed command its page calls through generated bindings.
 
-A Sabine app starts with `SabineWindow`; its web assets and identity live in `Sabine.toml`:
+A Sabine app starts with `SabineWindow`; its web assets and identity live in `App.toml`:
 
 ```rust
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
@@ -98,7 +98,7 @@ The documentation lives at [sabine.rs/docs](https://sabine.rs/docs/), and its so
 - [Quick start](https://sabine.rs/docs/start/quick-start/)
 - [Windows](https://sabine.rs/docs/windows/creating-windows/), [the bridge](https://sabine.rs/docs/bridge/commands/) and [desktop integration](https://sabine.rs/docs/desktop/tray/)
 - [Shipping your app](https://sabine.rs/docs/distribution/bundling/)
-- [JavaScript API](https://sabine.rs/docs/reference/javascript-api/) and [`Sabine.toml` reference](https://sabine.rs/docs/reference/manifest/)
+- [JavaScript API](https://sabine.rs/docs/reference/javascript-api/) and [`App.toml` reference](https://sabine.rs/docs/reference/manifest/)
 
 ## License
 

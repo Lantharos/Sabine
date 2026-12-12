@@ -8,18 +8,11 @@ pub(super) fn runtime_manifest(
     package_kind: Option<AppArtifactKind>,
 ) -> Result<String, String> {
     let mut manifest = format!(
-        "[app]\nid = \"{}\"\nname = \"{}\"\nversion = \"{}\"\nsabine = \"{}\"\n",
+        "[app]\nid = \"{}\"\nname = \"{}\"\nversion = \"{}\"\n",
         quote(&app.id),
         quote(&app.name),
         quote(&app.version),
-        sabine_service::SabineVersion::app_interface().label()
     );
-    if !app.shared_runtime {
-        manifest.push_str("shared_runtime = false\n");
-    }
-    if app.standalone {
-        manifest.push_str("standalone = true\n");
-    }
     let associations = &app.associations;
     if !associations.mime_types.is_empty() {
         manifest.push_str(&format!(
@@ -36,6 +29,16 @@ pub(super) fn runtime_manifest(
                 serde_json::to_string(extensions).map_err(|error| error.to_string())?
             ));
         }
+    }
+    manifest.push_str(&format!(
+        "\n[sabine]\nversion = \"{}\"\n",
+        sabine_service::SabineVersion::app_interface().label()
+    ));
+    if !app.shared_runtime {
+        manifest.push_str("shared_runtime = false\n");
+    }
+    if app.standalone {
+        manifest.push_str("standalone = true\n");
     }
     if let Some(web) = &app.web {
         manifest.push_str("\n[web]\n");

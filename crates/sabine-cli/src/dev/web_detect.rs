@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::{
-    project::read_sabine_file,
+    project::read_app_file,
     util::{existing_path, shell_command},
 };
 use sabine_service::manifest::WebSection;
@@ -33,12 +33,12 @@ pub struct DevFrontend {
 
 pub fn resolve_dev_project(source: &Path) -> Result<DevProject, String> {
     let source_dir = existing_path(source)?;
-    let sabine_path = source_dir.join("Sabine.toml");
-    let mut sabine = read_sabine_file(&source_dir)?;
+    let sabine_path = source_dir.join("App.toml");
+    let mut sabine = read_app_file(&source_dir)?;
     if let Some(sandbox) = sabine.sandbox.take() {
         sandbox.resolve()?;
     }
-    let cargo_manifest = sabine.cargo_manifest(&source_dir);
+    let cargo_manifest = sabine.app.cargo_manifest(&source_dir);
     if !cargo_manifest.is_file() {
         return Err(format!(
             "no Cargo.toml found at {} (looked from {})",

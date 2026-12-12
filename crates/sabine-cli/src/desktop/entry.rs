@@ -1,4 +1,4 @@
-use sabine_service::manifest::{AppAction, AppSection};
+use thermal_apps::manifest::{AppAction, AppSection};
 
 const MAIN_CATEGORIES: [&str; 13] = [
     "AudioVideo",
@@ -16,7 +16,7 @@ const MAIN_CATEGORIES: [&str; 13] = [
     "Utility",
 ];
 
-/// How an app is listed and found in launchers, from `[app]` in `Sabine.toml`.
+/// How an app is listed and found in launchers, from `[app]` in `App.toml`.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Listing {
     pub generic_name: Option<String>,

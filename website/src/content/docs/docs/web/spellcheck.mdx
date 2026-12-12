@@ -11,7 +11,7 @@ shared by every window of the app.
 
 ## Languages
 
-Pick the languages in `Sabine.toml`, or in Rust with `.spellcheck_languages(["en-US", "de-DE"])`
+Pick the languages in `App.toml`, or in Rust with `.spellcheck_languages(["en-US", "de-DE"])`
 and `.spellcheck(false)`:
 
 ```toml
@@ -19,7 +19,7 @@ and `.spellcheck(false)`:
 languages = ["en-US", "de-DE"]
 ```
 
-Without them, Chromium checks the system's language. Settings from `Sabine.toml` or Rust apply
+Without them, Chromium checks the system's language. Settings from `App.toml` or Rust apply
 each time the app starts, over what a page changed, so an app that lets people pick languages
 leaves them out and sets them from the page.
 

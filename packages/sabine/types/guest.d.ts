@@ -13,7 +13,7 @@ export interface GuestBounds {
  */
 export type GuestPopupPolicy = "deny" | "navigateSame" | "openGuest";
 
-/** What a page may ask people for, as `[permissions]` in `Sabine.toml` names it. */
+/** What a page may ask people for, as `[permissions]` in `App.toml` names it. */
 export type SabinePermission =
   | "camera"
   | "microphone"

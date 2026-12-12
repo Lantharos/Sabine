@@ -33,7 +33,7 @@ A Sabine app has three parts:
   owns any native work: files, databases, background tasks, other processes.
 - **A web interface.** Any framework or none. In production it is either packaged with the app
   as static files or loaded from a URL you host.
-- **`Sabine.toml`.** The manifest identifies the app and points at its web content. The CLI, the
+- **`App.toml`.** The manifest identifies the app and points at its web content. The CLI, the
   bundler and the app itself all read it.
 
 The smallest app looks like this:
@@ -75,7 +75,7 @@ const note = await commands.notesCreate({ title: "Groceries" });
 
 ## What happens when the app starts
 
-1. **The app process starts.** `SabineWindow::main` loads `Sabine.toml` and applies your builder.
+1. **The app process starts.** `SabineWindow::main` loads `App.toml` and applies your builder.
    A single-instance app hands the launch to its running instance at this point instead.
 2. **Sabine checks the machine.** If the shared service or the Chromium runtime is missing, a
    native setup window downloads and prepares them, with a progress bar, before anything else

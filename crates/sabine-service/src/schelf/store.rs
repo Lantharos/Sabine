@@ -91,10 +91,15 @@ struct StoreBundle {
 impl StoreBundle {
     fn read(root: &Path, id: &str) -> ServiceResult<Self> {
         let payload = root.join("usr/lib/sabine").join(id);
-        let manifest = fs::read_to_string(payload.join("resources/Sabine.toml"))
-            .map_err(|error| invalid(&format!("the archive has no app manifest: {error}")))?;
+        let manifest = fs::read_to_string(
+            payload
+                .join("resources")
+                .join(thermal_apps::manifest::FILE_NAME),
+        )
+        .map_err(|error| invalid(&format!("the archive has no app manifest: {error}")))?;
         let (manifest, _) = SabineFile::parse(&manifest)
             .map_err(|error| invalid(&format!("the archive's manifest is invalid: {error}")))?;
+        let sabine = manifest.sabine;
         let app = manifest.app;
         if app.id.as_deref() != Some(id) {
             return Err(invalid(&format!("the archive isn't {id}")));
@@ -111,8 +116,8 @@ impl StoreBundle {
             share: root.join("usr/share"),
             name: app.name.ok_or_else(|| missing("name"))?,
             version,
-            sabine: app
-                .sabine
+            sabine: sabine
+                .version
                 .as_deref()
                 .and_then(SabineVersion::parse)
                 .ok_or_else(|| missing("Sabine build"))?,

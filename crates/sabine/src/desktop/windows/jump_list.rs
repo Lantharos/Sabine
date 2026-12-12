@@ -6,7 +6,7 @@
 // the link's `PKEY_Title`. An app without actions removes the tasks an older
 // version of it listed.
 
-use sabine_service::manifest::AppAction;
+use thermal_apps::manifest::AppAction;
 use windows::Win32::Storage::EnhancedStorage::PKEY_Title;
 use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::Com::{

@@ -26,6 +26,7 @@ thermal-commands = { workspace = true, features = ["bindings"] }
 sabine-host.workspace = true
 sabine-platform.workspace = true
 thermal-desktop.workspace = true
+thermal-apps.workspace = true
 sabine-service.workspace = true
 sabine-dialog.workspace = true
 cosmic-text.workspace = true

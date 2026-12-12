@@ -17,7 +17,7 @@ runtime without you publishing anything.
 
 <Steps>
 
-1. Give the app its identity and version in `Sabine.toml`. The version is `[app] version`, or the
+1. Give the app its identity and version in `App.toml`. The version is `[app] version`, or the
    Cargo package's version when that is absent.
 
    ```toml
@@ -50,7 +50,7 @@ the release for that tag. The tag has to match the version exactly; a `v1.0.1` t
 Installed copies look for updates in the repository's latest release, so an app that updates from
 GitHub releases has to be the only app in its repository. In a repository that holds several apps,
 have them [update from Schelf](#updating-from-schelf) or from an HTTP source.
-`sabine release-manifest` refuses a GitHub source when git tracks another app's `Sabine.toml` there.
+`sabine release-manifest` refuses a GitHub source when git tracks another app's `App.toml` there.
 
 ### sabine release-init
 
@@ -66,7 +66,7 @@ repository's secrets and settings.
   GitHub never shows a secret again.
 - It turns on immutable releases for the repository, so a published release can't be changed.
 - It sets `provider = "github"`, the repository and the new `public_key` in the `[updates]` table of
-  the folder's `Sabine.toml`, creating the file or the table when there is none. An app that updated
+  the folder's `App.toml`, creating the file or the table when there is none. An app that updated
   from an HTTP source or Schelf moves to GitHub releases, and loses its `url`. Everything else in the
   file, such as the policy, stays as it was.
 - It writes [the release workflow](#the-release-workflow) to `.github/workflows/release.yml`. When
@@ -77,7 +77,7 @@ It has to run from the app's project folder, and prints the public key when it's
 
 <Aside type="caution">
 Installed apps trust only the public key they were built with, so `sabine release-init` stops when
-the repository already has a `SABINE_UPDATE_SIGNING_KEY` secret or `Sabine.toml` already names a
+the repository already has a `SABINE_UPDATE_SIGNING_KEY` secret or `App.toml` already names a
 `public_key`. `--rotate-key` replaces the key anyway; copies built with the old key then reject
 every later release, and people have to install the app again to keep getting updates.
 </Aside>
@@ -133,9 +133,9 @@ until you set `accept_wix_eula: true`, after reading the WiX license.
 | `rust_toolchain` | `stable` | The Rust toolchain that builds the app; Sabine needs 1.98 or newer |
 | `accept_wix_eula` | `false` | Accepts the [WiX 7 EULA](https://docs.firegiant.com/wix/osmf/), so Windows builds include an MSI package and test it. Without it, they build the setup `.exe` and the tarball only |
 | `upgrade_from_sabine_version` | empty | An older Sabine tag to install before the Windows launch test, to check that your app works on a machine upgrading from it |
-| `version` | `[app] version` | The version to build instead of the one in `Sabine.toml`, such as a nightly's `0.2.0-nightly.202611030415.g1a2b3c4` |
+| `version` | `[app] version` | The version to build instead of the one in `App.toml`, such as a nightly's `0.2.0-nightly.202611030415.g1a2b3c4` |
 | `artifact` | `release` | What the builds' artifacts are named, followed by the platform, so several apps can build in one run |
-| `app` | `.` | The app's folder, for a repository that holds several apps, which [update from Schelf](#updating-from-schelf). The workflow reads its `Sabine.toml` and bundles it from there; web dependencies still install at the repository root |
+| `app` | `.` | The app's folder, for a repository that holds several apps, which [update from Schelf](#updating-from-schelf). The workflow reads its `App.toml` and bundles it from there; web dependencies still install at the repository root |
 | `platforms` | every platform | The platforms to build, separated by spaces, such as `linux-x86_64 linux-aarch64`, for an app that doesn't run everywhere. The platforms are `linux-x86_64`, `linux-aarch64`, `windows-x86_64`, `windows-aarch64` and `macos-aarch64`; any other name stops the run before it builds |
 | `linux_packages` | empty | More Ubuntu packages the Linux builds install, for apps that link system libraries |
 
@@ -178,7 +178,7 @@ as the GitHub release for the tag with generated release notes. Apps that
 
 ## Update settings
 
-`[updates]` in `Sabine.toml` says where installed copies look for releases:
+`[updates]` in `App.toml` says where installed copies look for releases:
 
 ```toml
 [updates]
@@ -201,7 +201,7 @@ public_key = "4Zc2Y0v2pZ8m0nq3w6m2b1V8x0o0Yk1o8f6lV0Gq1yE="
 A GitHub source reads `https://github.com/<repository>/releases/latest/download/sabine-update.json`,
 so installed copies follow the repository's latest release, and GitHub never counts prereleases as
 that. A GitHub source therefore takes no channel other than `stable`, and `sabine` refuses one when
-it reads `Sabine.toml`. For beta or nightly channels, publish them from an HTTP source, which reads
+it reads `App.toml`. For beta or nightly channels, publish them from an HTTP source, which reads
 its `url`, must use HTTPS and serves a manifest in the same format. A manifest names its channel,
 so each channel needs a `url` of its own.
 
@@ -294,7 +294,7 @@ gh workflow run handover.yml --ref v1.6.0 -f run_id=<run id>
 
 The workflow signs the run's packages with `sabine release-manifest --handover-from` and publishes
 them as a GitHub release. Keep `SABINE_UPDATE_SIGNING_KEY` until this is done, even though
-`Sabine.toml` no longer names a public key, and leave that GitHub release as the latest one, so a
+`App.toml` no longer names a public key, and leave that GitHub release as the latest one, so a
 copy that comes back after months still finds its way. Remove the workflow afterwards.
 
 When a publisher deletes an app from Schelf, its feeds answer `410 Gone`. Installed copies keep
@@ -361,7 +361,7 @@ of your repository; each app should have its own.
 ## Release manifests
 
 `sabine release-manifest` writes the signed manifest for the packages of one release. It reads the
-app's id, version and `[updates]` from `Sabine.toml`, so it needs a GitHub or HTTP update source
+app's id, version and `[updates]` from `App.toml`, so it needs a GitHub or HTTP update source
 and `SABINE_UPDATE_SIGNING_KEY`:
 
 ```sh
@@ -477,7 +477,7 @@ On Linux, an archive update or a store install puts the new version beside the o
 running app moves to it without anyone closing it:
 
 - An app built with `.background()` that has no window open ends and starts again on the new
-  version, the way logging in starts it: with the `autostart_arguments` from its `Sabine.toml`.
+  version, the way logging in starts it: with the `autostart_arguments` from its `App.toml`.
 - An app with a window open keeps running the version it started with until it's closed, and can
   open more windows meanwhile. Its files stay where they are until no process runs that version.
 - When someone opens an app that still runs an older version in the background, the running app
@@ -565,7 +565,7 @@ Chromium starts and renders on them before using them, and keeps the newest two.
 ### Compatibility
 
 Every app records the Sabine it needs, `requires_sabine` in its release manifest and `sabine` in
-its bundled `Sabine.toml`. That's the oldest Sabine build offering everything the app relies on
+its bundled `App.toml`. That's the oldest Sabine build offering everything the app relies on
 from the installed Sabine, the app interface of the Sabine that built it, so an app built with
 Sabine 0.98 can need only 0.95. Every Sabine release records its own build and the oldest app build
 it still runs. An app runs on a Sabine with the same major version whose build is at least that

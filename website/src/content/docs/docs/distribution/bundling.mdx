@@ -7,7 +7,7 @@ sidebar:
 import { FileTree, Steps, Tabs, TabItem } from "@astrojs/starlight/components";
 
 `sabine bundle` turns a project into something you can hand to people: a portable archive, a deb,
-rpm or AppImage, a Windows MSI or setup program, or a macOS disk image. It reads `Sabine.toml`,
+rpm or AppImage, a Windows MSI or setup program, or a macOS disk image. It reads `App.toml`,
 builds your web assets and Rust executable, lays the app out the way its platform expects, and
 packages it with that platform's own tool.
 
@@ -24,19 +24,19 @@ for checking a package but is not what you ship.
 
 <Steps>
 
-1. Reads `Sabine.toml` and the Cargo manifest, and resolves the app's id, name, version and
+1. Reads `App.toml` and the Cargo manifest, and resolves the app's id, name, version and
    metadata. See [App metadata](#app-metadata) for the fallbacks.
 
 2. Loads the production environment files and builds the executable with
    `cargo build --bin <package>`, for the target's Rust triple when it differs from the machine you
    build on.
 
-3. Has the built app write its TypeScript bindings when `Sabine.toml` has `[bindings]`, installs
+3. Has the built app write its TypeScript bindings when `App.toml` has `[bindings]`, installs
    the web project's dependencies when it has no `node_modules`, and runs your web build command in
    the web root, such as `bun run build`. Pass `--no-web-build` to package assets you already built.
 
 4. Stages the app for each target: the executable, your built web assets, `[resources]`, icons, desktop metadata and
-   a production `Sabine.toml` that the app reads at runtime. Development settings such as `dev_url`,
+   a production `App.toml` that the app reads at runtime. Development settings such as `dev_url`,
    `dev_port` and `dev_command` are left out.
 
 5. Signs the staged app when code signing is configured. See [Code signing](/docs/distribution/code-signing/).
@@ -45,7 +45,7 @@ for checking a package but is not what you ship.
 
 </Steps>
 
-The app never looks for its manifest itself. The production `Sabine.toml` sits where Sabine finds
+The app never looks for its manifest itself. The production `App.toml` sits where Sabine finds
 it next to the executable, so the same code runs from `sabine dev`, `cargo run` and an installed
 package.
 
@@ -183,11 +183,13 @@ on they update like any other installation.
 
 A standalone app carries its own Chromium and Sabine host and never uses the Sabine installed on the
 computer. It installs and runs without a network connection or a Sabine service, and a later Sabine
-release can't change how it behaves. Turn it on in `Sabine.toml`:
+release can't change how it behaves. Turn it on in `App.toml`:
 
 ```toml
 [app]
 id = "com.example.kiosk"
+
+[sabine]
 standalone = true
 ```
 
@@ -235,7 +237,7 @@ Bundle builds use the production environment. Sabine reads `.env`, `.env.local`,
 and `.env.production.local` from the project and, when it differs, from the web root, then any
 `--env-file` files, which are resolved from the project. Later files override earlier ones, and
 variables already set in your shell win over all of them. The web build and Cargo see the values
-with `NODE_ENV` and `SABINE_ENV` set to `production`, and without `SABINE_DEV_URL`, `SABINE_APP_ID`
+with `NODE_ENV` and `THERMAL_ENV` set to `production`, and without `SABINE_DEV_URL`, `SABINE_APP_ID`
 and `SABINE_MANIFEST_PATH`. Cargo also gets `SABINE_BUILD_TARGET` set to
 `linux`, `windows` or `macos`.
 
@@ -248,7 +250,7 @@ updates from Schelf; see [Update settings](/docs/distribution/releases-and-updat
 
 ## App metadata
 
-Packages describe your app with the `[app]` table of `Sabine.toml`, falling back to the Cargo
+Packages describe your app with the `[app]` table of `App.toml`, falling back to the Cargo
 package where it can:
 
 | Key | Used for | Fallback |
@@ -353,7 +355,7 @@ executable named `tern` looks like this:
               - com.example.tern/
                 - tern
                 - resources/
-                  - Sabine.toml the production manifest
+                  - App.toml the production manifest
                   - web/ your built web assets
                   - files/ `[resources]`
                   - icons/
@@ -372,7 +374,7 @@ executable named `tern` looks like this:
   <TabItem label="Windows">
     The app folder is named after the app, with characters other than letters, digits, `.`, `-`
     and `_` replaced by `-`: `dist/msi/com.example.tern/Tern/tern.exe`, with
-    `resources/Sabine.toml`, `resources/windows-app.ico` and the web assets beside it.
+    `resources/App.toml`, `resources/windows-app.ico` and the web assets beside it.
   </TabItem>
   <TabItem label="macOS">
     The bundle is `dist/dmg/com.example.tern/Tern.app`, with the executable in `Contents/MacOS` and

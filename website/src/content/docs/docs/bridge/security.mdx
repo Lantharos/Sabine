@@ -39,7 +39,7 @@ or a reused request id cannot redirect it into another document.
 ## Allowing other origins
 
 An app whose page comes from the web, or navigates between its own sites, allows each origin in
-`Sabine.toml`:
+`App.toml`:
 
 ```toml
 [web]
@@ -143,9 +143,8 @@ Production runs open neither unless the app calls `.debug(port)`, whatever argum
 started with. Leave `.debug` out of builds you ship: anything on the machine that can reach the
 port can drive the page.
 
-A run is a development run when `SABINE_ENV` is `development` or `SABINE_DEV_URL` is set, which
-`sabine dev` does. A build made for production, with `SABINE_ENV=production` while it compiles as
-`sabine bundle` does, always runs in production: it ignores `SABINE_ENV`, `SABINE_DEV_URL`,
+A run is a development run when `THERMAL_ENV` is `development`, which `sabine dev` sets. A build made for production, with `THERMAL_ENV=production` while it compiles as
+`sabine bundle` does, always runs in production: it ignores `THERMAL_ENV`, `SABINE_DEV_URL`,
 `SABINE_DEVTOOLS_PORT`, `SABINE_APP_ID` and `SABINE_MANIFEST_PATH`, and reads
 its manifest only from its bundle.
 

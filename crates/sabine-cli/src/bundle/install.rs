@@ -9,8 +9,8 @@ pub fn install_bundle(
     options: InstallOptions,
     env_files: Vec<PathBuf>,
 ) -> Result<ExitCode, String> {
-    if crate::project::read_sabine_file(&options.source)?
-        .app
+    if crate::project::read_app_file(&options.source)?
+        .sabine
         .standalone
         .unwrap_or(false)
     {

@@ -22,7 +22,7 @@ impl SabineWindow {
     }
 
     /// Applies `[app]`, production `[web]` and `[window]` fields from a
-    /// `Sabine.toml`.
+    /// `App.toml`.
     ///
     /// Bridge handlers, chrome, and size stay in Rust; identity and content
     /// paths can live in the manifest shared with the CLI/bundler.
@@ -51,9 +51,9 @@ impl SabineWindow {
         if base.join("runtimes/cef").is_dir() {
             self.config.runtime.bundled_dir = Some(base.to_path_buf());
         }
-        self.config.standalone = file.app.standalone == Some(true);
+        self.config.standalone = file.sabine.standalone == Some(true);
         #[cfg(target_os = "linux")]
-        if file.app.shared_runtime == Some(false) {
+        if file.sabine.shared_runtime == Some(false) {
             self = self.shared_runtime(false);
         }
         if let Some(id) = file
@@ -178,14 +178,14 @@ impl SabineWindow {
     }
 }
 
-/// `[resources]` from the app's `Sabine.toml`, with the folder its paths
+/// `[resources]` from the app's `App.toml`, with the folder its paths
 /// start from.
 struct Resources {
     base: PathBuf,
     paths: BTreeMap<String, String>,
 }
 
-/// A file or folder that `[resources]` in `Sabine.toml` names: in the source
+/// A file or folder that `[resources]` in `App.toml` names: in the source
 /// project during `sabine dev` and `cargo run`, and in the bundle once the app
 /// is packaged.
 pub fn resource_path(name: &str) -> Option<PathBuf> {
@@ -231,8 +231,8 @@ fn framework_manifest_path() -> Option<PathBuf> {
         && let Some(directory) = executable.parent()
     {
         let candidates = [
-            directory.join("resources/Sabine.toml"),
-            directory.join("../Resources/Sabine.toml"),
+            directory.join("resources/App.toml"),
+            directory.join("../Resources/App.toml"),
         ];
         if let Some(path) = candidates.into_iter().find(|path| path.is_file()) {
             return Some(path);
@@ -246,7 +246,7 @@ fn framework_manifest_path() -> Option<PathBuf> {
     [env::current_dir().ok(), cargo_package]
         .into_iter()
         .flatten()
-        .map(|directory| directory.join("Sabine.toml"))
+        .map(|directory| directory.join("App.toml"))
         .find(|path| path.is_file())
 }
 

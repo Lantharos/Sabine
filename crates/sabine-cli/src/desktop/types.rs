@@ -4,7 +4,7 @@ use serde::Deserialize;
 
 const SCHEME_PREFIX: &str = "x-scheme-handler/";
 
-/// The URL schemes and documents an app opens, from `[app]` in `Sabine.toml`.
+/// The URL schemes and documents an app opens, from `[app]` in `App.toml`.
 /// `extensions` maps document MIME types to the file extensions they use.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 pub(crate) struct Associations {

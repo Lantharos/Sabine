@@ -144,7 +144,7 @@ jobs:
         run: |
           cargo run --release --locked -p sabine-cli -- new release-probe
           git init --quiet release-probe
-          $appId = (Select-String -Path release-probe/Sabine.toml -Pattern '^id = "(.+)"').Matches[0].Groups[1].Value
+          $appId = (Select-String -Path release-probe/App.toml -Pattern '^id = "(.+)"').Matches[0].Groups[1].Value
           "APP_ID=$appId" >> $env:GITHUB_ENV
           $cargoPath = (Join-Path $PWD 'crates/sabine').Replace('\', '/')
           $cargo = Get-Content release-probe/Cargo.toml -Raw
@@ -154,10 +154,10 @@ jobs:
           $tarball = bun pm pack --destination $env:RUNNER_TEMP --quiet | Select-Object -Last 1
           $package.dependencies.'@lantharos/sabine' = 'file:' + $tarball.Replace('\', '/')
           [IO.File]::WriteAllText((Join-Path $PWD 'release-probe/package.json'), ($package | ConvertTo-Json -Depth 10), [Text.UTF8Encoding]::new($false))
-          $config = Get-Content release-probe/Sabine.toml -Raw
+          $config = Get-Content release-probe/App.toml -Raw
           $config = $config.Replace('[app]', "[app]`nmaintainer = `"Package Tests <packages@example.test>`"`nlicense = `"MIT`"")
-          if ($env:STANDALONE -eq 'true') { $config = $config.Replace('[app]', "[app]`nstandalone = true") }
-          [IO.File]::WriteAllText((Join-Path $PWD 'release-probe/Sabine.toml'), $config, [Text.UTF8Encoding]::new($false))
+          if ($env:STANDALONE -eq 'true') { $config += "`n[sabine]`nstandalone = true`n" }
+          [IO.File]::WriteAllText((Join-Path $PWD 'release-probe/App.toml'), $config, [Text.UTF8Encoding]::new($false))
           $privateKey = cargo run --release --locked -p sabine-cli -- release-keygen --public-output release-probe/update-public-key.txt | Select-Object -Last 1
           if ([string]::IsNullOrWhiteSpace($privateKey)) {
             throw "release key generation failed"

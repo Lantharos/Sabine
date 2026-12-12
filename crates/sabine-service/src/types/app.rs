@@ -3,105 +3,9 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 use super::{
-    SabineVersion, ServiceError, ServiceResult, SystemRequirement, is_https_url, valid_app_id,
-    valid_version,
+    AppArtifactKind, AppInstallMode, AppUpdateConfig, AppUpdateSource, SabineVersion, ServiceError,
+    ServiceResult, SystemRequirement, stable_channel, valid_app_id, valid_version,
 };
-
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum UpdatePolicy {
-    /// Sabine checks for releases and downloads them in the background; the
-    /// app decides when to install.
-    #[default]
-    Automatic,
-    /// The app checks and downloads when it asks to.
-    Manual,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
-pub struct AppUpdateConfig {
-    #[serde(flatten)]
-    pub source: AppUpdateSource,
-    #[serde(default = "stable_channel")]
-    pub channel: String,
-    #[serde(default)]
-    pub policy: UpdatePolicy,
-    #[serde(default)]
-    pub install_mode: AppInstallMode,
-    #[serde(default)]
-    pub public_key: String,
-    #[serde(default)]
-    pub package_kind: Option<AppArtifactKind>,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(tag = "provider", rename_all = "kebab-case")]
-pub enum AppUpdateSource {
-    Github { repository: String },
-    Http { url: String },
-    Schelf,
-}
-
-impl AppUpdateConfig {
-    /// Whether Schelf vouches for the app, through its update feed or by
-    /// having installed it, so the store's revocation list applies to it.
-    pub fn follows_schelf(&self) -> bool {
-        self.source == AppUpdateSource::Schelf || self.install_mode == AppInstallMode::Store
-    }
-}
-
-impl AppUpdateSource {
-    /// Checks the source, and that it serves `channel`.
-    pub fn validate(&self, channel: &str) -> ServiceResult<()> {
-        let problem = match self {
-            Self::Github { .. } if channel != "stable" => {
-                "GitHub update sources follow the repository's latest release, so their only channel is stable; use an http source for other channels"
-            }
-            Self::Github { repository } if !valid_github_repository(repository) => {
-                "GitHub repository must be in owner/name form"
-            }
-            Self::Http { url } if !is_https_url(url) => "update manifests must use HTTPS",
-            Self::Schelf if !valid_schelf_channel(channel) => {
-                "Schelf channels contain only lowercase letters, digits and hyphens"
-            }
-            _ => return Ok(()),
-        };
-        Err(ServiceError::InvalidManifest(problem.to_string()))
-    }
-
-    pub fn manifest_url(&self, app_id: &str, channel: &str) -> ServiceResult<String> {
-        self.validate(channel)?;
-        Ok(match self {
-            Self::Github { repository } => {
-                format!(
-                    "https://github.com/{repository}/releases/latest/download/sabine-update.json"
-                )
-            }
-            Self::Http { url } => url.clone(),
-            Self::Schelf => crate::schelf::feed_url(app_id, channel),
-        })
-    }
-}
-
-fn valid_schelf_channel(channel: &str) -> bool {
-    !channel.is_empty()
-        && channel
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-}
-
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum AppInstallMode {
-    #[default]
-    Managed,
-    Package,
-    Store,
-}
-
-pub(crate) fn stable_channel() -> String {
-    "stable".to_string()
-}
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct AppManifest {
@@ -140,7 +44,7 @@ impl AppManifest {
             ));
         }
         if let Some(update) = &self.update {
-            update.source.manifest_url(&self.id, &update.channel)?;
+            update_manifest_url(&update.source, &self.id, &update.channel)?;
             if !update.follows_schelf() && update.public_key.trim().is_empty() {
                 return Err(ServiceError::InvalidManifest(
                     "updates require an Ed25519 public key".to_string(),
@@ -205,44 +109,6 @@ pub struct AppArtifact {
 
 pub const APPIMAGE_PROGRAM_ENV: &str = "SABINE_APPIMAGE_PROGRAM";
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum AppArtifactKind {
-    #[default]
-    Archive,
-    Deb,
-    Rpm,
-    Msi,
-    Exe,
-    Dmg,
-    AppImage,
-}
-
-impl AppArtifactKind {
-    pub fn requires_elevation(self) -> bool {
-        matches!(self, Self::Deb | Self::Rpm | Self::Msi)
-    }
-
-    pub fn target_suffix(self) -> &'static str {
-        match self {
-            Self::Archive => "archive",
-            Self::Deb => "deb",
-            Self::Rpm => "rpm",
-            Self::Msi => "msi",
-            Self::Exe => "exe",
-            Self::Dmg => "dmg",
-            Self::AppImage => "appimage",
-        }
-    }
-
-    pub fn config_value(self) -> &'static str {
-        match self {
-            Self::AppImage => "app-image",
-            _ => self.target_suffix(),
-        }
-    }
-}
-
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct PendingAppUpdate {
     pub app_id: String,
@@ -295,14 +161,21 @@ fn release_schema() -> u32 {
     1
 }
 
-fn valid_github_repository(value: &str) -> bool {
-    let Some((owner, name)) = value.split_once('/') else {
-        return false;
-    };
-    !owner.is_empty()
-        && !name.is_empty()
-        && !name.contains('/')
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_' | b'/'))
+/// Where the app's release manifest is published, for its update source and
+/// channel.
+pub fn update_manifest_url(
+    source: &AppUpdateSource,
+    app_id: &str,
+    channel: &str,
+) -> ServiceResult<String> {
+    source
+        .validate(channel)
+        .map_err(ServiceError::InvalidManifest)?;
+    Ok(match source {
+        AppUpdateSource::Github { repository } => {
+            format!("https://github.com/{repository}/releases/latest/download/sabine-update.json")
+        }
+        AppUpdateSource::Http { url } => url.clone(),
+        AppUpdateSource::Schelf => crate::schelf::feed_url(app_id, channel),
+    })
 }

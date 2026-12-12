@@ -1,0 +1,20 @@
+[package]
+name = "thermal-apps"
+description = "An app's App.toml, its development and production identities, sandbox and update settings"
+keywords = ["desktop", "manifest", "sandbox", "updates", "apps"]
+categories = ["gui", "config"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+readme = "README.md"
+
+[dependencies]
+dirs.workspace = true
+serde.workspace = true
+serde_ignored.workspace = true
+serde_json.workspace = true
+toml.workspace = true

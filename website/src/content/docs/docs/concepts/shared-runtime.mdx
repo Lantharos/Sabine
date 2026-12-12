@@ -108,7 +108,7 @@ An app that needs a newer Sabine than the machine has doesn't wait. Installing o
 
 ### Compatibility in both directions
 
-Each Sabine release states its own build and the oldest app build it still runs. An app records the Sabine it needs in its bundled `Sabine.toml`: the oldest build that offers everything the app relies on from the installed Sabine, which is usually older than the Sabine that built it.
+Each Sabine release states its own build and the oldest app build it still runs. An app records the Sabine it needs in its bundled `App.toml`: the oldest build that offers everything the app relies on from the installed Sabine, which is usually older than the Sabine that built it.
 
 - **An app older than the oldest build Sabine accepts** isn't registered again and shows a notice explaining that its developer hasn't updated it for this version of Sabine. It stays registered so its update source can still deliver a compatible build: the service fetches the app's newest release right away instead of waiting for the rollout, and the app offers a downloaded update before showing the notice.
 - **An app that needs a newer Sabine** pulls the Sabine release it needs, as above. It's refused only when that update fails, when installing the release would stop other installed apps, or when no release that runs it has been published yet, and its notice says which.
@@ -171,7 +171,7 @@ Before either opens a profile, Sabine removes the lock files a browser left behi
 
 These always run their own Chromium, as apps do on Windows and macOS:
 
-- apps that opt out with `shared_runtime = false` under `[app]` in `Sabine.toml`, or `.shared_runtime(false)` in Rust
+- apps that opt out with `shared_runtime = false` under `[app]` in `App.toml`, or `.shared_runtime(false)` in Rust
 - development runs
 - apps with remote DevTools enabled
 - apps in an [app sandbox](/docs/distribution/app-sandbox/), and apps Sabine confines to their `[sandbox]`
@@ -181,6 +181,8 @@ These always run their own Chromium, as apps do on Windows and macOS:
 ```toml
 [app]
 id = "com.example.notes"
+
+[sabine]
 shared_runtime = false
 ```
 

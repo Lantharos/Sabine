@@ -43,7 +43,7 @@ const DESKTOP_NAMESPACES: [&str; 6] = [
 /// the app take from players that aren't running.
 const PLAYERS: &str = "org.mpris.MediaPlayer2";
 
-/// `[sandbox]` as written in `Sabine.toml`.
+/// `[sandbox]` as written in `App.toml`.
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SandboxSection {

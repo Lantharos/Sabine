@@ -3,7 +3,7 @@ use sabine_service::{
 };
 
 /// Bundles built in GitHub Actions update from the repository's releases,
-/// unless `Sabine.toml` says otherwise.
+/// unless `App.toml` says otherwise.
 fn github_actions_updates() -> Option<AppUpdateConfig> {
     let repository = std::env::var("GITHUB_REPOSITORY").ok()?;
     Some(AppUpdateConfig {

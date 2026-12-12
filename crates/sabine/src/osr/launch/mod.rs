@@ -32,7 +32,7 @@ pub(crate) fn require_app_id(config: &SabineWindowConfig) -> SabineResult<&str> 
     sabine_service::valid_app_id(app_id)
         .then_some(app_id)
         .ok_or_else(|| SabineError::CreationFailed {
-            message: "the app needs an id of letters, digits, dots, hyphens and underscores: set `id` or `name` in Sabine.toml, or call .app_id(...)"
+            message: "the app needs an id of letters, digits, dots, hyphens and underscores: set `id` or `name` in App.toml, or call .app_id(...)"
                 .to_string(),
         })
 }

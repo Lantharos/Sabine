@@ -359,7 +359,7 @@ fn stage_unix_binary(
     Ok(private_dir)
 }
 
-/// Where `[resources]` go, beside the bundle's `Sabine.toml`.
+/// Where `[resources]` go, beside the bundle's `App.toml`.
 pub(super) const RESOURCE_FOLDER: &str = "files";
 
 fn stage_resources(
@@ -370,7 +370,7 @@ fn stage_resources(
 ) -> Result<(), String> {
     fs::create_dir_all(resources).map_err(|error| error.to_string())?;
     fs::write(
-        resources.join("Sabine.toml"),
+        resources.join("App.toml"),
         runtime_manifest(app, "web", install_mode, package_kind)?,
     )
     .map_err(|error| error.to_string())?;

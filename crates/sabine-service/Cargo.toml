@@ -35,6 +35,7 @@ clap = { workspace = true, optional = true }
 dirs.workspace = true
 sabine-runtime.workspace = true
 sabine-host.workspace = true
+thermal-apps.workspace = true
 sabine-dialog = { workspace = true, features = ["window"], optional = true }
 serde.workspace = true
 serde_json.workspace = true

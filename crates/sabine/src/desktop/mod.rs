@@ -294,7 +294,7 @@ struct Registrations {
     hosts: Vec<NativeMessagingHost>,
     /// The jump list's tasks, which an app without actions clears.
     #[cfg(target_os = "windows")]
-    actions: Vec<sabine_service::manifest::AppAction>,
+    actions: Vec<thermal_apps::manifest::AppAction>,
 }
 
 impl Registrations {

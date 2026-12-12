@@ -38,7 +38,7 @@ on:
         type: string
         default: ""
       version:
-        description: Version to build, replacing the one in Sabine.toml, such as a nightly's 0.2.0-nightly.202611030415.g1a2b3c4
+        description: Version to build, replacing the one in App.toml, such as a nightly's 0.2.0-nightly.202611030415.g1a2b3c4
         required: false
         type: string
         default: ""
@@ -97,7 +97,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          sparse-checkout: ${{ inputs.app == '.' && 'Sabine.toml' || format('{0}/Sabine.toml', inputs.app) }}
+          sparse-checkout: ${{ inputs.app == '.' && 'App.toml' || format('{0}/App.toml', inputs.app) }}
           sparse-checkout-cone-mode: false
       - id: plan
         shell: pwsh
@@ -106,10 +106,10 @@ jobs:
           PLATFORMS: ${{ inputs.platforms }}
           ACCEPT_WIX_EULA: ${{ inputs.accept_wix_eula }}
         run: |
-          $config = Get-Content (Join-Path $env:APP Sabine.toml) -Raw
+          $config = Get-Content (Join-Path $env:APP App.toml) -Raw
           $schelf = $config -match '(?ms)^\[updates\][^\[]*?^provider\s*=\s*"schelf"'
           "schelf=$($schelf.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          $standalone = $config -match '(?ms)^\[app\][^\[]*?^standalone\s*=\s*true'
+          $standalone = $config -match '(?ms)^\[sabine\][^\[]*?^standalone\s*=\s*true'
           "standalone=$($standalone.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           $windows = if ($env:ACCEPT_WIX_EULA -eq 'true') { 'msi,exe,windows' } else { 'exe,windows' }
           $linux = @{ targets = 'appimage,deb,rpm,portable' }
@@ -153,10 +153,10 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          $path = Join-Path $env:APP Sabine.toml
+          $path = Join-Path $env:APP App.toml
           $text = Get-Content $path -Raw
           $version = [regex]::new('(?ms)^(\[app\][^\n]*\n(?:(?!^\[).)*?^version\s*=\s*)"[^"]*"')
-          if (-not $version.IsMatch($text)) { throw "Sabine.toml has no [app] version to replace" }
+          if (-not $version.IsMatch($text)) { throw "App.toml has no [app] version to replace" }
           [IO.File]::WriteAllText($path, $version.Replace($text, "`${1}""$env:VERSION""", 1))
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -351,12 +351,12 @@ jobs:
             throw "Windows executable is not marked as a GUI application"
           }
           $wixSource = Get-Content (Get-ChildItem dist/msi -Filter installer.wxs -File -Recurse | Select-Object -First 1) -Raw
-          $config = Get-Content (Join-Path $env:APP Sabine.toml) -Raw
+          $config = Get-Content (Join-Path $env:APP App.toml) -Raw
           if ($config -match '(?m)^icon\s*=\s*"' -and ($wixSource -notmatch '<Icon Id="AppIcon.ico"' -or $wixSource -notmatch 'Icon="AppIcon.ico"')) {
             throw "MSI shortcut icon metadata is missing"
           }
           if ($config -notmatch '(?ms)\[app\].*?^name\s*=\s*"([^"]+)"') {
-            throw "Sabine.toml app name is missing"
+            throw "App.toml app name is missing"
           }
           $appName = $Matches[1]
           $standalone = $env:STANDALONE -eq 'true'
@@ -384,7 +384,7 @@ jobs:
             Show-InstallerLog $log
             throw "MSI installation failed with exit code $($install.ExitCode)"
           }
-          if ($config -notmatch '(?ms)\[app\].*?^id\s*=\s*"([^"]+)"') { throw "Sabine.toml app id is missing" }
+          if ($config -notmatch '(?ms)\[app\].*?^id\s*=\s*"([^"]+)"') { throw "App.toml app id is missing" }
           $appDir = Join-Path $env:LOCALAPPDATA "Programs/$($Matches[1])"
           $installedExe = Get-ChildItem $appDir -Filter *.exe -File | Select-Object -First 1
           if ($null -eq $installedExe) {
@@ -471,10 +471,10 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          $path = Join-Path $env:APP Sabine.toml
+          $path = Join-Path $env:APP App.toml
           $text = Get-Content $path -Raw
           $version = [regex]::new('(?ms)^(\[app\][^\n]*\n(?:(?!^\[).)*?^version\s*=\s*)"[^"]*"')
-          if (-not $version.IsMatch($text)) { throw "Sabine.toml has no [app] version to replace" }
+          if (-not $version.IsMatch($text)) { throw "App.toml has no [app] version to replace" }
           [IO.File]::WriteAllText($path, $version.Replace($text, "`${1}""$env:VERSION""", 1))
       - name: Install CLI runtime dependencies
         run: sudo apt-get update && sudo apt-get install --yes libfontconfig1

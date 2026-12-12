@@ -113,7 +113,7 @@ def write_app(root):
     )
     shutil.copyfile(repository / "Cargo.lock", root / "Cargo.lock")
     (root / "ui/index.html").write_text(PAGE)
-    (root / "Sabine.toml").write_text(
+    (root / "App.toml").write_text(
         '[app]\nid = "dev.sabine.paint-check"\nname = "Sabine Paint Check"\n'
         'version = "0.1.0"\n\n[web]\nroot = "ui"\nentry = "ui/index.html"\n'
     )

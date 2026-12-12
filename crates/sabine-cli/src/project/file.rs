@@ -2,9 +2,9 @@ use std::{fs, path::Path};
 
 use sabine_service::manifest::SabineFile;
 
-/// `Sabine.toml` in `source_dir`, or the defaults when there is none.
-pub(crate) fn read_sabine_file(source_dir: &Path) -> Result<SabineFile, String> {
-    let path = source_dir.join("Sabine.toml");
+/// `App.toml` in `source_dir`, or the defaults when there is none.
+pub(crate) fn read_app_file(source_dir: &Path) -> Result<SabineFile, String> {
+    let path = source_dir.join("App.toml");
     if !path.exists() {
         return Ok(SabineFile::default());
     }

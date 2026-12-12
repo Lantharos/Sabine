@@ -10,7 +10,7 @@ use std::{
 use crate::{
     desktop::{entry::Listing, icons, types::Associations},
     install::{assets::stage_icon, desktop as source_desktop},
-    project::{CargoPackage, detect_icon, read_sabine_file},
+    project::{CargoPackage, detect_icon, read_app_file},
     util::existing_path,
 };
 
@@ -88,10 +88,10 @@ pub(crate) fn detect_source_app(
     autostart: bool,
 ) -> Result<SourceApp, String> {
     let source = existing_path(source)?;
-    let sabine = read_sabine_file(&source)?;
+    let sabine = read_app_file(&source)?;
     let listing = Listing::of(&sabine.app);
     listing.validate()?;
-    let cargo = CargoPackage::read(&sabine.cargo_manifest(&source)).ok();
+    let cargo = CargoPackage::read(&sabine.app.cargo_manifest(&source)).ok();
     let cargo_value = |field| cargo.as_ref().and_then(|cargo| cargo.string(field).ok());
     let version = sabine
         .app

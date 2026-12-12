@@ -13,8 +13,8 @@ machine that the page shows, such as photos in a gallery. Sabine has a place for
 
 ## Shipping files with the app
 
-List the files and folders the app ships under `[resources]` in `Sabine.toml`, each under a name,
-with its path from `Sabine.toml`:
+List the files and folders the app ships under `[resources]` in `App.toml`, each under a name,
+with its path from `App.toml`:
 
 ```toml
 [resources]
@@ -24,11 +24,11 @@ models = "assets/models"
 
 Names use lowercase letters, digits, hyphens and underscores. Each path must exist when you
 bundle: `sabine bundle` copies files and whole folders to `files/<name>` beside the bundle's
-`Sabine.toml`.
+`App.toml`.
 
 <FileTree>
 
-- Sabine.toml
+- App.toml
 - files/
   - server
   - models/
@@ -63,9 +63,9 @@ and load from `sabine://app/`, as [Frontend](/docs/web/frontend/#production-file
 describes.
 
 Sabine finds the manifest to read `[resources]` from in this order: the path in
-`SABINE_MANIFEST_PATH`, which `sabine dev` sets; `resources/Sabine.toml` beside the executable, or
-`../Resources/Sabine.toml` inside a macOS app; `Sabine.toml` in the working directory; and
-`Sabine.toml` in the Cargo package folder when the app runs under `cargo run`.
+`SABINE_MANIFEST_PATH`, which `sabine dev` sets; `resources/App.toml` beside the executable, or
+`../Resources/App.toml` inside a macOS app; `App.toml` in the working directory; and
+`App.toml` in the Cargo package folder when the app runs under `cargo run`.
 
 ## The app data folder
 
@@ -79,7 +79,7 @@ std::fs::create_dir_all(&folder)?;
 std::fs::write(folder.join("settings.json"), settings)?;
 ```
 
-`app_data_dir` takes the app's id, as `Sabine.toml` names it, and returns the folder named after it
+`app_data_dir` takes the app's id, as `App.toml` names it, and returns the folder named after it
 in the desktop's data folder:
 
 <Tabs syncKey="platform">

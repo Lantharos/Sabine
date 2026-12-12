@@ -58,7 +58,7 @@ impl SabineWindow {
 pub fn dispatch_host_mode_from_args(args: &[OsString]) -> bool;
 ```
 
-`SabineWindow::main` is the recommended entry point. It runs Sabine's internal modes when the executable was started as a window host, setup window or notice, loads `Sabine.toml`, hands a window configured from it to `build`, launches it, waits, and exits with the window's exit status. When `build` returns an error, or the launch fails, it shows a notice in the desktop's style and exits with status 1. A launch handed to an already running instance exits with status 0.
+`SabineWindow::main` is the recommended entry point. It runs Sabine's internal modes when the executable was started as a window host, setup window or notice, loads `App.toml`, hands a window configured from it to `build`, launches it, waits, and exits with the window's exit status. When `build` returns an error, or the launch fails, it shows a notice in the desktop's style and exits with status 1. A launch handed to an already running instance exits with status 0.
 
 ```rust
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
@@ -144,7 +144,7 @@ impl SabineWindow {
 }
 ```
 
-`main` finds `Sabine.toml` through `SABINE_MANIFEST_PATH`, next to a bundled executable, in the working directory, or in the Cargo package folder under `cargo run`. `with_manifest` applies another one explicitly: identity, version, update source, URL schemes and document types, the production web entry or URL, allowed origins, local file access, the loading screen and, on Linux, the sandbox and `shared_runtime`. Settings you make in Rust afterwards take precedence.
+`main` finds `App.toml` through `SABINE_MANIFEST_PATH`, next to a bundled executable, in the working directory, or in the Cargo package folder under `cargo run`. `with_manifest` applies another one explicitly: identity, version, update source, URL schemes and document types, the production web entry or URL, allowed origins, local file access, the loading screen and, on Linux, the sandbox and `shared_runtime`. Settings you make in Rust afterwards take precedence.
 
 `for_current_app` builds a window for another `open_window` call, with the running app's identity and web entry, and its development URL during `sabine dev`.
 
@@ -169,7 +169,7 @@ Every builder method takes `self` and returns `Self`, so calls chain. A window t
 
 | Method | Does |
 | --- | --- |
-| `app_id(impl Into<String>)` | The app id: letters, digits, dots, hyphens and underscores. Usually from `Sabine.toml`, which makes one from the app's `name` when it has no `id`. Development runs without either use `dev.sabine.<program name>` |
+| `app_id(impl Into<String>)` | The app id: letters, digits, dots, hyphens and underscores. Usually from `App.toml`, which makes one from the app's `name` when it has no `id`. Development runs without either use `dev.sabine.<program name>` |
 | `app_version(impl Into<String>)` | The app's version |
 | `title(impl Into<String>)` | The window title; must not be empty |
 | `entry(impl Into<String>)` | A local HTML file, served from its folder at `sabine://app/` |
@@ -277,7 +277,7 @@ See [Lifecycle](/docs/windows/lifecycle/).
 | `native_messaging_host(NativeMessagingHost)` | A browser extension host |
 | `single_instance(SingleInstancePolicy)` | What a second launch does |
 | `single_instance_id(impl Into<String>)` | Names the instance, instead of the app id |
-| `app_menu(Vec<MenuItem>)` | The app menu bar; `[[menu]]` in `Sabine.toml` sets it too |
+| `app_menu(Vec<MenuItem>)` | The app menu bar; `[[menu]]` in `App.toml` sets it too |
 
 See [Menus](/docs/windows/menus/).
 
@@ -286,7 +286,7 @@ See [Menus](/docs/windows/menus/).
 | Method | Does |
 | --- | --- |
 | `logging(Logging)` | Sends the app's `log` records to its log file |
-| `crash_upload_url(impl Into<String>)` | Sends crash reports to this HTTPS URL; `[crash] upload_url` in `Sabine.toml` sets it too |
+| `crash_upload_url(impl Into<String>)` | Sends crash reports to this HTTPS URL; `[crash] upload_url` in `App.toml` sets it too |
 
 See [Crash reports and logs](/docs/distribution/crash-reports-and-logs/).
 
@@ -779,7 +779,7 @@ impl AppEnvironment {
 }
 ```
 
-- `current` reads `SABINE_ENV`, and treats a set `SABINE_DEV_URL` as development. A build made for production, with `SABINE_ENV=production` while it compiles as `sabine bundle` does, is always `Production`.
+- `current` reads `THERMAL_ENV`, and is `Production` without it. A build made for production, with `THERMAL_ENV=production` while it compiles as `sabine bundle` does, is always `Production`.
 - `production_build` says whether this binary was built for production. Such builds ignore the variables that point a development run at its project.
 - `app_id` appends `.dev` in development.
 - `app_data_dir` is the folder an app keeps its files in: the app id below `%APPDATA%`, `~/Library/Application Support` or `$XDG_DATA_HOME`, with the `.dev` id in development. It is the folder Sabine's app sandbox lets the app write.
@@ -868,7 +868,7 @@ Passed to `SabineWindow::logging`, which installs it as the `log` crate's logger
 pub fn resource_path(name: &str) -> Option<PathBuf>;
 ```
 
-Finds a file or folder listed under `[resources]` in `Sabine.toml`: in the source project during `sabine dev` and `cargo run`, and in the bundle once the app is packaged. It returns `None` when the name isn't listed or the path doesn't exist.
+Finds a file or folder listed under `[resources]` in `App.toml`: in the source project during `sabine dev` and `cargo run`, and in the bundle once the app is packaged. It returns `None` when the name isn't listed or the path doesn't exist.
 
 ```toml
 [resources]
@@ -918,7 +918,7 @@ pub type SabineResult<T> = Result<T, SabineError>;
 | Variant | Means |
 | --- | --- |
 | `Runtime` | No usable Chromium runtime, or a runtime operation failed |
-| `ManifestRead`, `ManifestParse` | `Sabine.toml` couldn't be read or parsed |
+| `ManifestRead`, `ManifestParse` | `App.toml` couldn't be read or parsed |
 | `CreationFailed` | The configuration is invalid, or a window, host or service step failed; the message says which |
 | `SetupCancelled` | The person closed the setup window |
 | `SetupFailed` | Setup failed; the setup window already showed why |

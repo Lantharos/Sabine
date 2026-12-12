@@ -32,12 +32,11 @@ pub use app::desktop::entries::{SHORTCUT_HOST_KEY, forget_desktop_entries};
 #[cfg(windows)]
 pub use app::desktop::native_messaging::native_messaging_registry_keys;
 pub use app::desktop::native_messaging::{NativeMessagingBrowser, native_messaging_manifest_dirs};
-pub use app::environment::AppEnvironment;
 pub use app::installed::unsupported_system_apps;
 pub use app::payload::{remove_app_payload, write_install_inventory};
-pub use app::sandbox::{Sandbox, SandboxSection, talk_target};
 pub use identity::{ICON_NAME, icon_png};
 pub use schelf::{StoreNotice, installed_by_store};
+pub use thermal_apps::{AppEnvironment, Sandbox, SandboxSection, talk_target};
 #[cfg(feature = "dialog")]
 pub use uninstall::uninstall_with_prompt;
 pub use uninstall::{installer_guid, uninstall_system};
@@ -66,7 +65,7 @@ pub use types::{
     DeclaredPermission, HeldSystemUpdate, InstalledApp, Permission, PermissionsSection,
     SABINE_VERSION, SabineVersion, ServiceError, SpellcheckSection, SystemCompatibility,
     SystemReleaseArtifact, SystemReleaseManifest, SystemRequirement, UpdatePolicy, default_app_id,
-    id_from_name, valid_app_id, validate_spellcheck_languages,
+    id_from_name, update_manifest_url, valid_app_id, validate_spellcheck_languages,
 };
 pub(crate) use types::{
     RegisteredApp, ServiceResult, UPDATE_ROLLOUT_WINDOW, UPDATE_SOAK, default_maintenance_interval,
