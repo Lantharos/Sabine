@@ -5,9 +5,9 @@ use std::{
 
 use serde_json::{Value, json};
 
-use crate::bridge::{BridgeCommand, BridgeError, BridgeResponse, BridgeResult};
 use keep_awake::Waker;
 pub use keep_awake::{KeepAwake, KeepAwakeGuard};
+use thermal_commands::{CommandError, CommandRequest, CommandResponse, CommandResult};
 
 mod keep_awake;
 
@@ -159,16 +159,16 @@ impl ActivityRegistry {
     /// Answers the activity commands of a page shown by `browser`.
     pub fn dispatch_bridge_command(
         &self,
-        command: &BridgeCommand,
+        command: &CommandRequest,
         browser: &str,
-    ) -> Option<(BridgeResult, Vec<ActivityHostUpdate>)> {
+    ) -> Option<(CommandResult, Vec<ActivityHostUpdate>)> {
         let window = command.window?;
         let document = || {
             command
                 .params
                 .get("document")
                 .and_then(Value::as_str)
-                .ok_or_else(|| BridgeError::new("activity commands require a `document` string"))
+                .ok_or_else(|| CommandError::new("activity commands require a `document` string"))
         };
         match command.name.as_str() {
             BEGIN_COMMAND => Some(
@@ -183,7 +183,7 @@ impl ActivityRegistry {
                     )
                 }) {
                     Ok(record) => (
-                        Ok(BridgeResponse::json(record_json(&record))),
+                        Ok(CommandResponse::json(record_json(&record))),
                         vec![ActivityHostUpdate::Begin(record)],
                     ),
                     Err(error) => (Err(error), Vec::new()),
@@ -191,7 +191,7 @@ impl ActivityRegistry {
             ),
             END_COMMAND => Some(self.dispatch_end(command, window, browser)),
             LIST_COMMAND => Some((
-                Ok(BridgeResponse::json(self.snapshot_json(window))),
+                Ok(CommandResponse::json(self.snapshot_json(window))),
                 Vec::new(),
             )),
             DOCUMENT_OPENED_COMMAND | DOCUMENT_CLOSED_COMMAND => Some(match document() {
@@ -203,7 +203,7 @@ impl ActivityRegistry {
                             && (page.document == document) != opened
                     });
                     (
-                        Ok(BridgeResponse::json(Value::Null)),
+                        Ok(CommandResponse::json(Value::Null)),
                         ended.into_iter().map(ActivityHostUpdate::End).collect(),
                     )
                 }
@@ -237,7 +237,7 @@ impl ActivityRegistry {
         &self,
         options: ActivityOptions,
         page: Page,
-    ) -> Result<ActivityRecord, BridgeError> {
+    ) -> Result<ActivityRecord, CommandError> {
         let mut state = self.state();
         let window_activities = state
             .entries
@@ -245,7 +245,7 @@ impl ActivityRegistry {
             .filter(|entry| entry.record.window == Some(page.window))
             .count();
         if window_activities >= MAX_PAGE_ACTIVITIES_PER_WINDOW {
-            return Err(BridgeError::new(format!(
+            return Err(CommandError::new(format!(
                 "a window's pages can keep at most {MAX_PAGE_ACTIVITIES_PER_WINDOW} activities at once"
             )));
         }
@@ -270,13 +270,13 @@ impl ActivityRegistry {
     /// Pages end only the activities that pages of their own browser began.
     fn dispatch_end(
         &self,
-        command: &BridgeCommand,
+        command: &CommandRequest,
         window: u32,
         browser: &str,
-    ) -> (BridgeResult, Vec<ActivityHostUpdate>) {
+    ) -> (CommandResult, Vec<ActivityHostUpdate>) {
         let Some(id) = command.params.get("id").and_then(Value::as_str) else {
             return (
-                Err(BridgeError::new("activity end requires an `id` string")),
+                Err(CommandError::new("activity end requires an `id` string")),
                 Vec::new(),
             );
         };
@@ -295,11 +295,11 @@ impl ActivityRegistry {
         };
         match ended {
             Some(record) => (
-                Ok(BridgeResponse::json(json!({ "id": id, "ended": true }))),
+                Ok(CommandResponse::json(json!({ "id": id, "ended": true }))),
                 vec![ActivityHostUpdate::End(record)],
             ),
             None => (
-                Ok(BridgeResponse::json(json!({ "id": id, "ended": false }))),
+                Ok(CommandResponse::json(json!({ "id": id, "ended": false }))),
                 Vec::new(),
             ),
         }

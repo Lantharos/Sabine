@@ -1,6 +1,6 @@
-use sabine_bridge::BridgeCommand;
 use sabine_platform::{TrayMenuItem, TrayMenuItemKind};
 use serde::Deserialize;
+use thermal_commands::CommandRequest;
 
 use super::TrayHandle;
 use super::icon::IconSource;
@@ -96,7 +96,7 @@ mod serde_with_null {
 }
 
 impl TrayHandle {
-    pub(crate) fn update_from_page(&self, command: BridgeCommand) -> Result<(), String> {
+    pub(crate) fn update_from_page(&self, command: CommandRequest) -> Result<(), String> {
         let update =
             serde_json::from_value::<Update>(command.params).map_err(|error| error.to_string())?;
         let icon = match (update.icon, command.body) {

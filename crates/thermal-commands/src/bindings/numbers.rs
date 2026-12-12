@@ -41,7 +41,7 @@ mod tests {
     use serde::Serialize;
     use specta::Type;
 
-    use crate::BridgeBindings;
+    use crate::CommandBindings;
 
     #[derive(Serialize, Type)]
     struct FileInfo {
@@ -51,9 +51,11 @@ mod tests {
 
     #[test]
     fn wide_integers_are_numbers() {
-        let mut bindings = BridgeBindings::default();
+        let mut bindings = CommandBindings::default();
         bindings.command::<(), FileInfo>("file.info");
-        let ts = bindings.render().expect("bindings render");
+        let ts = bindings
+            .render("@app/commands", "// Generated")
+            .expect("bindings render");
         assert!(ts.contains("size: number"), "{ts}");
         assert!(ts.contains("modified: number"), "{ts}");
     }

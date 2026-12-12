@@ -6,9 +6,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use sabine_bridge::{BridgeCommand, BridgeError, BridgeResponse};
 use sabine_platform::{AppBadge, AppProgress, RecentDocuments};
 use serde::{Deserialize, Serialize};
+use thermal_commands::{CommandError, CommandRequest, CommandResponse};
 
 use crate::{SabineProcessHandle, SabineWindow};
 
@@ -109,7 +109,7 @@ pub(crate) fn launcher_commands(
                 .params
                 .get("path")
                 .and_then(serde_json::Value::as_str)
-                .ok_or_else(|| BridgeError::new("app.addRecentDocument requires a `path`"))?;
+                .ok_or_else(|| CommandError::new("app.addRecentDocument requires a `path`"))?;
             answered(recent.add_recent_document(path))
         })
         .bridge_handler("app.clearRecentDocuments", move |_| {
@@ -117,7 +117,7 @@ pub(crate) fn launcher_commands(
         })
 }
 
-fn param(command: &BridgeCommand, name: &str) -> serde_json::Value {
+fn param(command: &CommandRequest, name: &str) -> serde_json::Value {
     command
         .params
         .get(name)
@@ -125,10 +125,10 @@ fn param(command: &BridgeCommand, name: &str) -> serde_json::Value {
         .unwrap_or(serde_json::Value::Null)
 }
 
-fn answered(result: Result<(), String>) -> sabine_bridge::BridgeResult {
+fn answered(result: Result<(), String>) -> thermal_commands::CommandResult {
     result
-        .map(|()| BridgeResponse::json(serde_json::Value::Null))
-        .map_err(BridgeError::new)
+        .map(|()| CommandResponse::json(serde_json::Value::Null))
+        .map_err(CommandError::new)
 }
 
 /// A badge as pages and the app's windows pass it: a count, a few

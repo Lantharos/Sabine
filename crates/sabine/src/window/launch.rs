@@ -1,5 +1,5 @@
-use sabine_bridge::{BridgeError, BridgeHandlers, BridgeResponse};
 use sabine_runtime::RuntimeInfo;
+use thermal_commands::{CommandError, CommandHandlers, CommandResponse};
 
 use super::manifest::development_env;
 use super::origins::{allow_dev_origins, allow_url_origin};
@@ -45,7 +45,7 @@ impl SabineWindow {
     /// second process island.
     pub(crate) fn into_open_window_parts(
         mut self,
-    ) -> SabineResult<(SabineWindowConfig, BridgeHandlers, String)> {
+    ) -> SabineResult<(SabineWindowConfig, CommandHandlers, String)> {
         self.apply_launch_environment();
         self.config.validate()?;
         self.allow_configured_url_origins();
@@ -64,8 +64,8 @@ impl SabineWindow {
         if let Some(tray) = desktop_services.tray() {
             self = self.bridge_handler(TRAY_UPDATE_COMMAND, move |command| {
                 tray.update_from_page(command)
-                    .map(|()| BridgeResponse::json(serde_json::Value::Null))
-                    .map_err(BridgeError::new)
+                    .map(|()| CommandResponse::json(serde_json::Value::Null))
+                    .map_err(CommandError::new)
             });
         }
         let openable = Openable::new(
@@ -141,20 +141,20 @@ impl SabineWindow {
                 None => open_urls.take(),
             };
             async move {
-                let urls = within_reach(urls).await.map_err(BridgeError::new)?;
-                Ok(BridgeResponse::json(serde_json::json!(urls)))
+                let urls = within_reach(urls).await.map_err(CommandError::new)?;
+                Ok(CommandResponse::json(serde_json::json!(urls)))
             }
         })
         .bridge_handler(sabine_bridge::POWER_STATE_COMMAND, move |_| {
             let state = power.power_state();
-            Ok(BridgeResponse::json(serde_json::json!({
+            Ok(CommandResponse::json(serde_json::json!({
                 "source": state.source.map(crate::bridge::power_source_json),
                 "locked": state.locked,
             })))
         })
         .bridge_handler("app.quit", move |_| {
             quitting.quit();
-            Ok(BridgeResponse::json(serde_json::Value::Null))
+            Ok(CommandResponse::json(serde_json::Value::Null))
         })
         .bridge_handler("app.setAutostart", move |command| {
             let enabled = command
@@ -162,27 +162,27 @@ impl SabineWindow {
                 .get("enabled")
                 .and_then(serde_json::Value::as_bool)
                 .ok_or_else(|| {
-                    BridgeError::new("app.setAutostart requires an `enabled` boolean")
+                    CommandError::new("app.setAutostart requires an `enabled` boolean")
                 })?;
             autostart
                 .set_autostart(enabled)
-                .map(|()| BridgeResponse::json(serde_json::Value::Null))
-                .map_err(BridgeError::new)
+                .map(|()| CommandResponse::json(serde_json::Value::Null))
+                .map_err(CommandError::new)
         })
         .bridge_handler_async("app.openWindow", move |command| {
             let opener = opener.clone();
             async move {
                 let page = serde_json::from_value(command.params)
-                    .map_err(|error| BridgeError::new(format!("app.openWindow: {error}")))?;
+                    .map_err(|error| CommandError::new(format!("app.openWindow: {error}")))?;
                 tokio::task::spawn_blocking(move || opener.open_page_window(page))
                     .await
-                    .map_err(|error| BridgeError::new(error.to_string()))?
-                    .map(|window| BridgeResponse::json(serde_json::json!(window)))
-                    .map_err(|error| BridgeError::new(error.to_string()))
+                    .map_err(|error| CommandError::new(error.to_string()))?
+                    .map(|window| CommandResponse::json(serde_json::json!(window)))
+                    .map_err(|error| CommandError::new(error.to_string()))
             }
         })
         .bridge_handler("app.overlaysSupported", |_| {
-            Ok(BridgeResponse::json(serde_json::json!(
+            Ok(CommandResponse::json(serde_json::json!(
                 crate::overlays_supported()
             )))
         })
@@ -194,14 +194,14 @@ impl SabineWindow {
                     .get("id")
                     .and_then(serde_json::Value::as_u64)
                     .and_then(|id| u32::try_from(id).ok())
-                    .ok_or_else(|| BridgeError::new("app.closeWindow requires a window `id`"))?;
+                    .ok_or_else(|| CommandError::new("app.closeWindow requires a window `id`"))?;
                 let closed = tokio::task::spawn_blocking(move || closer.close_window(window))
                     .await
-                    .map_err(|error| BridgeError::new(error.to_string()))?;
+                    .map_err(|error| CommandError::new(error.to_string()))?;
                 if closed {
-                    Ok(BridgeResponse::json(serde_json::Value::Null))
+                    Ok(CommandResponse::json(serde_json::Value::Null))
                 } else {
-                    Err(BridgeError::new(format!("The app has no window {window}")))
+                    Err(CommandError::new(format!("The app has no window {window}")))
                 }
             }
         })

@@ -80,10 +80,10 @@ and builds a package you can hand to someone else. It assumes you have
        message: String,
    }
 
-   fn greet(request: GreetRequest) -> Result<Greeting, BridgeError> {
+   fn greet(request: GreetRequest) -> Result<Greeting, CommandError> {
        let name = request.name.trim();
        if name.is_empty() {
-           return Err(BridgeError::new("Tell me your name first"));
+           return Err(CommandError::new("Tell me your name first"));
        }
        Ok(Greeting {
            message: format!("Hello, {name}!"),

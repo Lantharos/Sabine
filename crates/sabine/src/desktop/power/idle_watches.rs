@@ -5,11 +5,12 @@ use std::{
 };
 
 use sabine_bridge::{
-    BridgeCommand, BridgeError, BridgeOutcome, BridgeResponse, DOCUMENT_CLOSED_COMMAND,
-    DOCUMENT_OPENED_COMMAND, IDLE_EVENT, IDLE_UNWATCH_COMMAND, IDLE_WATCH_COMMAND,
+    DOCUMENT_CLOSED_COMMAND, DOCUMENT_OPENED_COMMAND, IDLE_EVENT, IDLE_UNWATCH_COMMAND,
+    IDLE_WATCH_COMMAND,
 };
 use sabine_platform::IdleWatch;
 use serde_json::{Value, json};
+use thermal_commands::{CommandError, CommandOutcome, CommandRequest, CommandResponse};
 
 use crate::bridge::BridgeEventEmitter;
 
@@ -45,10 +46,10 @@ impl IdleWatches {
     /// for the app's handlers.
     pub(crate) fn dispatch(
         &self,
-        command: &BridgeCommand,
+        command: &CommandRequest,
         browser: &str,
         emitter: &BridgeEventEmitter,
-    ) -> Option<BridgeOutcome> {
+    ) -> Option<CommandOutcome> {
         let window = command.window?;
         let document = command.params.get("document").and_then(Value::as_str);
         match command.name.as_str() {
@@ -59,7 +60,9 @@ impl IdleWatches {
                         watch == id && page.window == window && page.browser == browser
                     });
                 }
-                Some(BridgeOutcome::Ready(Ok(BridgeResponse::json(Value::Null))))
+                Some(CommandOutcome::Ready(Ok(CommandResponse::json(
+                    Value::Null,
+                ))))
             }
             DOCUMENT_OPENED_COMMAND | DOCUMENT_CLOSED_COMMAND => {
                 let opened = command.name == DOCUMENT_OPENED_COMMAND;
@@ -83,11 +86,11 @@ impl IdleWatches {
 
     fn watch(
         &self,
-        command: &BridgeCommand,
+        command: &CommandRequest,
         window: u32,
         browser: &str,
         emitter: &BridgeEventEmitter,
-    ) -> BridgeOutcome {
+    ) -> CommandOutcome {
         let threshold = command
             .params
             .get("seconds")
@@ -96,7 +99,7 @@ impl IdleWatches {
             .and_then(|seconds| Duration::try_from_secs_f64(seconds).ok());
         let document = command.params.get("document").and_then(Value::as_str);
         let (Some(threshold), Some(document)) = (threshold, document) else {
-            return BridgeOutcome::Ready(Err(BridgeError::new(
+            return CommandOutcome::Ready(Err(CommandError::new(
                 "watching for idleness requires positive `seconds` and a `document`",
             )));
         };
@@ -106,7 +109,7 @@ impl IdleWatches {
             document: document.to_string(),
         }) {
             Ok(id) => id,
-            Err(error) => return BridgeOutcome::Ready(Err(error)),
+            Err(error) => return CommandOutcome::Ready(Err(error)),
         };
         let emitter = emitter.clone();
         let events = Arc::new(move |state: sabine_platform::IdleState| {
@@ -117,23 +120,23 @@ impl IdleWatches {
             );
         });
         let watches = self.clone();
-        BridgeOutcome::Pending(Box::pin(async move {
+        CommandOutcome::Pending(Box::pin(async move {
             match IdleWatch::start(threshold, events).await {
                 Ok(watch) => {
                     if let Some(entry) = watches.lock().entries.get_mut(&id) {
                         entry.watch = Some(watch);
                     }
-                    Ok(BridgeResponse::json(json!({ "id": id })))
+                    Ok(CommandResponse::json(json!({ "id": id })))
                 }
                 Err(error) => {
                     watches.lock().entries.remove(&id);
-                    Err(BridgeError::new(error))
+                    Err(CommandError::new(error))
                 }
             }
         }))
     }
 
-    fn add(&self, page: Page) -> Result<u64, BridgeError> {
+    fn add(&self, page: Page) -> Result<u64, CommandError> {
         let mut watches = self.lock();
         let window_watches = watches
             .entries
@@ -141,7 +144,7 @@ impl IdleWatches {
             .filter(|entry| entry.page.window == page.window)
             .count();
         if window_watches >= MAX_WATCHES_PER_WINDOW {
-            return Err(BridgeError::new(format!(
+            return Err(CommandError::new(format!(
                 "a window's pages can watch for idleness at most {MAX_WATCHES_PER_WINDOW} times at once"
             )));
         }

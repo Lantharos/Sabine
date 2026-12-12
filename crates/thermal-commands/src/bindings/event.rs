@@ -5,12 +5,12 @@ use specta::{Type, Types};
 
 /// An event the app sends to its pages, whose listeners receive a `T`.
 #[derive(Debug)]
-pub struct BridgeEvent<T> {
+pub struct AppEvent<T> {
     name: &'static str,
     payload: PhantomData<fn() -> T>,
 }
 
-impl<T> BridgeEvent<T> {
+impl<T> AppEvent<T> {
     pub const fn new(name: &'static str) -> Self {
         Self {
             name,
@@ -23,13 +23,13 @@ impl<T> BridgeEvent<T> {
     }
 }
 
-impl<T> Clone for BridgeEvent<T> {
+impl<T> Clone for AppEvent<T> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<T> Copy for BridgeEvent<T> {}
+impl<T> Copy for AppEvent<T> {}
 
 /// The payload of an event sent as bytes, which listeners receive as a
 /// `Uint8Array`.

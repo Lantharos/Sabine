@@ -16,8 +16,8 @@ pub(crate) use menus::APP_MENU_LINE;
 
 use std::sync::{Arc, Mutex};
 
-use sabine_bridge::{BridgeEvent, Bytes};
 use sabine_platform::{Display, WindowRegions};
+use thermal_commands::{AppEvent, Bytes};
 
 use super::frame::{ALL_WINDOWS, Frame};
 use super::writer::BridgeWriter;
@@ -80,7 +80,7 @@ impl BridgeEventEmitter {
 
     /// Sends a typed event to every window. Returns `false` when the payload
     /// does not serialize or no window takes it.
-    pub fn send<T: serde::Serialize>(&self, event: &BridgeEvent<T>, payload: &T) -> bool {
+    pub fn send<T: serde::Serialize>(&self, event: &AppEvent<T>, payload: &T) -> bool {
         let Ok(payload_json) = serde_json::to_string(payload) else {
             return false;
         };
@@ -88,7 +88,7 @@ impl BridgeEventEmitter {
     }
 
     /// Sends a typed bytes event to every window.
-    pub fn send_bytes(&self, event: &BridgeEvent<Bytes>, bytes: &[u8]) -> bool {
+    pub fn send_bytes(&self, event: &AppEvent<Bytes>, bytes: &[u8]) -> bool {
         self.emit_bytes(event.name(), bytes)
     }
 

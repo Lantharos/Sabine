@@ -22,6 +22,7 @@ readme = "README.md"
 accesskit.workspace = true
 sabine-runtime.workspace = true
 sabine-bridge = { workspace = true, features = ["bindings"] }
+thermal-commands = { workspace = true, features = ["bindings"] }
 sabine-host.workspace = true
 sabine-platform.workspace = true
 sabine-service.workspace = true

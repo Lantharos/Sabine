@@ -1,4 +1,5 @@
-//! Sabine bridge, activity, guest, and web page IPC primitives.
+//! Sabine's page bridge: the script, security, activity and guest pages around
+//! the commands of `thermal-commands`.
 //!
 //! `sabine-bridge` is the load-bearing crate for the bridge protocol that
 //! lets a Sabine page call into the native host. The wire format, JavaScript
@@ -9,18 +10,11 @@
 //! - `sabine` — drives the C++ CEF OSR host and re-exports these types.
 //! - Apps depend on `sabine` (which re-exports the bridge surface).
 
-#[cfg(feature = "bindings")]
-mod bindings;
 mod bridge;
 mod commands;
 mod guest;
 
-#[cfg(feature = "bindings")]
-pub use bindings::{BridgeBindings, BridgeEvent, Bytes, TypedRequest, WithBody};
-pub use bridge::{
-    BridgeCommand, BridgeCommandDescriptor, BridgeError, BridgeFuture, BridgeHandlers,
-    BridgeOutcome, BridgeRegistry, BridgeResponse, BridgeResult, BridgeRuntime, ContentSecurity,
-};
+pub use bridge::{BridgeCommandDescriptor, BridgeRegistry, BridgeRuntime, ContentSecurity};
 pub use commands::activity::{
     ActivityEventEmitter, ActivityHostUpdate, ActivityOptions, ActivityRecord, ActivityRegistry,
     DOCUMENT_CLOSED_COMMAND, DOCUMENT_OPENED_COMMAND, KeepAwake, KeepAwakeGuard,

@@ -3,23 +3,23 @@
 use serde::Serialize;
 
 use super::AppUpdates;
-use crate::{BridgeError, BridgeResponse, BridgeResult, SabineProcessHandle, SabineWindow};
+use crate::{CommandError, CommandResponse, CommandResult, SabineProcessHandle, SabineWindow};
 
-fn json(value: impl Serialize) -> BridgeResult {
+fn json(value: impl Serialize) -> CommandResult {
     serde_json::to_value(value)
-        .map(BridgeResponse::json)
-        .map_err(|error| BridgeError::new(error.to_string()))
+        .map(CommandResponse::json)
+        .map_err(|error| CommandError::new(error.to_string()))
 }
 
 /// Runs `work` away from the bridge's threads, since it waits on the network.
 async fn blocking<T: Serialize + Send + 'static>(
     work: impl FnOnce() -> crate::SabineResult<T> + Send + 'static,
-) -> BridgeResult {
+) -> CommandResult {
     let answer = sabine_platform::async_runtime()
         .spawn_blocking(work)
         .await
-        .map_err(|error| BridgeError::new(error.to_string()))?;
-    json(answer.map_err(|error| BridgeError::new(error.to_string()))?)
+        .map_err(|error| CommandError::new(error.to_string()))?;
+    json(answer.map_err(|error| CommandError::new(error.to_string()))?)
 }
 
 impl SabineWindow {
@@ -44,7 +44,7 @@ impl SabineWindow {
             .bridge_handler("sabine.updates.install", move |_| {
                 install
                     .install_update()
-                    .map_err(|error| BridgeError::new(error.to_string()))?;
+                    .map_err(|error| CommandError::new(error.to_string()))?;
                 json(())
             })
     }

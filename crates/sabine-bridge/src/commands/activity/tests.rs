@@ -10,8 +10,8 @@ impl ActivityEventEmitter for CountingEmitter {
     }
 }
 
-fn command(name: &str, window: u32, params: Value) -> BridgeCommand {
-    BridgeCommand {
+fn command(name: &str, window: u32, params: Value) -> CommandRequest {
+    CommandRequest {
         name: name.to_string(),
         params,
         origin: None,

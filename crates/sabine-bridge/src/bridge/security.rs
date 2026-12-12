@@ -1,5 +1,4 @@
-use super::command::BridgeCommand;
-use super::handlers::{BridgeHandlers, BridgeOutcome};
+use thermal_commands::{CommandHandlers, CommandOutcome, CommandRequest};
 
 /// Remote origins whose documents may use the bridge. The app's own pages
 /// always may.
@@ -31,17 +30,17 @@ impl ContentSecurity {
 
 #[derive(Clone, Debug)]
 pub struct BridgeRuntime {
-    handlers: BridgeHandlers,
+    handlers: CommandHandlers,
 }
 
 impl BridgeRuntime {
-    pub fn new(handlers: BridgeHandlers) -> Self {
+    pub fn new(handlers: CommandHandlers) -> Self {
         Self { handlers }
     }
 
     /// Dispatch from an authenticated native host after it has authorized the live document.
     /// This entry point must never receive requests directly from page-controlled transports.
-    pub fn dispatch_from_authorized_document(&self, command: BridgeCommand) -> BridgeOutcome {
+    pub fn dispatch_from_authorized_document(&self, command: CommandRequest) -> CommandOutcome {
         self.handlers.dispatch(command)
     }
 }

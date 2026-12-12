@@ -97,15 +97,15 @@ fn main() {
             .bridge_typed("documents.open", move |request: OpenDocument| {
                 let process = process
                     .get()
-                    .ok_or_else(|| BridgeError::new("The app is still starting"))?;
+                    .ok_or_else(|| CommandError::new("The app is still starting"))?;
                 let window = SabineWindow::for_current_app()
-                    .map_err(|error| BridgeError::new(error.to_string()))?
+                    .map_err(|error| CommandError::new(error.to_string()))?
                     .app()
                     .title(request.title)
                     .content_suffix(format!("#document/{}", request.id));
                 let window = process
                     .open_window(window)
-                    .map_err(|error| BridgeError::new(error.to_string()))?;
+                    .map_err(|error| CommandError::new(error.to_string()))?;
                 Ok(OpenedWindow { window })
             }))
     });
@@ -125,7 +125,7 @@ A command handler registered with `bridge_handler` learns which window called it
 
 ```rust
 window.bridge_handler("window.id", |command| {
-    Ok(BridgeResponse::json(serde_json::json!({ "window": command.window })))
+    Ok(CommandResponse::json(serde_json::json!({ "window": command.window })))
 })
 ```
 

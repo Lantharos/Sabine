@@ -23,7 +23,7 @@ starts waiting on the window:
 use std::time::Duration;
 
 use sabine::prelude::*;
-use sabine::BridgeEvent;
+use sabine::AppEvent;
 use serde::Serialize;
 use specta::Type;
 
@@ -34,7 +34,7 @@ struct SyncProgress {
     total: u32,
 }
 
-const SYNC_PROGRESS: BridgeEvent<SyncProgress> = BridgeEvent::new("sync.progress");
+const SYNC_PROGRESS: AppEvent<SyncProgress> = AppEvent::new("sync.progress");
 
 fn main() {
     SabineWindow::main_with_process(
@@ -59,8 +59,8 @@ handler can reach it, such as a `OnceLock<BridgeEventEmitter>` that the launch c
 
 | Method | Sends |
 | --- | --- |
-| `send(&event, &payload)` | A typed event declared as a `BridgeEvent<T>`, to every window. |
-| `send_bytes(&event, &bytes)` | A typed bytes event declared as a `BridgeEvent<Bytes>`, to every window. |
+| `send(&event, &payload)` | A typed event declared as an `AppEvent<T>`, to every window. |
+| `send_bytes(&event, &bytes)` | A typed bytes event declared as an `AppEvent<Bytes>`, to every window. |
 | `emit(name, payload)` | An event by name with a `serde_json::Value` payload, to every window. |
 | `emit_to(window, name, payload)` | The same, to one window. |
 | `emit_bytes(name, &bytes)` | Bytes by name, to every window. |
@@ -93,13 +93,13 @@ fn main() {
     SabineWindow::main_with_process(
         move |window| {
             Ok(window.app().bridge_handler("export.start", move |command| {
-                let events = events.get().cloned().ok_or_else(|| BridgeError::new("starting"))?;
-                let window = command.window.ok_or_else(|| BridgeError::new("no calling window"))?;
+                let events = events.get().cloned().ok_or_else(|| CommandError::new("starting"))?;
+                let window = command.window.ok_or_else(|| CommandError::new("no calling window"))?;
                 std::thread::spawn(move || {
                     let path = run_export();
                     events.emit_to(window, "export.finished", serde_json::json!({ "path": path }));
                 });
-                Ok(BridgeResponse::json(serde_json::Value::Null))
+                Ok(CommandResponse::json(serde_json::Value::Null))
             }))
         },
         move |process| {
@@ -146,14 +146,14 @@ the same terms. Events sent while no page listens are not kept.
 ## Bytes
 
 Bytes travel as they are, without JSON or base64. Send them with `emit_bytes`, `emit_bytes_to` or,
-for a typed event, `send_bytes` on a `BridgeEvent<Bytes>`; listeners receive a `Uint8Array`:
+for a typed event, `send_bytes` on an `AppEvent<Bytes>`; listeners receive a `Uint8Array`:
 
 ```rust
 use std::io::Read;
 
-use sabine::{BridgeEvent, Bytes};
+use sabine::{AppEvent, Bytes};
 
-const OUTPUT: BridgeEvent<Bytes> = BridgeEvent::new("terminal.output");
+const OUTPUT: AppEvent<Bytes> = AppEvent::new("terminal.output");
 
 fn stream_output(events: sabine::BridgeEventEmitter, mut output: impl Read + Send + 'static) {
     std::thread::spawn(move || {

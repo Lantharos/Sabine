@@ -84,7 +84,7 @@ fn main() {
                 if command.origin.as_deref() == Some("https://pay.example.com") {
                     record_payment(&command.params);
                 }
-                Ok(BridgeResponse::json(serde_json::Value::Null))
+                Ok(CommandResponse::json(serde_json::Value::Null))
             },
         ))
     });

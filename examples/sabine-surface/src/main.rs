@@ -12,7 +12,7 @@ const TITLEBAR: i32 = 38;
 fn main() {
     use std::sync::{Arc, OnceLock};
 
-    use sabine::BridgeCommand;
+    use sabine::CommandRequest;
     use sabine::prelude::*;
 
     let memory = if std::env::args().any(|arg| arg == "--shm") {
@@ -30,21 +30,21 @@ fn main() {
                 .app_chrome(AppChrome::new(TITLEBAR, 0))
                 .size(960, 640)
                 .min_size(480, 360)
-                .bridge_handler("surface.show", move |command: BridgeCommand| {
+                .bridge_handler("surface.show", move |command: CommandRequest| {
                     let surface = command.params["surface"]
                         .as_u64()
-                        .ok_or_else(|| BridgeError::new("surface.show needs a surface id"))?;
+                        .ok_or_else(|| CommandError::new("surface.show needs a surface id"))?;
                     let window = command.window.ok_or_else(|| {
-                        BridgeError::new("only a window's page can show a surface")
+                        CommandError::new("only a window's page can show a surface")
                     })?;
                     let process = claims
                         .get()
-                        .ok_or_else(|| BridgeError::new("still launching"))?;
+                        .ok_or_else(|| CommandError::new("still launching"))?;
                     let surface = process
                         .native_surface(window, surface)
-                        .map_err(|error| BridgeError::new(error.to_string()))?;
+                        .map_err(|error| CommandError::new(error.to_string()))?;
                     std::thread::spawn(move || producer::run(surface, memory));
-                    Ok(BridgeResponse::json(serde_json::Value::Null))
+                    Ok(CommandResponse::json(serde_json::Value::Null))
                 }))
         },
         |process| {

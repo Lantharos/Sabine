@@ -8,7 +8,7 @@ use std::{
 use log::{Level, LevelFilter, Log, Metadata, Record};
 use serde::Deserialize;
 
-use crate::{AppEnvironment, BridgeError, BridgeResponse, SabineWindow};
+use crate::{AppEnvironment, CommandError, CommandResponse, SabineWindow};
 
 const FILE: &str = "app";
 const EXTENSION: &str = "log";
@@ -181,7 +181,7 @@ impl SabineWindow {
     pub(crate) fn page_console_command(self) -> Self {
         self.bridge_handler(CONSOLE_COMMAND, |command| {
             let message: ConsoleMessage = serde_json::from_value(command.params)
-                .map_err(|error| BridgeError::new(error.to_string()))?;
+                .map_err(|error| CommandError::new(error.to_string()))?;
             let level = match message.level.as_str() {
                 "error" => Level::Error,
                 "warn" => Level::Warn,
@@ -200,7 +200,7 @@ impl SabineWindow {
                     .args(format_args!("{}{place}", message.message))
                     .build(),
             );
-            Ok(BridgeResponse::json(serde_json::Value::Null))
+            Ok(CommandResponse::json(serde_json::Value::Null))
         })
     }
 }

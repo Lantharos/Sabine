@@ -334,7 +334,8 @@ pub(crate) fn parse_host_control(line: &str) -> Option<(&str, &str)> {
 mod tests {
     use std::io::Write;
 
-    use sabine_bridge::{ActivityRegistry, BridgeHandlers, BridgeRuntime};
+    use sabine_bridge::{ActivityRegistry, BridgeRuntime};
+    use thermal_commands::CommandHandlers;
 
     use super::*;
     use crate::bridge::listeners::run_in_order;
@@ -366,7 +367,7 @@ mod tests {
         let registry = HostWindowRegistry::default();
         let _ready = registry.register(
             window_id,
-            BridgeRuntime::new(BridgeHandlers::default()),
+            BridgeRuntime::new(CommandHandlers::default()),
             &activity,
             &idle,
             &emitter,

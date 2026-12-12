@@ -1,4 +1,4 @@
-use sabine_bridge::{BridgeBindings, BridgeHandlers};
+use thermal_commands::{CommandBindings, CommandHandlers};
 
 mod builder;
 pub(crate) mod config;
@@ -43,8 +43,8 @@ use crate::{error::SabineResult, host::SabineProcess};
 #[derive(Clone, Debug)]
 pub struct SabineWindow {
     pub(crate) config: SabineWindowConfig,
-    bridge_handlers: BridgeHandlers,
-    bridge_bindings: BridgeBindings,
+    bridge_handlers: CommandHandlers,
+    bridge_bindings: CommandBindings,
 }
 
 impl SabineWindow {
@@ -159,8 +159,8 @@ impl SabineWindow {
     pub fn new() -> Self {
         Self {
             config: SabineWindowConfig::default(),
-            bridge_handlers: BridgeHandlers::default(),
-            bridge_bindings: BridgeBindings::default(),
+            bridge_handlers: CommandHandlers::default(),
+            bridge_bindings: CommandBindings::default(),
         }
     }
 }

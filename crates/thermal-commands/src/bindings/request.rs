@@ -2,7 +2,7 @@ use serde::de::DeserializeOwned;
 use specta::datatype::DataType;
 use specta::{Type, Types};
 
-use crate::{BridgeCommand, BridgeError};
+use crate::{CommandError, CommandRequest};
 
 /// What a typed command's handler takes: its params alone, or [`WithBody`]
 /// for its params and the bytes the page sends with the call.
@@ -13,7 +13,7 @@ pub trait TypedRequest: Sized {
 
     fn params_definition(types: &mut Types) -> DataType;
 
-    fn from_command(command: BridgeCommand) -> Result<Self, BridgeError>;
+    fn from_command(command: CommandRequest) -> Result<Self, CommandError>;
 }
 
 impl<T: DeserializeOwned + Type> TypedRequest for T {
@@ -23,7 +23,7 @@ impl<T: DeserializeOwned + Type> TypedRequest for T {
         T::definition(types)
     }
 
-    fn from_command(command: BridgeCommand) -> Result<Self, BridgeError> {
+    fn from_command(command: CommandRequest) -> Result<Self, CommandError> {
         params(command.params)
     }
 }
@@ -43,7 +43,7 @@ impl<T: DeserializeOwned + Type> TypedRequest for WithBody<T> {
         T::definition(types)
     }
 
-    fn from_command(command: BridgeCommand) -> Result<Self, BridgeError> {
+    fn from_command(command: CommandRequest) -> Result<Self, CommandError> {
         Ok(Self {
             params: params(command.params)?,
             body: command.body,
@@ -51,7 +51,7 @@ impl<T: DeserializeOwned + Type> TypedRequest for WithBody<T> {
     }
 }
 
-fn params<T: DeserializeOwned>(params: serde_json::Value) -> Result<T, BridgeError> {
+fn params<T: DeserializeOwned>(params: serde_json::Value) -> Result<T, CommandError> {
     serde_json::from_value(params)
-        .map_err(|error| BridgeError::new(format!("invalid bridge params: {error}")))
+        .map_err(|error| CommandError::new(format!("invalid bridge params: {error}")))
 }

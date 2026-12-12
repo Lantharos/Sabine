@@ -30,13 +30,13 @@ fn main() {
     });
 }
 
-fn create_note(note: NewNote) -> Result<CreatedNote, BridgeError> {
+fn create_note(note: NewNote) -> Result<CreatedNote, CommandError> {
     let title = match note.title.trim() {
         "" => "Untitled",
         title => title,
     };
     if title.chars().count() > MAX_TITLE {
-        return Err(BridgeError::new(format!(
+        return Err(CommandError::new(format!(
             "Titles can be up to {MAX_TITLE} characters"
         )));
     }

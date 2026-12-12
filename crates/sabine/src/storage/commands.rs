@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::{Secrets, Store};
 use crate::bridge::BridgeEventEmitter;
-use crate::{BridgeCommand, BridgeError, BridgeResponse, BridgeResult, SabineWindow};
+use crate::{CommandError, CommandRequest, CommandResponse, CommandResult, SabineWindow};
 
 /// Sent to every window when a key of the store changes.
 const STORE_CHANGED_EVENT: &str = "store.changed";
@@ -27,16 +27,16 @@ struct Secret {
     value: String,
 }
 
-fn params<T: serde::de::DeserializeOwned>(command: BridgeCommand) -> Result<T, BridgeError> {
+fn params<T: serde::de::DeserializeOwned>(command: CommandRequest) -> Result<T, CommandError> {
     let name = command.name;
     serde_json::from_value(command.params)
-        .map_err(|error| BridgeError::new(format!("{name}: {error}")))
+        .map_err(|error| CommandError::new(format!("{name}: {error}")))
 }
 
-fn json(value: impl serde::Serialize) -> BridgeResult {
+fn json(value: impl serde::Serialize) -> CommandResult {
     serde_json::to_value(value)
-        .map(BridgeResponse::json)
-        .map_err(|error| BridgeError::new(error.to_string()))
+        .map(CommandResponse::json)
+        .map_err(|error| CommandError::new(error.to_string()))
 }
 
 impl SabineWindow {
@@ -55,7 +55,7 @@ impl SabineWindow {
         .bridge_handler("sabine.store.set", move |command| {
             let Entry { key, value } = params(command)?;
             set.set(key, value)
-                .map_err(|error| BridgeError::new(error.to_string()))?;
+                .map_err(|error| CommandError::new(error.to_string()))?;
             json(Value::Null)
         })
         .bridge_handler("sabine.store.delete", move |command| {
@@ -70,14 +70,14 @@ impl SabineWindow {
             let secrets = read.clone();
             async move {
                 let Key { key } = params(command)?;
-                json(secrets.get(&key).await.map_err(BridgeError::new)?)
+                json(secrets.get(&key).await.map_err(CommandError::new)?)
             }
         })
         .bridge_handler_async("sabine.secrets.set", move |command| {
             let secrets = keep.clone();
             async move {
                 let Secret { key, value } = params(command)?;
-                secrets.set(&key, &value).await.map_err(BridgeError::new)?;
+                secrets.set(&key, &value).await.map_err(CommandError::new)?;
                 json(Value::Null)
             }
         })
@@ -85,7 +85,7 @@ impl SabineWindow {
             let secrets = forget.clone();
             async move {
                 let Key { key } = params(command)?;
-                json(secrets.delete(&key).await.map_err(BridgeError::new)?)
+                json(secrets.delete(&key).await.map_err(CommandError::new)?)
             }
         })
     }

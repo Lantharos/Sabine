@@ -3,7 +3,8 @@ use std::{
     process::{Command, Stdio},
 };
 
-use sabine_bridge::{BridgeHandlers, BridgeRuntime};
+use sabine_bridge::BridgeRuntime;
+use thermal_commands::CommandHandlers;
 
 use super::{OSR_HOST_ARG, require_app_id};
 use crate::bridge::{
@@ -22,7 +23,7 @@ use crate::{SabineError, SabineProcess, SabineResult};
 pub(crate) fn launch_process(
     runtime_dir: &Path,
     config: &SabineWindowConfig,
-    bridge_handlers: &BridgeHandlers,
+    bridge_handlers: &CommandHandlers,
     url: &str,
     (handle, command_receiver): (
         SabineProcessHandle,
@@ -123,7 +124,7 @@ fn launch_activation_token() -> Option<String> {
 pub(crate) struct WindowContext {
     pub(crate) runtime_dir: PathBuf,
     pub(crate) host_binary: PathBuf,
-    pub(crate) bridge_handlers: BridgeHandlers,
+    pub(crate) bridge_handlers: CommandHandlers,
     pub(crate) primary: SabineWindowConfig,
     pub(crate) url: String,
     /// The key of the window the desktop asked the first window to open as
@@ -163,7 +164,7 @@ pub(crate) fn open_primary_window(
 pub(crate) fn attach_open_window(
     process: &mut SabineProcess,
     config: &SabineWindowConfig,
-    own_handlers: BridgeHandlers,
+    own_handlers: CommandHandlers,
     url: &str,
 ) -> SabineResult<WindowId> {
     let mut window_config = config.clone();
@@ -185,7 +186,7 @@ pub(crate) fn attach_open_window(
 fn open_window_in_host(
     process: &mut SabineProcess,
     config: &SabineWindowConfig,
-    handlers: BridgeHandlers,
+    handlers: CommandHandlers,
     url: &str,
     activation_token: Option<String>,
     restoring: Option<String>,

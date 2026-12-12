@@ -31,7 +31,7 @@ next to serde's derives:
 
 ```rust
 use sabine::prelude::*;
-use sabine::BridgeEvent;
+use sabine::AppEvent;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -66,7 +66,7 @@ struct Note {
     kind: Kind,
 }
 
-const SAVED: BridgeEvent<Saved> = BridgeEvent::new("notes.saved");
+const SAVED: AppEvent<Saved> = AppEvent::new("notes.saved");
 
 fn main() {
     SabineWindow::main(|window| {
@@ -78,8 +78,8 @@ fn main() {
     });
 }
 
-fn save_note(note: SaveNote) -> Result<Saved, BridgeError> {
-    let fail = |error: std::io::Error| BridgeError::new(format!("could not save {}: {error}", note.path));
+fn save_note(note: SaveNote) -> Result<Saved, CommandError> {
+    let fail = |error: std::io::Error| CommandError::new(format!("could not save {}: {error}", note.path));
     if note.keep_backup.unwrap_or(false) {
         std::fs::copy(&note.path, format!("{}.bak", note.path)).map_err(fail)?;
     }
@@ -90,7 +90,7 @@ fn save_note(note: SaveNote) -> Result<Saved, BridgeError> {
     })
 }
 
-fn list_notes(_: ListNotes) -> Result<Vec<Note>, BridgeError> {
+fn list_notes(_: ListNotes) -> Result<Vec<Note>, CommandError> {
     Ok(vec![Note {
         id: 1,
         title: "Groceries".into(),
@@ -99,7 +99,7 @@ fn list_notes(_: ListNotes) -> Result<Vec<Note>, BridgeError> {
 }
 ```
 
-`BridgeEvent::new` is `const`, so an event's name and payload type live in one constant that both
+`AppEvent::new` is `const`, so an event's name and payload type live in one constant that both
 `bridge_event` and the code sending the event use. [Events](/docs/bridge/events/) covers sending
 them.
 
@@ -189,9 +189,9 @@ struct SaveImage {
 }
 
 window.bridge_typed("images.save", |request: WithBody<SaveImage>| {
-    let bytes = request.body.ok_or_else(|| BridgeError::new("send the image as the body"))?;
+    let bytes = request.body.ok_or_else(|| CommandError::new("send the image as the body"))?;
     std::fs::write(&request.params.name, bytes)
-        .map_err(|error| BridgeError::new(error.to_string()))
+        .map_err(|error| CommandError::new(error.to_string()))
 })
 ```
 
@@ -257,7 +257,7 @@ window.bridge_type::<Theme>()
 - Commands registered with `bridge_handler`, `bridge_handler_async` and the descriptor variants.
   Call them with `invoke`.
 - Events sent with `emit`, `emit_to`, `emit_bytes` or `emit_bytes_to` by name, without a
-  `BridgeEvent`. Listen for them with `listen`.
+  `AppEvent`. Listen for them with `listen`.
 - Sabine's own commands and events, which the `@lantharos/sabine` package already types. See the
   [JavaScript API](/docs/reference/javascript-api/).
 

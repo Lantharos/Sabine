@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use specta::datatype::DataType;
 use specta::{Type, Types};
 
-pub use event::{BridgeEvent, Bytes};
+pub use event::{AppEvent, Bytes};
 pub use request::{TypedRequest, WithBody};
 
 type Definition = fn(&mut Types) -> DataType;
@@ -22,16 +22,16 @@ struct CommandSignature {
     body: bool,
 }
 
-/// The typed commands and events an app's pages can use, from which Sabine
-/// writes the app's TypeScript bindings.
+/// The typed commands and events an app's interface can use, rendered as the
+/// TypeScript module it imports to call them.
 #[derive(Clone, Debug, Default)]
-pub struct BridgeBindings {
+pub struct CommandBindings {
     commands: BTreeMap<String, CommandSignature>,
     events: BTreeMap<&'static str, Definition>,
     types: Vec<Definition>,
 }
 
-impl BridgeBindings {
+impl CommandBindings {
     pub fn command<Req: TypedRequest, Res: Type>(&mut self, name: impl Into<String>) {
         self.commands.insert(
             name.into(),
@@ -43,7 +43,7 @@ impl BridgeBindings {
         );
     }
 
-    pub fn event<T: Type>(&mut self, event: &BridgeEvent<T>) {
+    pub fn event<T: Type>(&mut self, event: &AppEvent<T>) {
         self.events.insert(event.name(), T::definition);
     }
 
@@ -53,9 +53,9 @@ impl BridgeBindings {
         self.types.push(T::definition);
     }
 
-    /// Renders the bindings as a TypeScript module that imports
-    /// `@lantharos/sabine`.
-    pub fn render(&self) -> Result<String, String> {
-        render::render(self)
+    /// Renders the bindings as a TypeScript module that imports `invoke` and
+    /// `listen` from `package` and opens with the `prelude` comment.
+    pub fn render(&self, package: &str, prelude: &str) -> Result<String, String> {
+        render::render(self, package, prelude)
     }
 }

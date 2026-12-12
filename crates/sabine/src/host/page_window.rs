@@ -1,5 +1,5 @@
-use sabine_bridge::BridgeHandlers;
 use serde::Deserialize;
+use thermal_commands::CommandHandlers;
 
 use super::process::WindowId;
 use crate::window::config::SabineWindowConfig;
@@ -66,7 +66,7 @@ impl SabineProcess {
         let url = app_page_url(&self.windows.url, &page.url)?;
         let config = page.config(&self.windows.primary);
         config.validate()?;
-        crate::osr::launch::attach_open_window(self, &config, BridgeHandlers::default(), &url)
+        crate::osr::launch::attach_open_window(self, &config, CommandHandlers::default(), &url)
     }
 }
 

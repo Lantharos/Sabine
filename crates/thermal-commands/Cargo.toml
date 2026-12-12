@@ -1,0 +1,25 @@
+[package]
+name = "thermal-commands"
+description = "Commands an app's interface calls in Rust, and the typed TypeScript bindings for them"
+keywords = ["commands", "ipc", "bindings", "typescript", "desktop"]
+categories = ["api-bindings", "gui"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+readme = "README.md"
+
+[features]
+default = ["bindings"]
+bindings = ["dep:specta", "dep:specta-serde", "dep:specta-typescript"]
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+specta = { workspace = true, optional = true }
+specta-serde = { workspace = true, optional = true }
+specta-typescript = { workspace = true, optional = true }
+

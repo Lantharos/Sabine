@@ -17,6 +17,7 @@ this website. This page covers working on Sabine itself; to build apps with it, 
   - sabine/ the public window API apps use
   - sabine-platform/ window and platform types and native primitives
   - sabine-runtime/ CEF runtime discovery, downloads and files
+  - thermal-commands/ commands, their handlers and typed TypeScript bindings
   - sabine-bridge/ the bridge protocol and the scripts pages get
   - sabine-host/ the C++ CEF host and its build
   - sabine-dialog/ Sabine's own setup, prompt and notice windows
@@ -59,8 +60,11 @@ primitives such as tray icons, notifications, appearance, portals and Wayland pr
 **`sabine-runtime`** finds, downloads, validates, installs and prunes CEF runtimes, and owns the
 runtime paths, file locks, leases and atomic file replacement the other crates share.
 
-**`sabine-bridge`** defines the bridge: the command registry, its security model, TypeScript
-binding generation, guest pages and activities. The JavaScript the host evaluates in pages lives in
+**`thermal-commands`** defines commands, their handlers and TypeScript binding generation, with
+nothing tied to Chromium, so other frameworks share them.
+
+**`sabine-bridge`** carries commands between pages and the app: the command registry, its security
+model, guest pages and activities. The JavaScript the host evaluates in pages lives in
 `src/scripts`.
 
 **`sabine-host`** embeds the C++ sources of the CEF host from `shared/` and builds them with cmake

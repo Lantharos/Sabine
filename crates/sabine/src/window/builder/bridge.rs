@@ -1,10 +1,10 @@
 use std::future::Future;
 
-use sabine_bridge::{
-    BridgeCommand, BridgeCommandDescriptor, BridgeError, BridgeEvent, BridgeResponse, BridgeResult,
-    TypedRequest,
-};
+use sabine_bridge::BridgeCommandDescriptor;
 use specta::Type;
+use thermal_commands::{
+    AppEvent, CommandError, CommandRequest, CommandResponse, CommandResult, TypedRequest,
+};
 
 use crate::SabineWindow;
 
@@ -14,7 +14,7 @@ impl SabineWindow {
     /// use [`Self::bridge_handler_async`] for that.
     pub fn bridge_handler<F>(self, command_name: impl Into<String>, handler: F) -> Self
     where
-        F: Fn(BridgeCommand) -> BridgeResult + Send + Sync + 'static,
+        F: Fn(CommandRequest) -> CommandResult + Send + Sync + 'static,
     {
         self.bridge_descriptor_handler(BridgeCommandDescriptor::new(command_name), handler)
     }
@@ -27,7 +27,7 @@ impl SabineWindow {
     where
         Req: TypedRequest,
         Res: serde::Serialize + Type,
-        F: Fn(Req) -> Result<Res, BridgeError> + Send + Sync + 'static,
+        F: Fn(Req) -> Result<Res, CommandError> + Send + Sync + 'static,
     {
         let command_name = command_name.into();
         self.bridge_bindings
@@ -49,7 +49,7 @@ impl SabineWindow {
         Req: TypedRequest,
         Res: serde::Serialize + Type,
         F: Fn(Req) -> Fut + Send + Sync + 'static,
-        Fut: Future<Output = Result<Res, BridgeError>> + Send + 'static,
+        Fut: Future<Output = Result<Res, CommandError>> + Send + 'static,
     {
         let command_name = command_name.into();
         self.bridge_bindings
@@ -63,7 +63,7 @@ impl SabineWindow {
     /// Adds an event the app sends with
     /// [`BridgeEventEmitter::send`](crate::BridgeEventEmitter::send) to the
     /// app's TypeScript bindings.
-    pub fn bridge_event<T: Type>(mut self, event: &BridgeEvent<T>) -> Self {
+    pub fn bridge_event<T: Type>(mut self, event: &AppEvent<T>) -> Self {
         self.bridge_bindings.event(event);
         self
     }
@@ -82,7 +82,7 @@ impl SabineWindow {
         handler: F,
     ) -> Self
     where
-        F: Fn(BridgeCommand) -> BridgeResult + Send + Sync + 'static,
+        F: Fn(CommandRequest) -> CommandResult + Send + Sync + 'static,
     {
         self.bridge_handlers
             .register(descriptor.name.clone(), handler);
@@ -95,8 +95,8 @@ impl SabineWindow {
     /// Tokio, so Tokio timers and I/O work inside the handler.
     pub fn bridge_handler_async<F, Fut>(self, command_name: impl Into<String>, handler: F) -> Self
     where
-        F: Fn(BridgeCommand) -> Fut + Send + Sync + 'static,
-        Fut: Future<Output = BridgeResult> + Send + 'static,
+        F: Fn(CommandRequest) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = CommandResult> + Send + 'static,
     {
         self.bridge_descriptor_handler_async(BridgeCommandDescriptor::new(command_name), handler)
     }
@@ -107,8 +107,8 @@ impl SabineWindow {
         handler: F,
     ) -> Self
     where
-        F: Fn(BridgeCommand) -> Fut + Send + Sync + 'static,
-        Fut: Future<Output = BridgeResult> + Send + 'static,
+        F: Fn(CommandRequest) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = CommandResult> + Send + 'static,
     {
         self.bridge_handlers
             .register_async(descriptor.name.clone(), handler);
@@ -117,8 +117,8 @@ impl SabineWindow {
     }
 }
 
-fn json_response(answer: impl serde::Serialize) -> BridgeResult {
+fn json_response(answer: impl serde::Serialize) -> CommandResult {
     let value = serde_json::to_value(answer)
-        .map_err(|error| BridgeError::new(format!("failed to encode bridge result: {error}")))?;
-    Ok(BridgeResponse::json(value))
+        .map_err(|error| CommandError::new(format!("failed to encode bridge result: {error}")))?;
+    Ok(CommandResponse::json(value))
 }

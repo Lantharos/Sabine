@@ -29,10 +29,9 @@ pub use launch::metrics::{SabineLaunchMetric, SabineLaunchMetricsSnapshot};
 pub use log;
 pub use menu::{MenuActivation, MenuItem, MenuKind, MenuRole};
 pub use sabine_bridge::{
-    ActivityOptions, ActivityRecord, BridgeCommand, BridgeCommandDescriptor, BridgeError,
-    BridgeEvent, BridgeResponse, BridgeResult, Bytes, ContentSecurity, GuestBounds,
+    ActivityOptions, ActivityRecord, BridgeCommandDescriptor, ContentSecurity, GuestBounds,
     GuestCreateOptions, GuestDownloadAction, GuestHostControl, GuestPopupPolicy, KeepAwake,
-    SabineActivityLease, TypedRequest, WindowControl, WindowSize, WithBody,
+    SabineActivityLease, WindowControl, WindowSize,
 };
 pub use sabine_platform::{
     AppBadge, AppProgress, Appearance, AutostartEntry, BackdropMaterial, BackdropPreference,
@@ -51,6 +50,10 @@ pub use surface::{
     Damage, DmabufFormat, DmabufPlane, NativeSurface, ScrollDelta, SurfaceBuffer, SurfaceDmabuf,
     SurfaceEvent, SurfaceShm, SurfaceTimeline, SyncPoint,
 };
+pub use thermal_commands::{
+    AppEvent, Bytes, CommandError, CommandRequest, CommandResponse, CommandResult, TypedRequest,
+    WithBody,
+};
 pub use updates::{AppUpdate, AppUpdates, UpdateProgress, UpdateState, UpdateStatus};
 pub use window::{
     AppChrome, Download, DownloadControl, DownloadDecision, DownloadState, PermissionDecision,
@@ -62,7 +65,7 @@ pub use window::{
 /// Common imports for app authors.
 pub mod prelude {
     pub use crate::{
-        AppChrome, AppEnvironment, BridgeCommand, BridgeError, BridgeResponse, BridgeResult,
+        AppChrome, AppEnvironment, CommandError, CommandRequest, CommandResponse, CommandResult,
         SabineColor, SabineError, SabineLifecyclePolicy, SabineProcess, SabineProcessHandle,
         SabineResult, SabineWindow, SabineWindowChrome, TrayIcon, WindowBackgroundEffect,
         WindowInsets, WindowRegion, WindowRegionRect,

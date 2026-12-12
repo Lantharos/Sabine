@@ -9,7 +9,7 @@ use super::walk::walk;
 
 const SERIALIZE: &str = "_Serialize";
 const DESERIALIZE: &str = "_Deserialize";
-const DISTINCT: &str = "__SabineDistinct";
+const DISTINCT: &str = "__ThermalDistinct";
 
 pub(super) type TypeKey = (Cow<'static, str>, Cow<'static, str>);
 

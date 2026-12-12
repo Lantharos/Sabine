@@ -1,5 +1,5 @@
 #[derive(Clone, Debug, PartialEq)]
-pub struct BridgeCommand {
+pub struct CommandRequest {
     pub name: String,
     pub params: serde_json::Value,
     pub origin: Option<String>,
@@ -10,13 +10,13 @@ pub struct BridgeCommand {
 }
 
 #[derive(Clone, Debug)]
-pub struct BridgeResponse {
+pub struct CommandResponse {
     pub result: serde_json::Value,
     /// Answers the call with bytes, which the page receives as a `Uint8Array`.
     pub body: Option<Vec<u8>>,
 }
 
-impl BridgeResponse {
+impl CommandResponse {
     pub fn json(result: serde_json::Value) -> Self {
         Self { result, body: None }
     }
@@ -30,11 +30,11 @@ impl BridgeResponse {
 }
 
 #[derive(Clone, Debug)]
-pub struct BridgeError {
+pub struct CommandError {
     pub message: String,
 }
 
-impl BridgeError {
+impl CommandError {
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
@@ -42,12 +42,12 @@ impl BridgeError {
     }
 }
 
-impl std::fmt::Display for BridgeError {
+impl std::fmt::Display for CommandError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.message)
     }
 }
 
-impl std::error::Error for BridgeError {}
+impl std::error::Error for CommandError {}
 
-pub type BridgeResult = std::result::Result<BridgeResponse, BridgeError>;
+pub type CommandResult = std::result::Result<CommandResponse, CommandError>;

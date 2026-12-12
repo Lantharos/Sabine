@@ -8,7 +8,9 @@ use std::{
 };
 
 use futures_util::FutureExt;
-use sabine_bridge::{BridgeCommand, BridgeError, BridgeFuture, BridgeOutcome, BridgeResult};
+use thermal_commands::{
+    CommandError, CommandFuture, CommandOutcome, CommandRequest, CommandResult,
+};
 
 use super::emitter::BridgeEventEmitter;
 use super::frame::Frame;
@@ -26,7 +28,7 @@ const MAX_PENDING_REQUESTS: usize = 128;
 
 pub(super) struct BridgeIpcRequest {
     reply: ReplyTo,
-    command: BridgeCommand,
+    command: CommandRequest,
 }
 
 struct ReplyTo {
@@ -50,7 +52,7 @@ impl BridgeIpcRequest {
                 browser_id: browser_id.to_string(),
                 id: id.to_string(),
             },
-            command: BridgeCommand {
+            command: CommandRequest {
                 origin: Some(origin.to_string()).filter(|origin| !origin.is_empty()),
                 name: name.to_string(),
                 params,
@@ -67,7 +69,7 @@ impl ReplyTo {
         !self.id.is_empty()
     }
 
-    fn answer(self, window: WindowId, result: BridgeResult) -> Option<Arc<[u8]>> {
+    fn answer(self, window: WindowId, result: CommandResult) -> Option<Arc<[u8]>> {
         if !self.wants_answer() {
             return None;
         }
@@ -120,19 +122,19 @@ impl WindowCalls {
                     for update in &updates {
                         self.emitter.emit_activity_update(update);
                     }
-                    BridgeOutcome::Ready(result)
+                    CommandOutcome::Ready(result)
                 }
                 None => self.runtime.dispatch_from_authorized_document(command),
             }
         }))
-        .unwrap_or_else(|_| BridgeOutcome::Ready(Err(handler_panicked())));
+        .unwrap_or_else(|_| CommandOutcome::Ready(Err(handler_panicked())));
         match outcome {
-            BridgeOutcome::Ready(result) => {
+            CommandOutcome::Ready(result) => {
                 if let Some(answer) = reply.answer(self.window, result) {
                     self.writer.answer(answer);
                 }
             }
-            BridgeOutcome::Pending(future) => {
+            CommandOutcome::Pending(future) => {
                 sabine_platform::async_runtime().spawn(answer(
                     self.window,
                     reply,
@@ -219,7 +221,7 @@ impl BridgeRequestDispatcher {
         let notice = if request.reply.wants_answer() {
             request.reply.answer(
                 self.window.window,
-                Err(BridgeError::new(
+                Err(CommandError::new(
                     "Bridge request capacity is exhausted; retry later",
                 )),
             )
@@ -234,7 +236,7 @@ impl BridgeRequestDispatcher {
     }
 }
 
-async fn answer(window: WindowId, reply: ReplyTo, future: BridgeFuture, writer: BridgeWriter) {
+async fn answer(window: WindowId, reply: ReplyTo, future: CommandFuture, writer: BridgeWriter) {
     let result = AssertUnwindSafe(future)
         .catch_unwind()
         .await
@@ -244,8 +246,8 @@ async fn answer(window: WindowId, reply: ReplyTo, future: BridgeFuture, writer: 
     }
 }
 
-fn handler_panicked() -> BridgeError {
-    BridgeError::new("Bridge handler panicked")
+fn handler_panicked() -> CommandError {
+    CommandError::new("Bridge handler panicked")
 }
 
 #[cfg(all(test, unix))]
@@ -254,7 +256,8 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use sabine_bridge::{BridgeHandlers, BridgeResponse, BridgeRuntime};
+    use sabine_bridge::BridgeRuntime;
+    use thermal_commands::{CommandHandlers, CommandResponse};
 
     use super::*;
 
@@ -262,12 +265,12 @@ mod tests {
     fn waiting_async_handlers_do_not_hold_workers() {
         let waiting = worker_count() + 2;
         let barrier = Arc::new(tokio::sync::Barrier::new(waiting));
-        let mut handlers = BridgeHandlers::default();
+        let mut handlers = CommandHandlers::default();
         handlers.register_async("wait", move |_| {
             let barrier = Arc::clone(&barrier);
             async move {
                 barrier.wait().await;
-                Ok(BridgeResponse::json(serde_json::Value::Null))
+                Ok(CommandResponse::json(serde_json::Value::Null))
             }
         });
         let mut window = Command::new("cat")

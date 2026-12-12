@@ -1,41 +1,41 @@
 use std::{collections::BTreeMap, future::Future, pin::Pin, sync::Arc};
 
-use super::command::{BridgeCommand, BridgeError, BridgeResult};
+use super::command::{CommandError, CommandRequest, CommandResult};
 
 /// The answer of an async handler, which the bridge awaits without holding a
 /// worker thread.
-pub type BridgeFuture = Pin<Box<dyn Future<Output = BridgeResult> + Send>>;
+pub type CommandFuture = Pin<Box<dyn Future<Output = CommandResult> + Send>>;
 
 /// What a dispatched command produced: its answer, or a future that answers it.
-pub enum BridgeOutcome {
-    Ready(BridgeResult),
-    Pending(BridgeFuture),
+pub enum CommandOutcome {
+    Ready(CommandResult),
+    Pending(CommandFuture),
 }
 
 #[derive(Clone)]
 enum BridgeHandler {
-    Sync(Arc<dyn Fn(BridgeCommand) -> BridgeResult + Send + Sync>),
-    Async(Arc<dyn Fn(BridgeCommand) -> BridgeFuture + Send + Sync>),
+    Sync(Arc<dyn Fn(CommandRequest) -> CommandResult + Send + Sync>),
+    Async(Arc<dyn Fn(CommandRequest) -> CommandFuture + Send + Sync>),
 }
 
 #[derive(Clone, Default)]
-pub struct BridgeHandlers {
+pub struct CommandHandlers {
     handlers: BTreeMap<String, BridgeHandler>,
 }
 
-impl std::fmt::Debug for BridgeHandlers {
+impl std::fmt::Debug for CommandHandlers {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
-            .debug_struct("BridgeHandlers")
+            .debug_struct("CommandHandlers")
             .field("commands", &self.handlers.keys().collect::<Vec<_>>())
             .finish()
     }
 }
 
-impl BridgeHandlers {
+impl CommandHandlers {
     pub fn register<F>(&mut self, command_name: impl Into<String>, handler: F)
     where
-        F: Fn(BridgeCommand) -> BridgeResult + Send + Sync + 'static,
+        F: Fn(CommandRequest) -> CommandResult + Send + Sync + 'static,
     {
         self.handlers
             .insert(command_name.into(), BridgeHandler::Sync(Arc::new(handler)));
@@ -43,8 +43,8 @@ impl BridgeHandlers {
 
     pub fn register_async<F, Fut>(&mut self, command_name: impl Into<String>, handler: F)
     where
-        F: Fn(BridgeCommand) -> Fut + Send + Sync + 'static,
-        Fut: Future<Output = BridgeResult> + Send + 'static,
+        F: Fn(CommandRequest) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = CommandResult> + Send + 'static,
     {
         self.handlers.insert(
             command_name.into(),
@@ -54,15 +54,15 @@ impl BridgeHandlers {
 
     /// Adds the handlers of `other`, which replace any registered here under
     /// the same name.
-    pub fn extend(&mut self, other: BridgeHandlers) {
+    pub fn extend(&mut self, other: CommandHandlers) {
         self.handlers.extend(other.handlers);
     }
 
-    pub fn dispatch(&self, command: BridgeCommand) -> BridgeOutcome {
+    pub fn dispatch(&self, command: CommandRequest) -> CommandOutcome {
         match self.handlers.get(&command.name) {
-            Some(BridgeHandler::Sync(handler)) => BridgeOutcome::Ready(handler(command)),
-            Some(BridgeHandler::Async(handler)) => BridgeOutcome::Pending(handler(command)),
-            None => BridgeOutcome::Ready(Err(BridgeError::new(format!(
+            Some(BridgeHandler::Sync(handler)) => CommandOutcome::Ready(handler(command)),
+            Some(BridgeHandler::Async(handler)) => CommandOutcome::Pending(handler(command)),
+            None => CommandOutcome::Ready(Err(CommandError::new(format!(
                 "Bridge command `{}` has no handler",
                 command.name
             )))),

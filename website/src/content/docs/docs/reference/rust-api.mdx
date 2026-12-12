@@ -33,7 +33,7 @@ cargo doc -p sabine --open
 
 ```rust
 use sabine::prelude::*;
-// AppChrome, AppEnvironment, BridgeCommand, BridgeError, BridgeResponse, BridgeResult,
+// AppChrome, AppEnvironment, CommandRequest, CommandError, CommandResponse, CommandResult,
 // SabineColor, SabineError, SabineLifecyclePolicy, SabineProcess, SabineProcessHandle,
 // SabineResult, SabineWindow, SabineWindowChrome, TrayIcon, WindowBackgroundEffect,
 // WindowRegion, WindowRegionRect
@@ -89,10 +89,10 @@ fn main() {
     });
 }
 
-fn create_note(note: NewNote) -> Result<Note, BridgeError> {
+fn create_note(note: NewNote) -> Result<Note, CommandError> {
     let title = note.title.trim();
     if title.is_empty() {
-        return Err(BridgeError::new("A note needs a title"));
+        return Err(CommandError::new("A note needs a title"));
     }
     Ok(Note {
         id: format!("note-{}", title.len()),
@@ -349,30 +349,30 @@ pub fn bridge_typed<Req, Res, F>(self, name: impl Into<String>, handler: F) -> S
 where
     Req: TypedRequest,
     Res: serde::Serialize + specta::Type,
-    F: Fn(Req) -> Result<Res, BridgeError> + Send + Sync + 'static;
+    F: Fn(Req) -> Result<Res, CommandError> + Send + Sync + 'static;
 
 pub fn bridge_typed_async<Req, Res, F, Fut>(self, name: impl Into<String>, handler: F) -> Self
 where
     F: Fn(Req) -> Fut + Send + Sync + 'static,
-    Fut: Future<Output = Result<Res, BridgeError>> + Send + 'static;
+    Fut: Future<Output = Result<Res, CommandError>> + Send + 'static;
 
 pub fn bridge_handler<F>(self, name: impl Into<String>, handler: F) -> Self
 where
-    F: Fn(BridgeCommand) -> BridgeResult + Send + Sync + 'static;
+    F: Fn(CommandRequest) -> CommandResult + Send + Sync + 'static;
 
 pub fn bridge_handler_async<F, Fut>(self, name: impl Into<String>, handler: F) -> Self
 where
-    F: Fn(BridgeCommand) -> Fut + Send + Sync + 'static,
-    Fut: Future<Output = BridgeResult> + Send + 'static;
+    F: Fn(CommandRequest) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = CommandResult> + Send + 'static;
 
 pub fn bridge_descriptor_handler<F>(self, descriptor: BridgeCommandDescriptor, handler: F) -> Self;
 pub fn bridge_descriptor_handler_async<F, Fut>(self, descriptor: BridgeCommandDescriptor, handler: F) -> Self;
 
-pub fn bridge_event<T: specta::Type>(self, event: &BridgeEvent<T>) -> Self;
+pub fn bridge_event<T: specta::Type>(self, event: &AppEvent<T>) -> Self;
 pub fn bridge_type<T: specta::Type>(self) -> Self;
 ```
 
-Typed commands deserialize their parameters into `Req` and answer with `Res` as JSON, and they appear in the app's generated TypeScript bindings, as do events declared with `bridge_event` and extra types added with `bridge_type`. `Req` is any type that derives `Deserialize` and `specta::Type`, or `WithBody<T>` for such a `T` and the bytes the page sent with the call. Raw handlers receive the whole `BridgeCommand`, including binary bodies. Synchronous handlers run on four worker threads per window and shouldn't wait on slow work; async handlers are awaited on `sabine::async_runtime()`. Descriptor handlers let extra origins call one command. Register a command for one desktop under `#[cfg(target_os = "...")]`.
+Typed commands deserialize their parameters into `Req` and answer with `Res` as JSON, and they appear in the app's generated TypeScript bindings, as do events declared with `bridge_event` and extra types added with `bridge_type`. `Req` is any type that derives `Deserialize` and `specta::Type`, or `WithBody<T>` for such a `T` and the bytes the page sent with the call. Raw handlers receive the whole `CommandRequest`, including binary bodies. Synchronous handlers run on four worker threads per window and shouldn't wait on slow work; async handlers are awaited on `sabine::async_runtime()`. Descriptor handlers let extra origins call one command. Register a command for one desktop under `#[cfg(target_os = "...")]`.
 
 See [Commands](/docs/bridge/commands/), [Typed bindings](/docs/bridge/typed-bindings/) and [Events](/docs/bridge/events/).
 
@@ -547,8 +547,8 @@ impl AsFd for NativeSurface;
 impl BridgeEventEmitter {
     pub fn emit(&self, name: impl Into<String>, payload: serde_json::Value) -> bool;
     pub fn emit_to(&self, window: WindowId, name: impl Into<String>, payload: serde_json::Value) -> bool;
-    pub fn send<T: Serialize>(&self, event: &BridgeEvent<T>, payload: &T) -> bool;
-    pub fn send_bytes(&self, event: &BridgeEvent<Bytes>, bytes: &[u8]) -> bool;
+    pub fn send<T: Serialize>(&self, event: &AppEvent<T>, payload: &T) -> bool;
+    pub fn send_bytes(&self, event: &AppEvent<Bytes>, bytes: &[u8]) -> bool;
     pub fn emit_bytes(&self, name: impl Into<String>, bytes: &[u8]) -> bool;
     pub fn emit_bytes_to(&self, window: WindowId, name: impl Into<String>, bytes: &[u8]) -> bool;
 
@@ -661,7 +661,7 @@ See [Architecture](/docs/concepts/architecture/#from-launch-to-first-frame) for 
 ## Bridge types
 
 ```rust
-pub struct BridgeCommand {
+pub struct CommandRequest {
     pub name: String,
     pub params: serde_json::Value,
     pub origin: Option<String>,
@@ -669,28 +669,28 @@ pub struct BridgeCommand {
     pub window: Option<u32>,
 }
 
-pub struct BridgeResponse {
+pub struct CommandResponse {
     pub result: serde_json::Value,
     pub body: Option<Vec<u8>>,
 }
 
-impl BridgeResponse {
+impl CommandResponse {
     pub fn json(result: serde_json::Value) -> Self;
     pub fn bytes(body: impl Into<Vec<u8>>) -> Self;
 }
 
-pub struct BridgeError {
+pub struct CommandError {
     pub message: String,
 }
 
-impl BridgeError {
+impl CommandError {
     pub fn new(message: impl Into<String>) -> Self;
 }
 
-pub type BridgeResult = Result<BridgeResponse, BridgeError>;
+pub type CommandResult = Result<CommandResponse, CommandError>;
 ```
 
-`window` names the window whose page made the call, for answering it alone with `emit_to`. `BridgeError` implements `Display` and `std::error::Error`; its message is what the page sees when the call fails.
+`window` names the window whose page made the call, for answering it alone with `emit_to`. `CommandError` implements `Display` and `std::error::Error`; its message is what the page sees when the call fails.
 
 ```rust
 impl BridgeCommandDescriptor {
@@ -698,7 +698,7 @@ impl BridgeCommandDescriptor {
     pub fn allowed_origin(self, origin: impl Into<String>) -> Self;
 }
 
-impl<T> BridgeEvent<T> {
+impl<T> AppEvent<T> {
     pub const fn new(name: &'static str) -> Self;
     pub const fn name(&self) -> &'static str;
 }
@@ -714,10 +714,10 @@ pub struct ContentSecurity {
 Declare events as constants and send them through the emitter:
 
 ```rust
-use sabine::{BridgeEvent, Bytes};
+use sabine::{AppEvent, Bytes};
 
-const NOTE_SAVED: BridgeEvent<String> = BridgeEvent::new("notes.saved");
-const TERMINAL_OUTPUT: BridgeEvent<Bytes> = BridgeEvent::new("terminal.output");
+const NOTE_SAVED: AppEvent<String> = AppEvent::new("notes.saved");
+const TERMINAL_OUTPUT: AppEvent<Bytes> = AppEvent::new("terminal.output");
 ```
 
 ### Guests

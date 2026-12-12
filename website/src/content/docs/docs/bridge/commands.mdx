@@ -51,10 +51,10 @@ fn main() {
     SabineWindow::main(|window| Ok(window.app().bridge_typed("notes.rename", rename_note)));
 }
 
-fn rename_note(request: RenameNote) -> Result<RenamedNote, BridgeError> {
+fn rename_note(request: RenameNote) -> Result<RenamedNote, CommandError> {
     let title = request.new_title.trim();
     if title.is_empty() {
-        return Err(BridgeError::new("A note needs a title"));
+        return Err(CommandError::new("A note needs a title"));
     }
     Ok(RenamedNote {
         id: request.id,
@@ -75,12 +75,12 @@ const { title } = await commands.notesRename({ id: 7, newTitle: "Groceries" });
 
 | Builder method | Handler | Use it for |
 | --- | --- | --- |
-| `bridge_typed(name, handler)` | `Fn(Req) -> Result<Res, BridgeError>` | Most commands: typed params in, along with bytes the page sent when `Req` is [`WithBody<T>`](/docs/bridge/typed-bindings/#commands-that-take-bytes), JSON out, included in the bindings. |
-| `bridge_typed_async(name, handler)` | `Fn(Req) -> impl Future<Output = Result<Res, BridgeError>>` | Typed commands that wait on I/O, timers or other tasks. |
-| `bridge_handler(name, handler)` | `Fn(BridgeCommand) -> BridgeResult` | Commands that read the raw call, such as the calling window or origin, or that answer with bytes. |
-| `bridge_handler_async(name, handler)` | `Fn(BridgeCommand) -> impl Future<Output = BridgeResult>` | The same, asynchronously. |
-| `bridge_descriptor_handler(descriptor, handler)` | `Fn(BridgeCommand) -> BridgeResult` | A raw command that one more origin may call. See [Security](/docs/bridge/security/#commands-for-one-more-origin). |
-| `bridge_descriptor_handler_async(descriptor, handler)` | `Fn(BridgeCommand) -> impl Future<Output = BridgeResult>` | The same, asynchronously. |
+| `bridge_typed(name, handler)` | `Fn(Req) -> Result<Res, CommandError>` | Most commands: typed params in, along with bytes the page sent when `Req` is [`WithBody<T>`](/docs/bridge/typed-bindings/#commands-that-take-bytes), JSON out, included in the bindings. |
+| `bridge_typed_async(name, handler)` | `Fn(Req) -> impl Future<Output = Result<Res, CommandError>>` | Typed commands that wait on I/O, timers or other tasks. |
+| `bridge_handler(name, handler)` | `Fn(CommandRequest) -> CommandResult` | Commands that read the raw call, such as the calling window or origin, or that answer with bytes. |
+| `bridge_handler_async(name, handler)` | `Fn(CommandRequest) -> impl Future<Output = CommandResult>` | The same, asynchronously. |
+| `bridge_descriptor_handler(descriptor, handler)` | `Fn(CommandRequest) -> CommandResult` | A raw command that one more origin may call. See [Security](/docs/bridge/security/#commands-for-one-more-origin). |
+| `bridge_descriptor_handler_async(descriptor, handler)` | `Fn(CommandRequest) -> impl Future<Output = CommandResult>` | The same, asynchronously. |
 
 Every handler is `Send + Sync + 'static`, since calls run on other threads, and every future is
 `Send + 'static`. Registering a name twice keeps the last handler.
@@ -90,7 +90,7 @@ bindings. Commands registered with the raw methods are called with `invoke` by n
 
 ### Raw commands
 
-A raw handler receives a `BridgeCommand`:
+A raw handler receives a `CommandRequest`:
 
 | Field | Type | Contents |
 | --- | --- | --- |
@@ -100,8 +100,8 @@ A raw handler receives a `BridgeCommand`:
 | `window` | `Option<WindowId>` | The window whose page made the call. |
 | `origin` | `Option<String>` | The calling document's origin, such as `sabine://app` or `https://app.example.com`. |
 
-It answers with a `BridgeResponse`: `BridgeResponse::json(value)` resolves the page's promise with
-that value, and `BridgeResponse::bytes(bytes)` resolves it with a `Uint8Array`.
+It answers with a `CommandResponse`: `CommandResponse::json(value)` resolves the page's promise with
+that value, and `CommandResponse::bytes(bytes)` resolves it with a `Uint8Array`.
 
 This app keeps attachments in its data folder. The page sends a file's contents as bytes and reads
 them back as bytes, without JSON or base64 in between:
@@ -122,33 +122,33 @@ fn main() {
     });
 }
 
-fn attachment_path(command: &BridgeCommand) -> Result<PathBuf, BridgeError> {
+fn attachment_path(command: &CommandRequest) -> Result<PathBuf, CommandError> {
     let name = command.params["name"]
         .as_str()
         .filter(|name| !name.is_empty() && !name.contains(['/', '\\']) && *name != "..")
-        .ok_or_else(|| BridgeError::new("`name` must be a plain file name"))?;
+        .ok_or_else(|| CommandError::new("`name` must be a plain file name"))?;
     Ok(AppEnvironment::current()
         .app_data_dir(APP_ID)
         .join("attachments")
         .join(name))
 }
 
-fn save_attachment(command: BridgeCommand) -> BridgeResult {
+fn save_attachment(command: CommandRequest) -> CommandResult {
     let path = attachment_path(&command)?;
     let contents = command
         .body
-        .ok_or_else(|| BridgeError::new("the call carries no file"))?;
+        .ok_or_else(|| CommandError::new("the call carries no file"))?;
     std::fs::create_dir_all(path.parent().expect("attachments live in a folder"))
         .and_then(|()| std::fs::write(&path, contents))
-        .map_err(|error| BridgeError::new(format!("could not save the attachment: {error}")))?;
-    Ok(BridgeResponse::json(serde_json::Value::Null))
+        .map_err(|error| CommandError::new(format!("could not save the attachment: {error}")))?;
+    Ok(CommandResponse::json(serde_json::Value::Null))
 }
 
-fn read_attachment(command: BridgeCommand) -> BridgeResult {
+fn read_attachment(command: CommandRequest) -> CommandResult {
     let path = attachment_path(&command)?;
     let contents = std::fs::read(path)
-        .map_err(|error| BridgeError::new(format!("could not read the attachment: {error}")))?;
-    Ok(BridgeResponse::bytes(contents))
+        .map_err(|error| CommandError::new(format!("could not read the attachment: {error}")))?;
+    Ok(CommandResponse::bytes(contents))
 }
 ```
 
@@ -198,10 +198,10 @@ fn main() {
     SabineWindow::main(|window| Ok(window.app().bridge_typed_async("notes.load", load_note)));
 }
 
-async fn load_note(request: LoadNote) -> Result<Note, BridgeError> {
+async fn load_note(request: LoadNote) -> Result<Note, CommandError> {
     let body = tokio::fs::read_to_string(note_path(request.id))
         .await
-        .map_err(|error| BridgeError::new(format!("could not read the note: {error}")))?;
+        .map_err(|error| CommandError::new(format!("could not read the note: {error}")))?;
     Ok(Note { id: request.id, body })
 }
 
@@ -220,7 +220,7 @@ never calls `block_on`; it awaits.
 
 ## Errors
 
-A handler fails by returning a `BridgeError`. `BridgeError::new(message)` takes any string, and
+A handler fails by returning a `CommandError`. `CommandError::new(message)` takes any string, and
 the page's promise rejects with an `Error` whose `message` is that string. Only the message
 crosses the bridge, so write it for the person reading it, or for the page code that shows it.
 
@@ -228,14 +228,14 @@ Other error types convert with `map_err`:
 
 ```rust
 let text = std::fs::read_to_string(&path)
-    .map_err(|error| BridgeError::new(format!("could not open {}: {error}", path.display())))?;
+    .map_err(|error| CommandError::new(format!("could not open {}: {error}", path.display())))?;
 ```
 
 The page sees these rejections:
 
 | What happened | The promise rejects with |
 | --- | --- |
-| The handler returned `Err(BridgeError::new(message))` | `Error` with `message` |
+| The handler returned `Err(CommandError::new(message))` | `Error` with `message` |
 | A typed command's params did not deserialize | `Error`: `invalid bridge params: …` |
 | A typed command's result did not serialize | `Error`: `failed to encode bridge result: …` |
 | The handler panicked | `Error`: `Bridge handler panicked` |

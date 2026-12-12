@@ -3070,6 +3070,7 @@ dependencies = [
  "shell-words",
  "specta",
  "tempfile",
+ "thermal-commands",
  "thiserror 2.0.21",
  "tokio",
  "toml",
@@ -3092,9 +3093,7 @@ version = "0.125.0"
 dependencies = [
  "serde",
  "serde_json",
- "specta",
- "specta-serde",
- "specta-typescript",
+ "thermal-commands",
 ]
 
 [[package]]
@@ -3759,6 +3758,17 @@ dependencies = [
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "thermal-commands"
+version = "0.124.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "specta",
+ "specta-serde",
+ "specta-typescript",
 ]
 
 [[package]]
