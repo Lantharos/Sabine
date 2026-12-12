@@ -1,23 +1,24 @@
 use std::collections::BTreeSet;
 
 use serde_json::json;
-use winit::{
-    event::{ButtonSource, DeviceEvent, KeyEvent, MouseScrollDelta},
-    platform::scancode::PhysicalKeyExtScancode,
-    window::CursorGrabMode,
-};
+use winit::{event::KeyEvent, platform::scancode::PhysicalKeyExtScancode, window::CursorGrabMode};
 
+use super::pointer::Claim;
 use crate::osr::host::native::OsrNativeHost;
-use crate::surface::{ScrollDelta, SurfaceEvent};
-
-const BTN_LEFT: u32 = 0x110;
+use crate::surface::SurfaceEvent;
 
 /// Which native surface takes the keyboard and pointer instead of the page.
+/// A button pressed on a surface keeps the pointer there until the last one
+/// goes up, wherever it moves meanwhile.
 #[derive(Default)]
 pub(in crate::osr::host) struct SurfaceInput {
     pub(in crate::osr::host) focused: Option<u64>,
     pub(in crate::osr::host) locked: Option<u64>,
-    hovered: Option<u64>,
+    pub(super) hovered: Option<u64>,
+    pub(super) pointer: Option<(f64, f64)>,
+    pub(super) grab: Option<u64>,
+    pub(super) buttons: BTreeSet<u32>,
+    pub(super) claims: Vec<Claim>,
     pressed: BTreeSet<u32>,
 }
 
@@ -42,96 +43,6 @@ impl OsrNativeHost {
         self.native_surfaces
             .tell(id, &SurfaceEvent::Key { code, pressed });
         true
-    }
-
-    /// Tells the surface under the pointer where it is. The page still
-    /// hears of the move, for its cursor and hover styles.
-    pub(in crate::osr::host) fn surface_pointer_moved(&mut self, x: f64, y: f64) {
-        if self.surface_input.locked.is_some() {
-            return;
-        }
-        let under = self.native_surfaces.input_at(x, y);
-        if let Some(left) = self
-            .surface_input
-            .hovered
-            .filter(|&hovered| Some(hovered) != under)
-        {
-            self.native_surfaces.tell(left, &SurfaceEvent::PointerLeft);
-        }
-        self.surface_input.hovered = under;
-        if let Some(id) = under
-            && let Some((x, y)) = self.native_surfaces.local_point(id, x, y)
-        {
-            self.native_surfaces
-                .tell(id, &SurfaceEvent::PointerMotion { x, y });
-        }
-    }
-
-    pub(in crate::osr::host) fn surface_pointer_left(&mut self) {
-        if let Some(id) = self.surface_input.hovered.take() {
-            self.native_surfaces.tell(id, &SurfaceEvent::PointerLeft);
-        }
-    }
-
-    /// Sends a button to the surface under the pointer, which takes the keys
-    /// on a press; a press elsewhere gives them back to the page. Returns
-    /// whether a surface took the button.
-    pub(in crate::osr::host) fn surface_pointer_button(
-        &mut self,
-        button: &ButtonSource,
-        pressed: bool,
-        x: f64,
-        y: f64,
-    ) -> bool {
-        let target = self
-            .surface_input
-            .locked
-            .or_else(|| self.native_surfaces.input_at(x, y));
-        let Some(id) = target else {
-            if pressed && self.surface_input.focused.is_some() {
-                self.focus_surface(None);
-            }
-            return false;
-        };
-        let code = match button {
-            ButtonSource::Mouse(button) => BTN_LEFT + *button as u32,
-            ButtonSource::Unknown(code) => u32::from(*code),
-            _ => return false,
-        };
-        if pressed {
-            self.focus_surface(Some(id));
-        }
-        self.native_surfaces
-            .tell(id, &SurfaceEvent::PointerButton { code, pressed });
-        true
-    }
-
-    pub(in crate::osr::host) fn surface_wheel(&mut self, delta: MouseScrollDelta) -> bool {
-        let Some(id) = self.surface_input.locked.or(self.surface_input.hovered) else {
-            return false;
-        };
-        let delta = match delta {
-            MouseScrollDelta::LineDelta(x, y) => ScrollDelta::Lines {
-                x: f64::from(x),
-                y: f64::from(y),
-            },
-            MouseScrollDelta::PixelDelta(position) => ScrollDelta::Pixels {
-                x: position.x,
-                y: position.y,
-            },
-            _ => return false,
-        };
-        self.native_surfaces.tell(id, &SurfaceEvent::Scroll(delta));
-        true
-    }
-
-    pub(in crate::osr::host) fn surface_device_event(&mut self, event: &DeviceEvent) {
-        if let (Some(id), DeviceEvent::PointerMotion { delta: (dx, dy) }) =
-            (self.surface_input.locked, event)
-        {
-            self.native_surfaces
-                .tell(id, &SurfaceEvent::PointerRelative { dx: *dx, dy: *dy });
-        }
     }
 
     /// The window lost the keyboard: keys held go up in the surface, and the
@@ -184,7 +95,7 @@ impl OsrNativeHost {
             .map_err(|error| format!("the desktop does not lock the pointer: {error}"))?;
         window.set_cursor_visible(false);
         self.surface_input.locked = Some(id);
-        self.surface_pointer_left();
+        self.leave_hovered();
         self.native_surfaces
             .tell(id, &SurfaceEvent::PointerLock(true));
         self.native_surfaces
@@ -217,6 +128,11 @@ impl OsrNativeHost {
         if self.surface_input.hovered == Some(id) {
             self.surface_input.hovered = None;
         }
+        if self.surface_input.grab == Some(id) {
+            self.surface_input.grab = None;
+            self.surface_input.buttons.clear();
+        }
+        self.surface_input.claims.clear();
     }
 
     fn release_keys(&mut self, id: u64) {

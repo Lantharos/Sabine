@@ -56,6 +56,7 @@ pub(crate) struct SurfaceOptions {
 struct Session {
     options: SurfaceOptions,
     events: Events,
+    hovered: bool,
     rect: Option<PageRect>,
     layout: Option<Layout>,
     app: Option<App>,
@@ -68,6 +69,20 @@ struct App {
     drawn: bool,
     visible: bool,
     size: Option<(u32, u32, u64)>,
+}
+
+impl Session {
+    fn takes_input_at(&self, x: f64, y: f64) -> bool {
+        let Some(layout) = self.layout else {
+            return false;
+        };
+        let bounds = layout.hole.bounds;
+        let inside = x >= bounds.x
+            && y >= bounds.y
+            && x < bounds.x + bounds.width
+            && y < bounds.y + bounds.height;
+        inside && self.options.input && self.app.is_some()
+    }
 }
 
 /// The native surfaces of one window.
@@ -112,6 +127,7 @@ impl SurfaceHost {
             Session {
                 options,
                 events: events(id),
+                hovered: false,
                 rect: None,
                 layout: None,
                 app: None,
@@ -135,6 +151,16 @@ impl SurfaceHost {
             .map(|session| &mut session.options)
     }
 
+    /// Whether the page's own hit testing puts the pointer on surface `id`,
+    /// rather than on something the page shows over it.
+    pub(crate) fn set_hovered(&mut self, id: u64, hovered: bool) -> bool {
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return false;
+        };
+        session.hovered = hovered;
+        true
+    }
+
     pub(crate) fn set_rect(&mut self, id: u64, rect: Option<PageRect>) -> bool {
         let Some(session) = self.sessions.get_mut(&id) else {
             return false;
@@ -152,6 +178,7 @@ impl SurfaceHost {
             return;
         };
         self.claims += 1;
+        session.layout = None;
         session.app = Some(App {
             claim: self.claims,
             socket: Arc::new(socket),
@@ -280,6 +307,7 @@ impl SurfaceHost {
                     }
                 }
                 Notice::Gone => {
+                    session.layout = None;
                     if let Some(app) = session.app.take() {
                         self.changed |= app.drawn;
                         (session.events)(json!({ "type": "disconnect" }));
@@ -292,16 +320,21 @@ impl SurfaceHost {
         current
     }
 
-    /// The surface taking input under a window point, in window units.
+    /// The surface taking input under a window point, in window units: one
+    /// the page hit-tests the pointer onto, where nothing covers it.
     pub(crate) fn input_at(&self, x: f64, y: f64) -> Option<u64> {
-        self.sessions.iter().find_map(|(&id, session)| {
-            let bounds = session.layout?.hole.bounds;
-            let inside = x >= bounds.x
-                && y >= bounds.y
-                && x < bounds.x + bounds.width
-                && y < bounds.y + bounds.height;
-            (inside && session.options.input && session.app.is_some()).then_some(id)
-        })
+        self.sessions
+            .iter()
+            .find(|(_, session)| session.hovered && session.takes_input_at(x, y))
+            .map(|(&id, _)| id)
+    }
+
+    /// Whether a surface taking input lies under a window point, whether or
+    /// not the page shows something over it there.
+    pub(crate) fn input_beneath(&self, x: f64, y: f64) -> bool {
+        self.sessions
+            .values()
+            .any(|session| session.takes_input_at(x, y))
     }
 
     /// A window point in physical pixels from the top left of surface `id`.
@@ -385,25 +418,24 @@ impl SurfaceHost {
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
-        let mounted = session
-            .app
-            .as_ref()
-            .is_some_and(|app| app.mounted.is_some());
+        let Some(app) = session.app.as_mut().filter(|app| app.mounted.is_some()) else {
+            session.layout = None;
+            return self.tell_visibility(id);
+        };
         let layout = session
             .rect
-            .filter(|_| mounted)
             .zip(viewport)
             .and_then(|(rect, viewport)| rect.layout(viewport));
         if layout != session.layout {
             session.layout = layout;
-            let app = session.app.as_mut().expect("a mounted surface has its app");
-            let (placement, worker) = app.mounted.as_ref().expect("the surface is mounted");
-            if let Some(layout) = layout {
-                placement
-                    .subsurface
-                    .set_position(layout.hole.surface.x, layout.hole.surface.y);
+            if let Some((placement, worker)) = &app.mounted {
+                if let Some(layout) = layout {
+                    placement
+                        .subsurface
+                        .set_position(layout.hole.surface.x, layout.hole.surface.y);
+                }
+                worker.send(Command::Place(layout.map(placed)));
             }
-            worker.send(Command::Place(layout.map(placed)));
             self.changed |= app.drawn;
             if let Some(layout) = layout {
                 let size = (

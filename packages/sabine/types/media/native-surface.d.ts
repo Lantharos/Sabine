@@ -8,8 +8,9 @@ export interface NativeSurfaceAttachOptions {
 
 export interface NativeSurfaceOptions extends NativeSurfaceAttachOptions {
   /**
-   * Sends the pointer over the surface, and keys once it is clicked or
-   * focused, to the app instead of the page.
+   * Sends the pointer over the surface, wherever nothing the page draws
+   * covers it, and keys once it is clicked or focused, to the app instead of
+   * the page.
    */
   input?: boolean;
   /** Lets the desktop's own shortcuts reach the app while the surface has the keys. */

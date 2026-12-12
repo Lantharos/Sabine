@@ -4,14 +4,56 @@
 /** @typedef {{ id: number, type: string, [field: string]: any }} SurfaceEvent */
 
 import { HIDDEN, LayoutTracker, samePlacement } from "./layout.js";
+import { followPointerTarget, pointerTarget } from "./pointer-target.js";
 
 const EVENT = "sabine.surface";
 const CREATE = "sabine.surface.create";
+
+const AFTER_PRESS = ["pointerup", "mousedown", "mouseup", "click", "auxclick", "dblclick", "contextmenu"];
 
 /** @type {Map<number, NativeSurface>} */
 const surfaces = new Map();
 /** @type {(() => void) | null} */
 let listening = null;
+let claimingPresses = false;
+let swallowing = false;
+
+/** @param {Event} event */
+function swallow(event) {
+  event.stopImmediatePropagation();
+  event.preventDefault();
+}
+
+/**
+ * Hands a press the window passed to the page to the surface it lands on,
+ * so the page never sees it.
+ * @param {PointerEvent} event
+ */
+function pressed(event) {
+  swallowing = false;
+  if (!event.isPrimary || event.pointerType !== "mouse") return;
+  for (const surface of surfaces.values()) {
+    if (surface._claim(event)) {
+      swallowing = true;
+      swallow(event);
+      return;
+    }
+  }
+}
+
+/** @param {Event} event */
+function followPress(event) {
+  if (!swallowing) return;
+  swallow(event);
+  if (event.type === "pointerup") setTimeout(() => (swallowing = false));
+}
+
+function claimPresses() {
+  if (claimingPresses) return;
+  claimingPresses = true;
+  addEventListener("pointerdown", pressed, { capture: true });
+  for (const type of AFTER_PRESS) addEventListener(type, followPress, { capture: true });
+}
 
 function bridge() {
   const bridge = globalThis.window?.sabine?.bridge;
@@ -48,13 +90,14 @@ export class NativeSurface extends EventTarget {
         inhibitShortcuts: Boolean(options.inhibitShortcuts),
       })
     );
-    const surface = new NativeSurface(id);
+    const surface = new NativeSurface(id, Boolean(options.input));
     surfaces.set(id, surface);
     surface.attach(element, options);
     return surface;
   }
 
   #id;
+  #input;
   #connected = false;
   #focused = false;
   #pointerLocked = false;
@@ -62,12 +105,21 @@ export class NativeSurface extends EventTarget {
   #layout = null;
   /** @type {Placement | null} */
   #placement = null;
+  /** @type {(() => void) | null} */
+  #stopHits = null;
+  /** @type {((event: PointerEvent) => boolean) | null} */
+  #presses = null;
+  #hit = false;
   #destroyed = false;
 
-  /** @param {number} id */
-  constructor(id) {
+  /**
+   * @param {number} id
+   * @param {boolean} input
+   */
+  constructor(id, input) {
     super();
     this.#id = id;
+    this.#input = input;
   }
 
   /** What the app claims the surface by, with the window's id. */
@@ -97,15 +149,31 @@ export class NativeSurface extends EventTarget {
    */
   attach(element, options = {}) {
     this.detach();
-    this.#layout = new LayoutTracker(element, options.cutout ?? null, (placement) =>
-      this.#place(placement),
-    );
+    const cutout = options.cutout ?? null;
+    this.#layout = new LayoutTracker(element, cutout, (placement) => this.#place(placement));
+    if (!this.#input) return;
+    const hitsSurface = (/** @type {EventTarget | null} */ target) =>
+      target === element || (cutout !== null && target instanceof Node && target.contains(cutout));
+    const check = () => this.#setHit(hitsSurface(pointerTarget()));
+    this.#presses = (event) => {
+      const box = element.getBoundingClientRect();
+      const inside =
+        event.clientX >= box.left && event.clientX < box.right && event.clientY >= box.top && event.clientY < box.bottom;
+      return inside && hitsSurface(event.target);
+    };
+    this.#stopHits = followPointerTarget(check);
+    claimPresses();
+    check();
   }
 
   detach() {
     if (!this.#layout) return;
     this.#layout.stop();
     this.#layout = null;
+    this.#stopHits?.();
+    this.#stopHits = null;
+    this.#presses = null;
+    this.#setHit(false);
     this.#place(HIDDEN);
   }
 
@@ -149,6 +217,16 @@ export class NativeSurface extends EventTarget {
     bridge().send("sabine.surface.destroy", { id: this.#id });
   }
 
+  /**
+   * Takes a press the page's hit testing lands on the surface.
+   * @param {PointerEvent} event
+   */
+  _claim(event) {
+    if (!this.#presses?.(event)) return false;
+    bridge().send("sabine.surface.press", { id: this.#id, button: event.button });
+    return true;
+  }
+
   /** @param {SurfaceEvent} event */
   _receive(event) {
     switch (event.type) {
@@ -169,6 +247,17 @@ export class NativeSurface extends EventTarget {
         this.dispatchEvent(new Event("pointerlockchange"));
         break;
     }
+  }
+
+  /**
+   * Tells the window whether the pointer is over the surface itself rather
+   * than something the page shows on top of it.
+   * @param {boolean} hit
+   */
+  #setHit(hit) {
+    if (this.#destroyed || hit === this.#hit) return;
+    this.#hit = hit;
+    bridge().send("sabine.surface.hover", { id: this.#id, hovered: hit });
   }
 
   /** @param {Placement} placement */

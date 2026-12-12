@@ -26,6 +26,12 @@ pub(super) enum Command {
     Visible(bool),
 }
 
+#[derive(PartialEq)]
+enum Ended {
+    Stopped,
+    Gone,
+}
+
 /// The thread that shows one app's frames on its surface, woken by the app,
 /// the compositor and the window, and asleep otherwise.
 pub(super) struct Worker {
@@ -44,7 +50,7 @@ impl Worker {
         visible: bool,
         placed: Option<Placed>,
     ) -> io::Result<Self> {
-        let (wake, woken) = UnixStream::pair()?;
+        let (wake, mut woken) = UnixStream::pair()?;
         wake.set_nonblocking(true)?;
         woken.set_nonblocking(true)?;
         let (commands, received) = crossbeam_channel::unbounded();
@@ -53,14 +59,20 @@ impl Worker {
         let thread = std::thread::Builder::new()
             .name("sabine-native-surface".into())
             .spawn(move || {
-                match Presenter::connect(&connection, target, app, notices.clone(), visible, placed)
-                {
-                    Ok((queue, presenter)) => run(queue, presenter, received, woken, &stopped),
-                    Err(error) => sabine_runtime::report_error("surface", error),
-                }
-                if !stopped.load(Ordering::Acquire) {
+                let connected =
+                    Presenter::connect(&connection, &target, app, notices.clone(), visible, placed);
+                let ended = match connected {
+                    Ok((queue, presenter)) => run(queue, presenter, received, &mut woken, &stopped),
+                    Err(error) => {
+                        sabine_runtime::report_error("surface", error);
+                        Ended::Gone
+                    }
+                };
+                if ended == Ended::Gone && !stopped.load(Ordering::Acquire) {
                     notices.send(super::Notice::Gone);
+                    wait_for_stop(&mut woken, &stopped);
                 }
+                drop(target);
             })?;
         Ok(Self {
             commands,
@@ -87,17 +99,19 @@ impl Drop for Worker {
     }
 }
 
+/// Serves the app until the window stops the thread or the app or display
+/// goes away.
 fn run(
     mut queue: EventQueue<Presenter>,
     mut presenter: Presenter,
     commands: Receiver<Command>,
-    mut woken: UnixStream,
+    woken: &mut UnixStream,
     stop: &AtomicBool,
-) {
+) -> Ended {
     let mut message = vec![0_u8; socket::MAX_MESSAGE].into_boxed_slice();
-    loop {
+    let ended = loop {
         if queue.dispatch_pending(&mut presenter).is_err() {
-            return;
+            break Ended::Gone;
         }
         let _ = queue.flush();
         let Some(guard) = queue.prepare_read() else {
@@ -113,18 +127,15 @@ fn run(
             match guard.read() {
                 Ok(_) => {}
                 Err(WaylandError::Io(error)) if error.kind() == io::ErrorKind::WouldBlock => {}
-                Err(_) => return,
+                Err(_) => break Ended::Gone,
             }
         } else {
             drop(guard);
         }
         if wake {
-            let mut drained = [0; 64];
-            while matches!(woken.read(&mut drained), Ok(read) if read > 0) {}
+            drain(woken);
             if stop.load(Ordering::Acquire) {
-                presenter.clear();
-                let _ = queue.flush();
-                return;
+                break Ended::Stopped;
             }
             for command in commands.try_iter() {
                 match command {
@@ -134,11 +145,32 @@ fn run(
             }
         }
         if app && !serve_app(&mut presenter, &mut message) {
-            presenter.clear();
-            let _ = queue.flush();
-            return;
+            break Ended::Gone;
         }
+    };
+    presenter.clear();
+    let _ = queue.flush();
+    ended
+}
+
+/// Keeps the surface until the window, having destroyed its subsurface,
+/// stops the thread: a surface destroyed first takes the subsurface with it,
+/// and the window's later destroy of it would end the whole connection.
+fn wait_for_stop(woken: &mut UnixStream, stop: &AtomicBool) {
+    while !stop.load(Ordering::Acquire) {
+        let mut polled = libc::pollfd {
+            fd: woken.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        unsafe { libc::poll(&mut polled, 1, -1) };
+        drain(woken);
     }
+}
+
+fn drain(woken: &mut UnixStream) {
+    let mut drained = [0; 64];
+    while matches!(woken.read(&mut drained), Ok(read) if read > 0) {}
 }
 
 /// Handles everything the app sent, returning false once it is gone.

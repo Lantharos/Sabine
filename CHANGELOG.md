@@ -1,3 +1,16 @@
+# Unreleased
+
+- A native surface takes the pointer only where the page's own hit testing lands on it, so dialogs,
+  menus, popovers and tooltips the page shows over a surface stay clickable while it keeps showing
+  live frames beneath them. A press on a surface keeps the pointer with it until the button goes
+  up.
+- An app that lets go of a native surface, or a window that closes while its app still holds one,
+  no longer ends the window's connection to the desktop and with it every other native surface.
+- Apps run on the newest runtime on the machine, wherever it is installed, instead of an older one
+  in the user's folder ahead of a newer system-wide one.
+- `sabine runtime remove` says which processes still run on a runtime it keeps, instead of saying
+  the runtime wasn't found.
+
 # Sabine 0.123
 
 - Native surfaces show frames an app's Rust code makes, from dma-bufs or shared memory, beneath
@@ -8,10 +21,6 @@
   motion, and receive the desktop's own shortcuts while they have the keyboard.
 - `examples/sabine-surface` animates a native surface from GBM dma-bufs, with explicit sync, or
   from a memfd.
-- Apps run on the newest runtime on the machine, wherever it is installed, instead of an older one
-  in the user's folder ahead of a newer system-wide one.
-- `sabine runtime remove` says which processes still run on a runtime it keeps, instead of saying
-  the runtime wasn't found.
 
 # Sabine 0.122
 

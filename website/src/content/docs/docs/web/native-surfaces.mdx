@@ -35,6 +35,12 @@ an opaque container. Surfaces have square corners, so draw rounded corners over 
 want them. The hole opens once the app shows its first frame, so the page looks as it did until
 then.
 
+Whatever the page draws over the element shows above the surface, so a dialog, menu or tooltip can
+open over it while its frames keep playing underneath. With `input`, the pointer goes to the app
+only where the page's own hit testing lands on the element, or through the cutout's hole, and
+everything drawn on top keeps its clicks. A press on the surface keeps the pointer with the app
+until the button goes up, even when it moves off the surface.
+
 | Option | Default | Effect |
 | --- | --- | --- |
 | `input` | `false` | Sends the pointer over the surface to the app, and the keyboard once it is clicked or focused. |

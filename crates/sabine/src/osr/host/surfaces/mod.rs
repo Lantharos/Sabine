@@ -1,4 +1,5 @@
 mod input;
+mod pointer;
 
 pub(super) use input::SurfaceInput;
 
@@ -30,9 +31,15 @@ struct Target {
 }
 
 #[derive(Deserialize)]
+struct Press {
+    id: u64,
+    button: u32,
+}
+
+#[derive(Deserialize)]
 struct Toggle {
     id: u64,
-    #[serde(alias = "focused", alias = "locked")]
+    #[serde(alias = "focused", alias = "locked", alias = "hovered")]
     enabled: bool,
 }
 
@@ -75,6 +82,20 @@ impl OsrNativeHost {
                     .set_rect(id, rect)
                     .then_some(Value::Null)
                     .ok_or_else(|| missing(id))
+            }
+            commands::HOVER_COMMAND => {
+                let toggle: Toggle = serde_json::from_value(params).map_err(invalid)?;
+                if !self.native_surfaces.set_hovered(toggle.id, toggle.enabled) {
+                    return Err(missing(toggle.id));
+                }
+                self.surface_hover_changed();
+                Ok(Value::Null)
+            }
+            commands::PRESS_COMMAND => {
+                let Press { id, button } = serde_json::from_value(params).map_err(invalid)?;
+                self.input_surface(id)?;
+                self.surface_claimed(id, button);
+                Ok(Value::Null)
             }
             commands::FOCUS_COMMAND => {
                 let toggle: Toggle = serde_json::from_value(params).map_err(invalid)?;

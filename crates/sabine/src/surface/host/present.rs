@@ -7,7 +7,9 @@ use std::{
 use wayland_client::{
     Connection, EventQueue, QueueHandle,
     globals::registry_queue_init,
-    protocol::{wl_buffer::WlBuffer, wl_callback::WlCallback, wl_shm::WlShm},
+    protocol::{
+        wl_buffer::WlBuffer, wl_callback::WlCallback, wl_shm::WlShm, wl_surface::WlSurface,
+    },
 };
 use wayland_protocols::wp::{
     linux_dmabuf::zv1::client::{
@@ -18,6 +20,7 @@ use wayland_protocols::wp::{
         wp_linux_drm_syncobj_surface_v1::WpLinuxDrmSyncobjSurfaceV1,
         wp_linux_drm_syncobj_timeline_v1::WpLinuxDrmSyncobjTimelineV1,
     },
+    viewporter::client::wp_viewport::WpViewport,
 };
 
 use super::Notices;
@@ -51,10 +54,12 @@ struct Present {
 }
 
 /// Shows an app's buffers on its surface beneath the page, from the
-/// surface's own thread and event queue.
+/// surface's own thread and event queue. The surface itself outlives it, as
+/// the window destroys its subsurface first.
 pub(crate) struct Presenter {
     pub(super) handle: QueueHandle<Presenter>,
-    target: Target,
+    surface: WlSurface,
+    viewport: WpViewport,
     app: Arc<OwnedFd>,
     notices: Notices,
     shm: WlShm,
@@ -67,6 +72,7 @@ pub(crate) struct Presenter {
     timelines: HashMap<u32, WpLinuxDrmSyncobjTimelineV1>,
     held: Option<Present>,
     shown: Option<u32>,
+    showing: bool,
     shown_size: Option<(u32, u32)>,
     placed: Option<Placed>,
     visible: bool,
@@ -78,7 +84,7 @@ pub(crate) struct Presenter {
 impl Presenter {
     pub(super) fn connect(
         connection: &Connection,
-        target: Target,
+        target: &Target,
         app: Arc<OwnedFd>,
         notices: Notices,
         visible: bool,
@@ -94,7 +100,8 @@ impl Presenter {
             dmabuf: globals.bind(&handle, 3..=3, ()).ok(),
             syncobj: globals.bind(&handle, 1..=1, ()).ok(),
             handle,
-            target,
+            surface: target.surface.clone(),
+            viewport: target.viewport.clone(),
             app,
             notices,
             synced: None,
@@ -104,6 +111,7 @@ impl Presenter {
             timelines: HashMap::new(),
             held: None,
             shown: None,
+            showing: false,
             shown_size: None,
             placed,
             visible,
@@ -199,18 +207,18 @@ impl Presenter {
                 Some(shown) if !was_placed => self.reattach(shown),
                 Some(_) => {
                     self.apply_viewport();
-                    self.target.surface.commit();
+                    self.surface.commit();
                 }
                 None => {}
             },
             (None, held) => {
                 self.held = held;
-                if let Some(shown) = self.shown
-                    && let Some(buffer) = self.buffers.get_mut(&shown)
-                {
+                if let Some(buffer) = self.shown.and_then(|shown| self.buffers.get_mut(&shown)) {
                     buffer.kept = true;
-                    self.target.surface.attach(None, 0, 0);
-                    self.target.surface.commit();
+                }
+                if std::mem::take(&mut self.showing) {
+                    self.surface.attach(None, 0, 0);
+                    self.surface.commit();
                 }
             }
         }
@@ -277,8 +285,9 @@ impl Presenter {
 
     /// Takes the surface's content away as the app goes.
     pub(super) fn clear(&mut self) {
-        self.target.surface.attach(None, 0, 0);
-        self.target.surface.commit();
+        self.showing = false;
+        self.surface.attach(None, 0, 0);
+        self.surface.commit();
         for buffer in self.buffers.drain().filter_map(|(_, buffer)| buffer.wl) {
             buffer.destroy();
         }
@@ -287,6 +296,12 @@ impl Presenter {
         }
         if let Some(synced) = self.synced.take() {
             synced.destroy();
+        }
+        if let Some(dmabuf) = self.dmabuf.take() {
+            dmabuf.destroy();
+        }
+        if let Some(syncobj) = self.syncobj.take() {
+            syncobj.destroy();
         }
     }
 
@@ -364,7 +379,7 @@ impl Presenter {
         if let Err(message) = self.apply_sync(present.sync) {
             return self.fail(present.buffer, message);
         }
-        let surface = &self.target.surface;
+        let surface = &self.surface;
         let buffer = self
             .buffers
             .get_mut(&present.buffer)
@@ -386,6 +401,7 @@ impl Presenter {
             surface.damage_buffer(0, 0, width, height);
         }
         let replaced = self.shown.replace(present.buffer);
+        self.showing = true;
         self.apply_viewport();
         if self.frame.is_none() {
             self.frame = Some(surface.frame(&self.handle, ()));
@@ -435,9 +451,12 @@ impl Presenter {
         ) else {
             return Err("the timeline does not exist".into());
         };
+        if sync.acquire.0 == sync.release.0 && sync.acquire.1 >= sync.release.1 {
+            return Err("the release point must come after the acquire point".into());
+        }
         let synced = self
             .synced
-            .get_or_insert_with(|| manager.get_surface(&self.target.surface, &self.handle, ()));
+            .get_or_insert_with(|| manager.get_surface(&self.surface, &self.handle, ()));
         let split = |point: u64| ((point >> 32) as u32, point as u32);
         let (high, low) = split(sync.acquire.1);
         synced.set_acquire_point(acquire, high, low);
@@ -465,7 +484,7 @@ impl Presenter {
         let bottom = fixed((y + h) * height, height)
             .max(top + 1.0 / 256.0)
             .min(height);
-        let viewport = &self.target.viewport;
+        let viewport = &self.viewport;
         viewport.set_source(left, top, right - left, bottom - top);
         viewport.set_destination(placed.destination.0.max(1), placed.destination.1.max(1));
     }
@@ -478,13 +497,13 @@ impl Presenter {
             buffer.forgotten = true;
             return;
         }
-        if buffer.kept && self.shown == Some(id) {
-            self.shown = None;
-        }
         self.destroy(id);
     }
 
     fn destroy(&mut self, id: u32) {
+        if self.shown == Some(id) {
+            self.shown = None;
+        }
         if let Some(wl) = self.buffers.remove(&id).and_then(|buffer| buffer.wl) {
             wl.destroy();
         }

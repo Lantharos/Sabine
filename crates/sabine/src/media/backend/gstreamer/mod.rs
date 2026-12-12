@@ -72,8 +72,9 @@ impl Backend for GStreamer {
         Ok(())
     }
 
-    fn stop(&mut self, player: GstPlayer) {
+    fn stop(&mut self, mut player: GstPlayer) {
         self.stopping.retain(|thread| !thread.is_finished());
+        player.placement = None;
         self.stopping.push(player.worker.stop());
     }
 
