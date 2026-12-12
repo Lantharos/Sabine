@@ -137,11 +137,19 @@ impl Presenter {
                 height,
                 format,
                 modifier,
+                y_inverted,
                 planes,
             } => {
                 let format = DmabufFormat { format, modifier };
+                let flags = if y_inverted {
+                    zwp_linux_buffer_params_v1::Flags::YInvert
+                } else {
+                    zwp_linux_buffer_params_v1::Flags::empty()
+                };
                 match checks::dmabuf(self, width, height, format, &planes, &fds) {
-                    Ok(()) => self.import_dmabuf(buffer, (width, height), format, &planes, &fds),
+                    Ok(()) => {
+                        self.import_dmabuf(buffer, (width, height), format, flags, &planes, &fds)
+                    }
                     Err(message) => self.fail(buffer, message),
                 }
             }
@@ -310,6 +318,7 @@ impl Presenter {
         id: u32,
         size: (u32, u32),
         format: DmabufFormat,
+        flags: zwp_linux_buffer_params_v1::Flags,
         planes: &[Plane],
         fds: &[OwnedFd],
     ) {
@@ -325,12 +334,7 @@ impl Presenter {
                 format.modifier as u32,
             );
         }
-        params.create(
-            size.0 as i32,
-            size.1 as i32,
-            format.format,
-            zwp_linux_buffer_params_v1::Flags::empty(),
-        );
+        params.create(size.0 as i32, size.1 as i32, format.format, flags);
         self.buffers.insert(id, Buffer::new(None, size, true));
     }
 

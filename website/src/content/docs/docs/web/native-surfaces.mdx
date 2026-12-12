@@ -99,7 +99,7 @@ Import each buffer once and present it as often as it changes. Formats are DRM f
 
 | Method | Effect |
 | --- | --- |
-| `import_dmabuf(SurfaceDmabuf)` | Imports a dma-buf of up to four planes, with its format and modifier. |
+| `import_dmabuf(SurfaceDmabuf)` | Imports a dma-buf of up to four planes, with its format and modifier. Set `y_inverted` for buffers stored bottom row first, as GL textures are. |
 | `import_shm(SurfaceShm)` | Imports a region of shared memory, such as a memfd. |
 | `import_timeline(fd)` | Imports a DRM syncobj timeline for explicit sync. |
 | `present(buffer, damage)` | Shows a buffer, with implicit sync for dma-bufs. |

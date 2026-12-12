@@ -25,6 +25,7 @@ pub(crate) enum Request {
         height: u32,
         format: u32,
         modifier: u64,
+        y_inverted: bool,
         planes: Vec<Plane>,
     },
     Shm {
@@ -150,6 +151,7 @@ impl Request {
                 height,
                 format,
                 modifier,
+                y_inverted,
                 planes,
             } => planes.iter().fold(
                 Writer::new(0)
@@ -158,6 +160,7 @@ impl Request {
                     .u32(*height)
                     .u32(*format)
                     .u64(*modifier)
+                    .bool(*y_inverted)
                     .u32(planes.len() as u32),
                 |writer, plane| writer.u32(plane.offset).u32(plane.stride),
             ),
@@ -216,6 +219,7 @@ impl Request {
                 let (buffer, width, height, format) =
                     (reader.u32()?, reader.u32()?, reader.u32()?, reader.u32()?);
                 let modifier = reader.u64()?;
+                let y_inverted = reader.bool()?;
                 let count = reader.count()?;
                 let planes = (0..count)
                     .map(|_| {
@@ -231,6 +235,7 @@ impl Request {
                     height,
                     format,
                     modifier,
+                    y_inverted,
                     planes,
                 }
             }
@@ -393,6 +398,7 @@ mod tests {
                 height: 1080,
                 format: u32::from_le_bytes(*b"XR24"),
                 modifier: 0x0100_0000_0000_0001,
+                y_inverted: true,
                 planes: vec![Plane {
                     offset: 0,
                     stride: 7680,

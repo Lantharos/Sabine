@@ -84,6 +84,7 @@ impl NativeSurface {
                 height: dmabuf.height,
                 format: dmabuf.format,
                 modifier: dmabuf.modifier,
+                y_inverted: dmabuf.y_inverted,
                 planes,
             },
             &fds,

@@ -6,6 +6,8 @@
 - Command types are named for commands rather than the bridge: `BridgeCommand`, `BridgeError`,
   `BridgeResponse`, `BridgeResult` and `BridgeEvent` are now `CommandRequest`, `CommandError`,
   `CommandResponse`, `CommandResult` and `AppEvent`.
+- `SurfaceDmabuf` takes `y_inverted` for dma-bufs stored bottom row first, such as GL textures,
+  and the desktop shows them the right way up without a copy.
 
 # Sabine 0.125
 

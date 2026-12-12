@@ -79,6 +79,7 @@ impl Gpu {
             height,
             format,
             modifier: image.bo.modifier,
+            y_inverted: false,
             planes: &[plane],
         });
         match imported {

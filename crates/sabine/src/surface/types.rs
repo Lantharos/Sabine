@@ -32,13 +32,15 @@ pub struct DmabufPlane<'a> {
 
 /// A dma-buf to show on a native surface. `format` is a DRM fourcc and
 /// `modifier` its DRM format modifier; Sabine sends the window its own copy
-/// of each descriptor.
+/// of each descriptor. `y_inverted` buffers keep their rows bottom to top,
+/// as GL textures do.
 #[derive(Clone, Copy, Debug)]
 pub struct SurfaceDmabuf<'a> {
     pub width: u32,
     pub height: u32,
     pub format: u32,
     pub modifier: u64,
+    pub y_inverted: bool,
     pub planes: &'a [DmabufPlane<'a>],
 }
 
