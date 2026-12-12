@@ -23,7 +23,7 @@ use windows::Win32::{
     },
 };
 
-use crate::ShortcutModifiers;
+use thermal_desktop::ShortcutModifiers;
 
 const KEY_DOWN: u8 = 0x80;
 const EXTENDED_SCAN_CODE: u32 = 0xE000;

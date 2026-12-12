@@ -1,4 +1,4 @@
-use sabine_platform::{PlatformEvent, SingleInstancePolicy};
+use thermal_desktop::{PlatformEvent, SingleInstancePolicy};
 
 use super::SabineProcess;
 use crate::bridge::platform_event_payload;

@@ -54,7 +54,7 @@ fn address() -> Option<String> {
     {
         return Some(address);
     }
-    sabine_platform::async_runtime().block_on(async {
+    thermal_desktop::async_runtime().block_on(async {
         let connection = zbus::Connection::session().await.ok()?;
         let reply = connection
             .call_method(

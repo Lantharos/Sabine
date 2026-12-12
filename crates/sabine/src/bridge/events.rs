@@ -6,7 +6,7 @@ use std::{
     thread::{self, JoinHandle},
 };
 
-use sabine_platform::{PlatformEvent, PowerEvent, PowerSource, SingleInstancePolicy};
+use thermal_desktop::{PlatformEvent, PowerEvent, PowerSource, SingleInstancePolicy};
 
 use super::emitter::BridgeEventEmitter;
 use super::frame::{Frame, WINDOW_CLOSED_PREFIX, WINDOW_FAILED_PREFIX};

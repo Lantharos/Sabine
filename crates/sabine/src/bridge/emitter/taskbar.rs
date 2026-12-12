@@ -3,7 +3,7 @@
 
 use std::sync::MutexGuard;
 
-use sabine_platform::{AppBadge, AppProgress};
+use thermal_desktop::{AppBadge, AppProgress};
 
 use super::{BridgeEventEmitter, lock};
 use crate::bridge::frame::Frame;

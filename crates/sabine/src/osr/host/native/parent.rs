@@ -1,4 +1,4 @@
-use sabine_platform::shell::{ForeignParent, ParentWindow};
+use sabine_platform::{ForeignParent, ParentWindow};
 use winit::window::Window;
 
 use super::OsrNativeHost;

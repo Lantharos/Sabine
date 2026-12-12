@@ -4,8 +4,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use sabine_platform::{AutostartEntry, DeepLinkRegistration};
 use sabine_service::SHORTCUT_HOST_KEY;
+use thermal_desktop::{AutostartEntry, DeepLinkRegistration};
 
 use super::util::*;
 use crate::desktop::sanitize_id;

@@ -5,7 +5,7 @@ mod links;
 mod shortcuts;
 mod util;
 
-use sabine_platform::{AutostartEntry, DeepLinkRegistration, NativeMessagingHost};
+use thermal_desktop::{AutostartEntry, DeepLinkRegistration, NativeMessagingHost};
 
 pub(super) use appimage::native_host_program;
 pub(crate) use document_types::DocumentTypes;

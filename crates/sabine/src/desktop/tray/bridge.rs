@@ -1,6 +1,6 @@
-use sabine_platform::{TrayMenuItem, TrayMenuItemKind};
 use serde::Deserialize;
 use thermal_commands::CommandRequest;
+use thermal_desktop::{TrayMenuItem, TrayMenuItemKind};
 
 use super::TrayHandle;
 use super::icon::IconSource;

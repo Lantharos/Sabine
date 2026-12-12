@@ -2,7 +2,7 @@
 //! and prompts are panels in the desktop's light or dark colors, with the
 //! default action in its accent color.
 
-use sabine_platform::Appearance;
+use thermal_desktop::Appearance;
 
 use crate::render::{DisplayList, RoundedRectCommand, TextAlign, TextCommand, TextWeight};
 use crate::window::style::Color;

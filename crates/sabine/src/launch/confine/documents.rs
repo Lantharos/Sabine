@@ -74,7 +74,7 @@ struct Portal {
 
 impl Portal {
     async fn open() -> Result<Self, String> {
-        let connection = sabine_platform::session_bus().await.map_err(failed)?;
+        let connection = thermal_desktop::session_bus().await.map_err(failed)?;
         let proxy = Proxy::new(&connection, DOCUMENTS, DOCUMENTS_PATH, DOCUMENTS)
             .await
             .map_err(failed)?;

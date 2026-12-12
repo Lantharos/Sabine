@@ -171,7 +171,7 @@ impl SharedLaunch {
                 }
                 Err(Attempt::Unreachable) => {
                     if last_start.is_none_or(|started| started.elapsed() >= START_RETRY_DELAY) {
-                        sabine_platform::async_runtime().block_on(self.unit.start())?;
+                        thermal_desktop::async_runtime().block_on(self.unit.start())?;
                         last_start = Some(Instant::now());
                     }
                     std::thread::sleep(SOCKET_DELAY);

@@ -135,7 +135,7 @@ impl WindowCalls {
                 }
             }
             CommandOutcome::Pending(future) => {
-                sabine_platform::async_runtime().spawn(answer(
+                thermal_desktop::async_runtime().spawn(answer(
                     self.window,
                     reply,
                     future,

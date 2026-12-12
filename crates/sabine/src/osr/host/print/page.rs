@@ -12,7 +12,7 @@ impl OsrNativeHost {
         };
         let requester = self.print_requester();
         let tokens = self.printing.page_tokens.clone();
-        sabine_platform::async_runtime().spawn(async move {
+        thermal_desktop::async_runtime().spawn(async move {
             let prepared = match Session::open(&requester).await {
                 Ok(session) => session.prepare("", request.has_selection).await,
                 Err(error) => Err(error),
@@ -47,7 +47,7 @@ impl OsrNativeHost {
             .ok()
             .and_then(|mut tokens| tokens.remove(&job.browser));
         let requester = self.print_requester();
-        sabine_platform::async_runtime().spawn(async move {
+        thermal_desktop::async_runtime().spawn(async move {
             let printed = match document {
                 Ok(document) => match Session::open(&requester).await {
                     Ok(session) => session.print(&job.title, &document, token).await,

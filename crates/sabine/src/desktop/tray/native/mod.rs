@@ -9,7 +9,7 @@ use std::{
     },
 };
 
-use sabine_platform::{PlatformEvent, TrayActivation, TrayIcon, TrayMenuItem};
+use thermal_desktop::{PlatformEvent, TrayActivation, TrayIcon, TrayMenuItem};
 use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent, menu::MenuEvent};
 
 use super::icon::{self, IconSource};
@@ -59,7 +59,7 @@ impl TrayHandle {
     pub(in crate::desktop) fn show_icon(&self, source: Option<IconSource>, template: bool) {
         let request = self.icon_requests.fetch_add(1, Ordering::Relaxed) + 1;
         let handle = self.clone();
-        sabine_platform::async_runtime().spawn_blocking(move || {
+        thermal_desktop::async_runtime().spawn_blocking(move || {
             let image = icon::load(source.as_ref());
             #[cfg(target_os = "macos")]
             let template = template || image.is_black_and_white();

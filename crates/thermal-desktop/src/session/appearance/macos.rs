@@ -6,7 +6,6 @@ use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{NSColor, NSColorSpace, NSSystemColorsDidChangeNotification};
 use objc2_foundation::{NSNotification, NSNotificationCenter, NSObjectProtocol};
-use winit::window::{Theme, Window};
 
 use super::{Appearance, channel};
 
@@ -36,9 +35,9 @@ impl AppearanceWatcher {
         Self { accent, observer }
     }
 
-    pub fn appearance(&self, window: &dyn Window) -> Appearance {
+    pub fn appearance(&self, window_dark: bool) -> Appearance {
         Appearance {
-            dark: window.theme() == Some(Theme::Dark),
+            dark: window_dark,
             accent: *self
                 .accent
                 .lock()

@@ -1,6 +1,7 @@
 use std::sync::{Arc, Weak};
 
-use sabine_platform::{AppBadge, AppProgress, Taskbar};
+use sabine_platform::Taskbar;
+use thermal_desktop::{AppBadge, AppProgress};
 use winit::window::Window;
 
 /// The badge and progress the app shows on the window's taskbar button. The

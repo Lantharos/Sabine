@@ -82,7 +82,7 @@ fn connect() -> Result<Compositor, Box<dyn std::error::Error>> {
     let notifier = globals.bind::<ExtIdleNotifierV1, _, _>(&handle, 1..=INPUT_IDLE_VERSION, ())?;
     let seat = globals.bind::<WlSeat, _, _>(&handle, 1..=1, ())?;
     std::thread::Builder::new()
-        .name("sabine-idle".into())
+        .name("thermal-idle".into())
         .spawn(move || while queue.blocking_dispatch(&mut Notifications).is_ok() {})?;
     Ok(Compositor {
         connection,

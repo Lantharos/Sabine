@@ -16,8 +16,8 @@ use landlock::{
     Access, AccessFs, AccessNet, NetPort, PathBeneath, PathFd, RestrictSelfAttr, RestrictionStatus,
     Ruleset, RulesetAttr, RulesetCreatedAttr, RulesetError, RulesetStatus, Scope,
 };
-use sabine_platform::SingleInstancePolicy;
 use sabine_service::Sandbox;
+use thermal_desktop::SingleInstancePolicy;
 
 use crate::error::{SabineError, SabineResult};
 use crate::window::config::SabineWindowConfig;

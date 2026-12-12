@@ -149,7 +149,7 @@ impl OsrNativeHost {
         };
         let browser_id = request.browser_id.to_string();
         let request_id = request.request_id.to_string();
-        sabine_platform::async_runtime().spawn(async move {
+        thermal_desktop::async_runtime().spawn(async move {
             let writer = browser.writer.clone();
             let result = files.print(&browser).await.map(serde_json::Value::Bool);
             let _ = writer.send(bridge_response_line(&browser_id, &request_id, result));
@@ -161,7 +161,7 @@ impl OsrNativeHost {
             sabine_runtime::report_error("print", "the window isn't ready to print");
             return;
         };
-        sabine_platform::async_runtime().spawn(async move {
+        thermal_desktop::async_runtime().spawn(async move {
             if let Err(error) = files.print(&browser).await {
                 sabine_runtime::report_error("print", error);
             }

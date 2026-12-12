@@ -6,9 +6,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use sabine_platform::{AppBadge, AppProgress, RecentDocuments};
 use serde::{Deserialize, Serialize};
 use thermal_commands::{CommandError, CommandRequest, CommandResponse};
+use thermal_desktop::{AppBadge, AppProgress, RecentDocuments};
 
 use crate::{SabineProcessHandle, SabineWindow};
 

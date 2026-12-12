@@ -2,7 +2,7 @@ use std::fs::File;
 use std::os::fd::AsFd;
 use std::sync::Mutex;
 
-use sabine_platform::portal::{self, Options, Response, Results};
+use thermal_desktop::portal::{self, Options, Response, Results};
 use zbus::{Connection, Fd, OwnedVariant, Proxy, Variant};
 
 use super::Paper;
@@ -66,7 +66,7 @@ impl Prepared {
 
 impl Session {
     pub(super) async fn open(requester: &Requester) -> Result<Self, String> {
-        let connection = sabine_platform::session_bus().await.map_err(unavailable)?;
+        let connection = thermal_desktop::session_bus().await.map_err(unavailable)?;
         if let Some(app_id) = &requester.app_id {
             portal::register_host_app(&connection, app_id)
                 .await

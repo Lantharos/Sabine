@@ -9,7 +9,7 @@ use dispatch2::DispatchQueue;
 use objc2::MainThreadMarker;
 use objc2::runtime::AnyObject;
 use objc2_foundation::{NSArray, NSBundle, NSDictionary, NSString, ns_string};
-use sabine_platform::{DeepLinkRegistration, NativeMessagingHost};
+use thermal_desktop::{DeepLinkRegistration, NativeMessagingHost};
 
 pub(super) use super::hotkeys::GlobalShortcuts;
 pub(super) use app_delegate::{AppEventTargets, AppEvents};

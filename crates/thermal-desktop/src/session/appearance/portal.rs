@@ -2,7 +2,6 @@ use std::sync::{Arc, Mutex};
 
 use futures_util::StreamExt;
 use tokio::task::JoinHandle;
-use winit::window::{Theme, Window};
 use zbus::{Connection, OwnedVariant};
 
 use super::{Appearance, channel};
@@ -53,13 +52,13 @@ impl AppearanceWatcher {
 
     /// The portal's appearance. Without a light or dark preference, the
     /// window's own theme decides.
-    pub fn appearance(&self, window: &dyn Window) -> Appearance {
+    pub fn appearance(&self, window_dark: bool) -> Appearance {
         let state = lock(&self.state);
         Appearance {
             dark: match state.scheme {
                 PREFER_DARK => true,
                 PREFER_LIGHT => false,
-                _ => window.theme() == Some(Theme::Dark),
+                _ => window_dark,
             },
             accent: state.accent,
         }

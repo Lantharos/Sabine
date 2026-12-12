@@ -2,9 +2,9 @@ use std::io::Write;
 use std::sync::Arc;
 
 use sabine_bridge::{NOTIFICATION_CLOSE_COMMAND, NOTIFICATION_SHOW_COMMAND};
-use sabine_platform::{Notification, NotificationAction, NotificationEvent, Notifier, Urgency};
 use serde::Deserialize;
 use serde_json::Value;
+use thermal_desktop::{Notification, NotificationAction, NotificationEvent, Notifier, Urgency};
 
 use super::BridgeRequest;
 use super::notification_images::picture_file;

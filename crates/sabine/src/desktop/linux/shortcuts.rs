@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use futures_util::StreamExt;
-use sabine_platform::portal::{self, Options, Results};
-use sabine_platform::{GlobalShortcutActivation, GlobalShortcutRegistration, PlatformEvent};
+use thermal_desktop::portal::{self, Options, Results};
+use thermal_desktop::{GlobalShortcutActivation, GlobalShortcutRegistration, PlatformEvent};
 use tokio::task::JoinHandle;
 use zbus::{Connection, OwnedObjectPath, OwnedVariant, Variant};
 
@@ -42,7 +42,7 @@ impl GlobalShortcuts {
         events: EventQueue,
     ) -> Self {
         let registrations = registrations.to_vec();
-        let session = sabine_platform::async_runtime().spawn(async move {
+        let session = thermal_desktop::async_runtime().spawn(async move {
             if let Err(error) = run_session(&registrations, &host, &events).await {
                 for registration in &registrations {
                     report_shortcut_failure(&events, registration, error.to_string());
@@ -64,7 +64,7 @@ async fn run_session(
     host: &ShortcutHost,
     events: &EventQueue,
 ) -> PortalResult<()> {
-    let connection = sabine_platform::session_bus().await?;
+    let connection = thermal_desktop::session_bus().await?;
     ensure_shortcut_host_entry(&host.app_id, &host.name)?;
     portal::register_host_app(&connection, &host.app_id).await?;
     let shortcuts = portal::proxy(&connection, GLOBAL_SHORTCUTS).await?;
@@ -265,7 +265,7 @@ fn activation_token(options: &Results) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use sabine_platform::{GlobalShortcutRegistration, Shortcut, ShortcutModifiers};
+    use thermal_desktop::{GlobalShortcutRegistration, Shortcut, ShortcutModifiers};
 
     use super::portal_trigger;
 

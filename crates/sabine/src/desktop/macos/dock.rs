@@ -7,7 +7,7 @@ use std::cell::{Cell, RefCell};
 use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send, rc::Retained};
 use objc2_app_kit::{NSApplication, NSBezierPath, NSColor, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
-use sabine_platform::{AppBadge, AppProgress};
+use thermal_desktop::{AppBadge, AppProgress};
 
 use super::{UiQueue, main_queue_thread};
 

@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/thermal-desktop",
     "crates/sabine-platform",
     "crates/sabine-runtime",
     "crates/thermal-commands",
@@ -15,6 +16,7 @@ members = [
     "examples/sabine-surface",
 ]
 default-members = [
+    "crates/thermal-desktop",
     "crates/sabine-platform",
     "crates/sabine-runtime",
     "crates/thermal-commands",
@@ -43,6 +45,7 @@ categories = ["gui", "rendering"]
 sabine-runtime = { path = "crates/sabine-runtime", version = "0.125.0" }
 sabine-platform = { path = "crates/sabine-platform", version = "0.125.0" }
 sabine-dialog = { path = "crates/sabine-dialog", version = "0.125.0", default-features = false }
+thermal-desktop = { path = "crates/thermal-desktop", version = "0.125.0" }
 thermal-commands = { path = "crates/thermal-commands", version = "0.125.0", default-features = false }
 sabine-bridge = { path = "crates/sabine-bridge", version = "0.125.0", default-features = false }
 sabine-host = { path = "crates/sabine-host", version = "0.125.0" }

@@ -374,7 +374,7 @@ impl OsrNativeHost {
     fn current_appearance(
         &self,
     ) -> Option<(
-        sabine_platform::Appearance,
+        thermal_desktop::Appearance,
         sabine_platform::BackdropMaterial,
     )> {
         let window = self.window.as_ref()?;
@@ -383,7 +383,11 @@ impl OsrNativeHost {
             .as_ref()
             .map(sabine_platform::WindowEffect::material)
             .unwrap_or_default();
-        Some((self.appearance.appearance(window.as_ref()), backdrop))
+        Some((
+            self.appearance
+                .appearance(window.theme() == Some(winit::window::Theme::Dark)),
+            backdrop,
+        ))
     }
 
     /// Tells the page and the app when the desktop's appearance or the
@@ -404,7 +408,7 @@ impl OsrNativeHost {
     fn publish_appearance(
         &mut self,
         (appearance, backdrop): (
-            sabine_platform::Appearance,
+            thermal_desktop::Appearance,
             sabine_platform::BackdropMaterial,
         ),
         desktop_changed: bool,
@@ -422,7 +426,7 @@ impl OsrNativeHost {
         }
     }
 
-    pub(in crate::osr::host) fn appearance(&self) -> Option<sabine_platform::Appearance> {
+    pub(in crate::osr::host) fn appearance(&self) -> Option<thermal_desktop::Appearance> {
         self.published_appearance
             .or_else(|| self.current_appearance())
             .map(|(appearance, _)| appearance)
@@ -517,7 +521,7 @@ impl OsrNativeHost {
 }
 
 fn appearance_json(
-    appearance: sabine_platform::Appearance,
+    appearance: thermal_desktop::Appearance,
     backdrop: sabine_platform::BackdropMaterial,
 ) -> serde_json::Value {
     serde_json::json!({

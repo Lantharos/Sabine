@@ -245,12 +245,12 @@ pub(super) enum HostControl {
     ActivityEnd(HostActivity),
     Regions(sabine_platform::WindowRegions),
     SquareCorners(bool),
-    Notify(sabine_platform::Notification),
+    Notify(thermal_desktop::Notification),
     Print(super::print::PrintFiles),
     #[cfg(target_os = "windows")]
     Badge(Option<String>),
     #[cfg(target_os = "windows")]
-    Progress(sabine_platform::AppProgress),
+    Progress(thermal_desktop::AppProgress),
     /// The app decided a page's permission request it was asked about.
     Permission(u32, crate::PermissionDecision),
     /// A dialog the app shows over the page, by the number its answer

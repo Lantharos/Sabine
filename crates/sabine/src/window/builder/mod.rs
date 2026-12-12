@@ -9,11 +9,14 @@ use std::time::Duration;
 
 use sabine_bridge::ContentSecurity;
 use sabine_platform::{
-    AutostartEntry, BackdropPreference, BackdropRole, DeepLinkRegistration,
-    GlobalShortcutRegistration, NativeMessagingHost, SingleInstancePolicy, TrayIcon,
-    WindowBackdrop, WindowBackgroundEffect, WindowRegion, WindowRegionRect, WindowRegions,
+    BackdropPreference, BackdropRole, WindowBackdrop, WindowBackgroundEffect, WindowRegion,
+    WindowRegionRect, WindowRegions,
 };
 use sabine_runtime::RuntimeConfig;
+use thermal_desktop::{
+    AutostartEntry, DeepLinkRegistration, GlobalShortcutRegistration, NativeMessagingHost,
+    SingleInstancePolicy, TrayIcon,
+};
 
 use super::config::DEFAULT_SPLASH_DELAY;
 use super::{

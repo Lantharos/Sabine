@@ -5,7 +5,7 @@ use std::sync::{
 #[cfg(target_os = "linux")]
 use std::time::Duration;
 
-use sabine_platform::{AppBadge, AppProgress, PowerState, PowerStatus};
+use thermal_desktop::{AppBadge, AppProgress, PowerState, PowerStatus};
 
 use super::page_window::PageWindow;
 use super::process::{
@@ -197,7 +197,7 @@ impl SabineProcessHandle {
     }
 
     /// The power source and screen lock as the desktop last reported them.
-    /// Changes arrive as [`PlatformEvent::Power`](sabine_platform::PlatformEvent::Power).
+    /// Changes arrive as [`PlatformEvent::Power`](thermal_desktop::PlatformEvent::Power).
     pub fn power_state(&self) -> PowerState {
         self.power.get()
     }

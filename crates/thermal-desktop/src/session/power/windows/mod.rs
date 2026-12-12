@@ -51,13 +51,14 @@ impl Watcher {
     pub(super) fn start(reporter: Reporter) -> Self {
         let (started, window) = std::sync::mpsc::channel();
         let thread = thread::Builder::new()
-            .name("sabine-power".into())
+            .name("thermal-power".into())
             .spawn(move || {
                 let window = match create_window() {
                     Ok(window) => window,
                     Err(error) => {
-                        sabine_runtime::report_error(
-                            "power",
+                        log::error!(
+                            target: "power",
+                            "{}",
                             format!("could not watch power and session changes: {error}"),
                         );
                         let _ = started.send(None);

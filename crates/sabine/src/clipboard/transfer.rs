@@ -46,7 +46,7 @@ async fn portal() -> Option<&'static Proxy<'static>> {
     static PORTAL: OnceCell<Proxy<'static>> = OnceCell::const_new();
     PORTAL
         .get_or_try_init(|| async {
-            let connection = sabine_platform::session_bus().await?;
+            let connection = thermal_desktop::session_bus().await?;
             Proxy::new(&connection, DOCUMENTS, DOCUMENTS_PATH, FILE_TRANSFER).await
         })
         .await
@@ -82,7 +82,7 @@ pub(crate) fn key(paths: &[PathBuf]) -> Option<Vec<u8>> {
     if paths.is_empty() {
         return None;
     }
-    sabine_platform::async_runtime()
+    thermal_desktop::async_runtime()
         .block_on(start(paths))
         .map(String::into_bytes)
 }

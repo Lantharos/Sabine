@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use sabine_platform::{PlatformEvent, TrayActivation};
+use thermal_desktop::{PlatformEvent, TrayActivation};
 use zbus::{OwnedObjectPath, interface, object_server::SignalEmitter};
 
 use super::MENU_PATH;

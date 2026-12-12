@@ -8,7 +8,8 @@
 - Inside `crates/sabine/src`, domain folders are: `window/` (builder/config/origins/placement/listeners), `desktop/` (tray/shortcuts/autostart/single instance and the macOS desktop loop), `launch/` (host args/bootstrap/dev server), `host/` (process handles + profile paths), `bridge/` (host-side IPC wiring), `clipboard/` (native clipboard and drag-and-drop), `media/` (native video playback), `surface/` (native surfaces apps feed with their own frames), `osr/` (protocol and desktop host), `storage/` (the app's store and secrets), `diagnostics/` (crash reports and logging), `updates/` (app-driven update checks, downloads and installs), and `render/`.
 - Sabine uses OSR on every desktop. Do not add windowed CEF, WebView2, or another renderer fallback.
 - Sabine targets Linux on Wayland, Windows, and Apple Silicon macOS desktops. Do not add X11, mobile, or unsupported-platform no-op implementations.
-- `sabine-platform` owns lightweight window/platform types, compositor regions, and native platform primitives.
+- `thermal-commands` owns commands, their handlers and typed TypeScript bindings, and `thermal-desktop` the desktop services (notifications, tray, appearance, power, secrets, portals). Neither may depend on CEF, winit or another Sabine crate, since Adler shares them.
+- `sabine-platform` owns lightweight window types, compositor regions, and the winit window primitives.
 - Apps should use `SabineWindow` from `sabine` directly.
 - Prefer `SabineWindow::main`, recipes (`.app()` / `.palette()` / `.tray_app()`), `AppChrome`, and `with_manifest` for new apps; keep advanced region APIs available but secondary.
 - Run `cargo fmt`, `cargo build --workspace`, and `cargo test --workspace` after code changes. Format C++ and Objective-C++ with `clang-format -i` using the repository `.clang-format`. For Windows-only changes, also run `cargo check --target x86_64-pc-windows-gnu --workspace` since the host development environment is typically Linux.

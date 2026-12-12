@@ -15,7 +15,8 @@ this website. This page covers working on Sabine itself; to build apps with it, 
 <FileTree>
 - crates/
   - sabine/ the public window API apps use
-  - sabine-platform/ window and platform types and native primitives
+  - thermal-desktop/ notifications, tray, appearance, power, secrets and portals
+  - sabine-platform/ window types, compositor regions and window primitives
   - sabine-runtime/ CEF runtime discovery, downloads and files
   - thermal-commands/ commands, their handlers and typed TypeScript bindings
   - sabine-bridge/ the bridge protocol and the scripts pages get
@@ -54,8 +55,12 @@ provides the public window API. Inside `src/`:
 Sabine renders offscreen on every desktop. It has no windowed CEF, WebView2 or other renderer
 fallback, and it targets Linux on Wayland, Windows, and Apple Silicon macOS only.
 
-**`sabine-platform`** holds lightweight window and platform types, compositor regions and native
-primitives such as tray icons, notifications, appearance, portals and Wayland protocols.
+**`thermal-desktop`** holds the desktop services an app uses beside its windows, with nothing tied
+to Chromium or winit: notifications, tray and shortcut types, appearance, idle and power, sleep
+blocking, recent documents, secrets, portals and opening links and folders.
+
+**`sabine-platform`** holds lightweight window types, compositor regions and the window primitives
+built on winit, such as backdrops, placement, taskbar progress and Kestrel's alerts.
 
 **`sabine-runtime`** finds, downloads, validates, installs and prunes CEF runtimes, and owns the
 runtime paths, file locks, leases and atomic file replacement the other crates share.

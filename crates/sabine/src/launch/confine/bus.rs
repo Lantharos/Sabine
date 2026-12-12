@@ -78,7 +78,7 @@ pub(super) fn filter(
             (None, NO_BUS.to_string())
         }
     };
-    sabine_platform::set_session_bus_address(address.clone());
+    thermal_desktop::set_session_bus_address(address.clone());
     env.push((ADDRESS, address));
     (bus, env)
 }

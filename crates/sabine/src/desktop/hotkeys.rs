@@ -4,7 +4,7 @@ use global_hotkey::{
     GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState,
     hotkey::{Code, HotKey, Modifiers},
 };
-use sabine_platform::{
+use thermal_desktop::{
     GlobalShortcutActivation, GlobalShortcutRegistration, PlatformEvent, Shortcut,
 };
 

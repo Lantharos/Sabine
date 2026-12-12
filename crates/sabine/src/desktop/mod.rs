@@ -22,7 +22,7 @@ use std::{
     thread::{self, JoinHandle},
 };
 
-use sabine_platform::{
+use thermal_desktop::{
     AutostartEntry, DeepLinkRegistration, GlobalShortcutFailure, GlobalShortcutRegistration,
     NativeMessagingHost, PlatformEvent, PowerStatus, PowerWatcher, SingleInstancePolicy,
 };

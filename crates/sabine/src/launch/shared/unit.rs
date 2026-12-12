@@ -30,7 +30,7 @@ impl RuntimeUnit {
     /// Starts the runtime's socket and service as transient units, unless an
     /// earlier launch already did.
     pub(super) async fn start(&self) -> Result<(), String> {
-        let connection = sabine_platform::session_bus()
+        let connection = thermal_desktop::session_bus()
             .await
             .map_err(|error| error.to_string())?;
         let mut command = vec![self.program.as_os_str().as_bytes().to_vec()];

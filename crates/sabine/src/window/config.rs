@@ -1,13 +1,13 @@
 use std::time::Duration;
 
 use sabine_bridge::{BridgeRegistry, ContentSecurity};
-use sabine_platform::{
-    AutostartEntry, DeepLinkRegistration, GlobalShortcutRegistration, NativeMessagingHost,
-    SingleInstancePolicy, TrayIcon, WindowBackdrop, WindowBackgroundEffect, WindowRegionRect,
-    WindowRegions,
-};
+use sabine_platform::{WindowBackdrop, WindowBackgroundEffect, WindowRegionRect, WindowRegions};
 use sabine_runtime::RuntimeConfig;
 use sabine_service::AppUpdateConfig;
+use thermal_desktop::{
+    AutostartEntry, DeepLinkRegistration, GlobalShortcutRegistration, NativeMessagingHost,
+    SingleInstancePolicy, TrayIcon,
+};
 
 use crate::launch::browser::BrowserOptions;
 use crate::window::style::SchemeColor;
@@ -325,7 +325,7 @@ impl SabineWindowConfig {
                 if crate::launch::confine::applies(self)
                     && !talk
                         .iter()
-                        .any(|name| name == sabine_platform::secrets::SECRET_SERVICE) =>
+                        .any(|name| name == thermal_desktop::secrets::SECRET_SERVICE) =>
             {
                 PasswordStore::Basic
             }

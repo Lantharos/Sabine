@@ -6,7 +6,8 @@ mod visibility;
 
 use std::{fmt, sync::Arc};
 
-use sabine_platform::{Appearance, Display, PlatformEvent};
+use sabine_platform::Display;
+use thermal_desktop::{Appearance, PlatformEvent};
 
 use crate::desktop::EventQueue;
 use crate::desktop::open_urls::OpenUrls;

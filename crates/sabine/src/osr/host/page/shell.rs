@@ -1,8 +1,8 @@
 use std::future::Future;
 use std::path::PathBuf;
 
-use sabine_platform::shell::Requester;
 use serde::Deserialize;
+use thermal_desktop::shell::Requester;
 
 use super::BridgeRequest;
 use crate::osr::host::events::bridge_response_line;
@@ -22,7 +22,7 @@ impl OsrNativeHost {
     pub(super) fn answer_open_link(&mut self, request: &BridgeRequest) {
         match serde_json::from_str::<OpenLink>(request.payload) {
             Ok(OpenLink { url }) => self.answer_later(request, move |requester| async move {
-                sabine_platform::shell::open_link(&url, requester).await
+                thermal_desktop::shell::open_link(&url, requester).await
             }),
             Err(error) => self.send_bridge_response(
                 request.browser_id,
@@ -35,7 +35,7 @@ impl OsrNativeHost {
     pub(super) fn answer_show_folder(&mut self, request: &BridgeRequest) {
         match serde_json::from_str::<ShowFolder>(request.payload) {
             Ok(ShowFolder { path }) => self.answer_later(request, move |requester| async move {
-                sabine_platform::shell::show_folder(&path, requester).await
+                thermal_desktop::shell::show_folder(&path, requester).await
             }),
             Err(error) => self.send_bridge_response(
                 request.browser_id,
@@ -58,7 +58,7 @@ impl OsrNativeHost {
         let browser_id = request.browser_id.to_string();
         let request_id = request.request_id.to_string();
         self.with_requester(move |requester| {
-            sabine_platform::async_runtime().spawn(async move {
+            thermal_desktop::async_runtime().spawn(async move {
                 let result = open(requester).await.map(|()| serde_json::Value::Null);
                 let _ = writer.send(bridge_response_line(&browser_id, &request_id, result));
             });

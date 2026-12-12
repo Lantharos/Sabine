@@ -87,7 +87,7 @@ impl SabineWindow {
                 .ok_or_else(|| SabineError::CreationFailed {
                     message: "URL handlers require an app id".into(),
                 })?;
-            self = self.deep_link(sabine_platform::DeepLinkRegistration::new(id, schemes));
+            self = self.deep_link(thermal_desktop::DeepLinkRegistration::new(id, schemes));
         }
         self.config.desktop_services.app_actions = file.app.actions;
         self.config.documents = super::DocumentTypes {

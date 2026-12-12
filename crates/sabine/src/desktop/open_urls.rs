@@ -5,7 +5,7 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
 };
 
-use sabine_platform::DeepLinkRegistration;
+use thermal_desktop::DeepLinkRegistration;
 
 use crate::WindowId;
 

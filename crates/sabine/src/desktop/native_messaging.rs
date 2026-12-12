@@ -1,7 +1,7 @@
 use std::{io, path::PathBuf};
 
-use sabine_platform::NativeMessagingHost;
 use sabine_service::NativeMessagingBrowser;
+use thermal_desktop::NativeMessagingHost;
 
 use sabine_runtime::write_if_changed;
 

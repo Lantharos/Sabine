@@ -15,7 +15,7 @@ fn json(value: impl Serialize) -> CommandResult {
 async fn blocking<T: Serialize + Send + 'static>(
     work: impl FnOnce() -> crate::SabineResult<T> + Send + 'static,
 ) -> CommandResult {
-    let answer = sabine_platform::async_runtime()
+    let answer = thermal_desktop::async_runtime()
         .spawn_blocking(work)
         .await
         .map_err(|error| CommandError::new(error.to_string()))?;

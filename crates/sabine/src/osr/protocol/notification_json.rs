@@ -1,8 +1,8 @@
 //! Notifications on their way from the app to its window host, and what
 //! happened to them on the way back to the app and its pages.
 
-use sabine_platform::{Notification, NotificationAction, NotificationEvent, Urgency};
 use serde_json::{Value, json};
+use thermal_desktop::{Notification, NotificationAction, NotificationEvent, Urgency};
 
 /// A window host writes this, followed by a tab and the event's JSON, for
 /// whatever happens to a notification the window showed.

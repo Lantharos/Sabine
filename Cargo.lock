@@ -3071,6 +3071,7 @@ dependencies = [
  "specta",
  "tempfile",
  "thermal-commands",
+ "thermal-desktop",
  "thiserror 2.0.21",
  "tokio",
  "toml",
@@ -3143,6 +3144,7 @@ dependencies = [
  "sabine-runtime",
  "serde_json",
  "softbuffer",
+ "thermal-desktop",
  "windows",
  "winit",
 ]
@@ -3179,30 +3181,21 @@ name = "sabine-platform"
 version = "0.125.0"
 dependencies = [
  "block2 0.6.2",
- "dirs",
- "dispatch2",
- "dunce",
- "futures-util",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-core-foundation",
  "objc2-core-graphics",
  "objc2-foundation 0.3.2",
- "objc2-security",
- "objc2-user-notifications",
  "raw-window-handle",
- "roxmltree",
  "sabine-runtime",
  "serde",
- "tokio",
+ "thermal-desktop",
  "wayland-backend",
  "wayland-client",
  "wayland-protocols",
  "wayland-scanner",
  "windows",
  "winit",
- "xdg-mime",
- "zbus 6.6.0",
 ]
 
 [[package]]
@@ -3769,6 +3762,32 @@ dependencies = [
  "specta",
  "specta-serde",
  "specta-typescript",
+]
+
+[[package]]
+name = "thermal-desktop"
+version = "0.124.0"
+dependencies = [
+ "block2 0.6.2",
+ "dirs",
+ "dispatch2",
+ "dunce",
+ "futures-util",
+ "log",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-security",
+ "objc2-user-notifications",
+ "roxmltree",
+ "tokio",
+ "wayland-client",
+ "wayland-protocols",
+ "windows",
+ "xdg-mime",
+ "zbus 6.6.0",
 ]
 
 [[package]]

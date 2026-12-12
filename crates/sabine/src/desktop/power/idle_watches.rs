@@ -8,9 +8,9 @@ use sabine_bridge::{
     DOCUMENT_CLOSED_COMMAND, DOCUMENT_OPENED_COMMAND, IDLE_EVENT, IDLE_UNWATCH_COMMAND,
     IDLE_WATCH_COMMAND,
 };
-use sabine_platform::IdleWatch;
 use serde_json::{Value, json};
 use thermal_commands::{CommandError, CommandOutcome, CommandRequest, CommandResponse};
+use thermal_desktop::IdleWatch;
 
 use crate::bridge::BridgeEventEmitter;
 
@@ -112,7 +112,7 @@ impl IdleWatches {
             Err(error) => return CommandOutcome::Ready(Err(error)),
         };
         let emitter = emitter.clone();
-        let events = Arc::new(move |state: sabine_platform::IdleState| {
+        let events = Arc::new(move |state: thermal_desktop::IdleState| {
             emitter.emit_to(
                 window,
                 IDLE_EVENT,

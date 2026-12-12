@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use sabine_platform::{PlatformEvent, TrayActivation, TrayMenuItem, TrayMenuItemKind};
 use serde::Serialize;
+use thermal_desktop::{PlatformEvent, TrayActivation, TrayMenuItem, TrayMenuItemKind};
 use zbus::{OwnedVariant, Structure, Type, Variant, fdo, interface, object_server::SignalEmitter};
 
 use crate::desktop::EventQueue;

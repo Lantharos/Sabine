@@ -30,14 +30,14 @@ const LIGHT: Palette = Palette {
 /// when it changes so the window can paint itself again.
 pub(crate) struct Theme {
     #[cfg(not(target_os = "macos"))]
-    watcher: sabine_platform::AppearanceWatcher,
+    watcher: thermal_desktop::AppearanceWatcher,
 }
 
 impl Theme {
     #[cfg(not(target_os = "macos"))]
     pub(crate) fn follow(proxy: EventLoopProxy) -> Self {
         Self {
-            watcher: sabine_platform::AppearanceWatcher::start(move || proxy.wake_up()),
+            watcher: thermal_desktop::AppearanceWatcher::start(move || proxy.wake_up()),
         }
     }
 
@@ -48,7 +48,10 @@ impl Theme {
 
     pub(crate) fn palette(&self, window: &dyn Window) -> Palette {
         #[cfg(not(target_os = "macos"))]
-        let dark = self.watcher.appearance(window).dark;
+        let dark = self
+            .watcher
+            .appearance(window.theme() == Some(winit::window::Theme::Dark))
+            .dark;
         #[cfg(target_os = "macos")]
         let dark = window.theme() == Some(winit::window::Theme::Dark);
         if dark { DARK } else { LIGHT }
@@ -57,7 +60,9 @@ impl Theme {
     /// The desktop's colors, for the dialogs drawn in its style.
     #[cfg(not(target_os = "macos"))]
     pub(crate) fn scheme(&self, window: &dyn Window) -> crate::look::Scheme {
-        let appearance = self.watcher.appearance(window);
+        let appearance = self
+            .watcher
+            .appearance(window.theme() == Some(winit::window::Theme::Dark));
         crate::look::Scheme {
             dark: appearance.dark,
             accent: appearance.accent,

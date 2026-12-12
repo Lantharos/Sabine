@@ -34,13 +34,8 @@ pub use sabine_bridge::{
     SabineActivityLease, WindowControl, WindowSize,
 };
 pub use sabine_platform::{
-    AppBadge, AppProgress, Appearance, AutostartEntry, BackdropMaterial, BackdropPreference,
-    BackdropRole, Display, DisplayRect, GlobalShortcutActivation, GlobalShortcutFailure,
-    GlobalShortcutRegistration, IdleState, IdleWatch, NativeMessagingHost, Notification,
-    NotificationAction, NotificationEvent, PlatformEvent, PowerEvent, PowerSource, PowerState,
-    Shortcut, ShortcutModifiers, SingleInstanceActivation, SingleInstancePolicy, SleepBlocker,
-    TrayActivation, TrayIcon, TrayMenuItem, TrayMenuItemKind, Urgency, WindowBackgroundEffect,
-    WindowInsets, WindowRegion, WindowRegionRect, WindowRegions, async_runtime,
+    BackdropMaterial, BackdropPreference, BackdropRole, Display, DisplayRect,
+    WindowBackgroundEffect, WindowInsets, WindowRegion, WindowRegionRect, WindowRegions,
 };
 pub use sabine_runtime::{RuntimeConfig, RuntimeMode};
 pub use sabine_service::{AppEnvironment, Permission};
@@ -53,6 +48,13 @@ pub use surface::{
 pub use thermal_commands::{
     AppEvent, Bytes, CommandError, CommandRequest, CommandResponse, CommandResult, TypedRequest,
     WithBody,
+};
+pub use thermal_desktop::{
+    AppBadge, AppProgress, Appearance, AutostartEntry, GlobalShortcutActivation,
+    GlobalShortcutFailure, GlobalShortcutRegistration, IdleState, IdleWatch, NativeMessagingHost,
+    Notification, NotificationAction, NotificationEvent, PlatformEvent, PowerEvent, PowerSource,
+    PowerState, Shortcut, ShortcutModifiers, SingleInstanceActivation, SingleInstancePolicy,
+    SleepBlocker, TrayActivation, TrayIcon, TrayMenuItem, TrayMenuItemKind, Urgency, async_runtime,
 };
 pub use updates::{AppUpdate, AppUpdates, UpdateProgress, UpdateState, UpdateStatus};
 pub use window::{

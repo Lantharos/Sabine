@@ -3,7 +3,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use sabine_platform::{TrayActivation, TrayMenuItem, TrayMenuItemKind};
+use thermal_desktop::{TrayActivation, TrayMenuItem, TrayMenuItemKind};
 use tray_icon::menu::{
     CheckMenuItem, IsMenuItem, Menu, MenuId, MenuItem, PredefinedMenuItem, Submenu,
 };

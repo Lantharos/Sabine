@@ -128,9 +128,9 @@ pub(super) struct OsrNativeHost {
     #[cfg(target_os = "linux")]
     pub(super) input_panel: super::input::InputPanelState,
     #[cfg(target_os = "linux")]
-    pub(super) exported_window: Option<sabine_platform::shell::ParentWindow>,
+    pub(super) exported_window: Option<sabine_platform::ParentWindow>,
     #[cfg(target_os = "linux")]
-    pub(super) foreign_parent: Option<sabine_platform::shell::ForeignParent>,
+    pub(super) foreign_parent: Option<sabine_platform::ForeignParent>,
     #[cfg(windows)]
     pub(super) touch_keyboard: super::input::TouchKeyboard,
     #[cfg(windows)]
@@ -195,10 +195,10 @@ pub(super) struct OsrNativeHost {
     #[cfg(target_os = "linux")]
     pub(super) memory: Option<crate::window::restore::WindowMemory>,
     pub(super) title: super::lifecycle::controls::WindowTitle,
-    pub(super) appearance: Rc<sabine_platform::AppearanceWatcher>,
-    pub(super) published_appearance: Option<(sabine_platform::Appearance, BackdropMaterial)>,
+    pub(super) appearance: Rc<thermal_desktop::AppearanceWatcher>,
+    pub(super) published_appearance: Option<(thermal_desktop::Appearance, BackdropMaterial)>,
     pub(super) displays: super::page::Displays,
-    pub(super) notifier: Option<sabine_platform::Notifier>,
+    pub(super) notifier: Option<thermal_desktop::Notifier>,
     #[cfg(target_os = "windows")]
     pub(super) taskbar: super::ui::taskbar::TaskbarButton,
     pub(super) printing: super::print::Printing,
@@ -210,7 +210,7 @@ pub(super) struct OsrNativeHost {
 
 pub(super) struct SharedHostServices {
     pub(super) proxy: EventLoopProxy,
-    pub(super) appearance: Rc<sabine_platform::AppearanceWatcher>,
+    pub(super) appearance: Rc<thermal_desktop::AppearanceWatcher>,
     pub(super) display_generation: Arc<AtomicU64>,
 }
 

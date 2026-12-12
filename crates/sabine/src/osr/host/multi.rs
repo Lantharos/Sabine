@@ -9,7 +9,8 @@ use std::{
     },
 };
 
-use sabine_platform::{AppearanceWatcher, DisplayWatcher};
+use sabine_platform::DisplayWatcher;
+use thermal_desktop::AppearanceWatcher;
 
 use winit::{
     application::ApplicationHandler,

@@ -16,6 +16,7 @@ default = ["window"]
 window = [
     "dep:sabine-runtime",
     "dep:sabine-platform",
+    "dep:thermal-desktop",
     "dep:serde_json",
     "dep:cosmic-text",
     "dep:image",
@@ -30,6 +31,7 @@ window = [
 [dependencies]
 sabine-runtime = { workspace = true, optional = true }
 sabine-platform = { workspace = true, optional = true }
+thermal-desktop = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 cosmic-text = { workspace = true, optional = true }
 image = { workspace = true, optional = true }

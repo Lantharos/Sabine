@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use futures_util::StreamExt;
-use sabine_platform::{TrayIcon, TrayMenuItem};
+use thermal_desktop::{TrayIcon, TrayMenuItem};
 use tokio::sync::mpsc;
 use zbus::{Connection, fdo::DBusProxy, object_server::SignalEmitter};
 
@@ -45,7 +45,7 @@ impl TrayHandle {
         let (requests, queue) = mpsc::unbounded_channel();
         let icon = icon.clone();
         let events = events.clone();
-        sabine_platform::async_runtime().spawn(async move {
+        thermal_desktop::async_runtime().spawn(async move {
             if let Err(error) = serve(icon, events, queue).await {
                 sabine_runtime::report_error(
                     "desktop",
@@ -94,7 +94,7 @@ async fn serve(
         shown: Arc::clone(&shown),
         events: events.clone(),
     };
-    let connection = sabine_platform::session_bus_builder()
+    let connection = thermal_desktop::session_bus_builder()
         .serve_at(ITEM_PATH, item)
         .serve_at(MENU_PATH, Menu::new(icon.id, events, &icon.menu))
         .build()

@@ -20,16 +20,16 @@ impl Secrets {
 
     /// Keeps `value` under `key`, replacing what the key held.
     pub async fn set(&self, key: &str, value: &str) -> Result<(), String> {
-        sabine_platform::secrets::set(&self.app_id, key, value).await
+        thermal_desktop::secrets::set(&self.app_id, key, value).await
     }
 
     /// The value under `key`, or `None` when the app keeps none there.
     pub async fn get(&self, key: &str) -> Result<Option<String>, String> {
-        sabine_platform::secrets::get(&self.app_id, key).await
+        thermal_desktop::secrets::get(&self.app_id, key).await
     }
 
     /// Forgets the value under `key`. Returns whether there was one.
     pub async fn delete(&self, key: &str) -> Result<bool, String> {
-        sabine_platform::secrets::delete(&self.app_id, key).await
+        thermal_desktop::secrets::delete(&self.app_id, key).await
     }
 }

@@ -25,7 +25,7 @@ use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, HICON, RegisterWindow
 use windows::core::{HSTRING, w};
 use winit::window::Window;
 
-use crate::{AppBadge, AppProgress};
+use thermal_desktop::{AppBadge, AppProgress};
 
 const SUBCLASS_ID: usize = 0x5ab1_7a5b;
 const PROGRESS_TOTAL: u64 = 10_000;

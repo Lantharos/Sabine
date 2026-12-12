@@ -28,7 +28,7 @@ impl SabineWindow {
     /// [`SabineProcessHandle::present`](crate::SabineProcessHandle::present).
     pub fn on_desktop_event(
         mut self,
-        listener: impl Fn(&crate::SabineProcessHandle, &sabine_platform::PlatformEvent)
+        listener: impl Fn(&crate::SabineProcessHandle, &thermal_desktop::PlatformEvent)
         + Send
         + Sync
         + 'static,
@@ -75,7 +75,7 @@ impl SabineWindow {
     /// appearance the window opens with.
     pub fn on_appearance_changed(
         mut self,
-        listener: impl Fn(crate::WindowId, sabine_platform::Appearance) + Send + Sync + 'static,
+        listener: impl Fn(crate::WindowId, thermal_desktop::Appearance) + Send + Sync + 'static,
     ) -> Self {
         self.config.listeners.appearance = Some(crate::window::AppearanceListener::new(listener));
         self

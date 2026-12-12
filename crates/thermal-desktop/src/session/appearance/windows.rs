@@ -11,7 +11,6 @@ use windows::Foundation::TypedEventHandler;
 use windows::UI::ViewManagement::UISettings;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::core::w;
-use winit::window::{Theme, Window};
 
 use super::Appearance;
 
@@ -40,9 +39,9 @@ impl AppearanceWatcher {
         }
     }
 
-    pub fn appearance(&self, window: &dyn Window) -> Appearance {
+    pub fn appearance(&self, window_dark: bool) -> Appearance {
         Appearance {
-            dark: window.theme() == Some(Theme::Dark),
+            dark: window_dark,
             accent: *self
                 .accent
                 .lock()

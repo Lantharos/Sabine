@@ -6,7 +6,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use sabine_platform::shell::{Requester, show_folder};
+use thermal_desktop::shell::{Requester, show_folder};
 
 pub fn log_directory() -> PathBuf {
     sabine_runtime::diagnostic_path("startup")
@@ -99,7 +99,7 @@ pub(crate) fn open_logs(
 ) -> Result<(), String> {
     let directory = log_directory();
     std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-    sabine_platform::async_runtime().spawn(async move {
+    thermal_desktop::async_runtime().spawn(async move {
         let result = show_folder(&directory, Requester::default())
             .await
             .map_err(|error| format!("{error}. Logs: {}", directory.display()));

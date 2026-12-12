@@ -1,6 +1,6 @@
 use std::fs;
 
-use sabine_platform::AutostartEntry;
+use thermal_desktop::AutostartEntry;
 
 /// Rewrites the LaunchAgent only when its contents changed, so launches don't
 /// tell the person about a new login item each time. Turning it off under

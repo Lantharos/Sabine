@@ -4,7 +4,7 @@ use crate::host::WindowId;
 impl BridgeEventEmitter {
     /// Shows a desktop notification from one window. Its pages hear about
     /// clicks through `notification.click` events carrying its id.
-    pub fn notify(&self, window: WindowId, notification: &sabine_platform::Notification) -> bool {
+    pub fn notify(&self, window: WindowId, notification: &thermal_desktop::Notification) -> bool {
         self.deliver(
             Some(window),
             format!(

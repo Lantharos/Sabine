@@ -1,5 +1,5 @@
 use sabine_bridge::{KeepAwake, KeepAwakeGuard};
-use sabine_platform::SleepBlocker;
+use thermal_desktop::SleepBlocker;
 use tokio::sync::oneshot;
 
 /// Keeps the machine awake for an activity while the guard lives. The
@@ -8,7 +8,7 @@ use tokio::sync::oneshot;
 pub(crate) fn keep_awake(keep_awake: KeepAwake, reason: &str) -> KeepAwakeGuard {
     let (release, released) = oneshot::channel::<()>();
     let reason = reason.to_string();
-    sabine_platform::async_runtime().spawn(async move {
+    thermal_desktop::async_runtime().spawn(async move {
         let blocker = match keep_awake {
             KeepAwake::System => SleepBlocker::system(&reason).await,
             KeepAwake::Display => SleepBlocker::display(&reason).await,

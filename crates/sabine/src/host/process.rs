@@ -520,7 +520,7 @@ impl SabineProcess {
     }
 
     /// Shows a desktop notification from the app's first window.
-    pub fn notify(&self, notification: &sabine_platform::Notification) -> bool {
+    pub fn notify(&self, notification: &thermal_desktop::Notification) -> bool {
         self.id()
             .is_some_and(|window| self.bridge_emitter.notify(window, notification))
     }

@@ -20,8 +20,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use sabine_platform::{PlatformEvent, SingleInstanceActivation, SingleInstancePolicy};
 use serde_json::Value;
+use thermal_desktop::{PlatformEvent, SingleInstanceActivation, SingleInstancePolicy};
 
 use super::{EventQueue, sanitize_id};
 use crate::{SabineError, SabineProcessHandle, SabineResult};

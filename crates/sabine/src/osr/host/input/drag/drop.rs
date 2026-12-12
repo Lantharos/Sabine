@@ -199,7 +199,7 @@ impl OsrNativeHost {
             let (number, files) = (drag.number, drag.content.files.clone());
             let sender = self.sender.clone();
             let proxy = self.proxy.clone();
-            sabine_platform::async_runtime().spawn(async move {
+            thermal_desktop::async_runtime().spawn(async move {
                 let reached = documents::within_reach(files.clone(), Handed::Existing)
                     .await
                     .unwrap_or_else(|error| {

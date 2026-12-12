@@ -1,7 +1,7 @@
-use sabine_platform::{AutostartEntry, DeepLinkRegistration, NativeMessagingHost};
 use sabine_service::windows_registry::{
     current_user_value, delete_current_user_value, set_current_user_value,
 };
+use thermal_desktop::{AutostartEntry, DeepLinkRegistration, NativeMessagingHost};
 
 /// Turning the app off under Startup apps keeps its `Run` value and marks it
 /// in `StartupApproved`, so rewriting a changed command leaves that choice.

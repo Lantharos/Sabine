@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use sabine_platform::{AppBadge, AppProgress};
+use thermal_desktop::{AppBadge, AppProgress};
 use tokio::sync::mpsc;
 use zbus::{Variant, interface, object_server::SignalEmitter};
 
@@ -32,7 +32,7 @@ impl LauncherEntry {
             "/com/canonical/unity/launcherentry/{}",
             app_id.replace(|character: char| !character.is_ascii_alphanumeric(), "_")
         );
-        sabine_platform::async_runtime().spawn(async move {
+        thermal_desktop::async_runtime().spawn(async move {
             if let Err(error) = serve(entry, path, queue).await {
                 sabine_runtime::report_error(
                     "desktop",
@@ -112,7 +112,7 @@ async fn serve(
     };
     let shown = Arc::clone(&entry.shown);
     let app_uri = entry.app_uri.clone();
-    let connection = sabine_platform::session_bus_builder()
+    let connection = thermal_desktop::session_bus_builder()
         .serve_at(path.as_str(), entry)
         .build()
         .await?;

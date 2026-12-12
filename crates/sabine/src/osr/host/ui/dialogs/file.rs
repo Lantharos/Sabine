@@ -84,7 +84,7 @@ pub(in crate::osr::host) fn within_reach(
         FileDialogMode::Save => Handed::New,
         _ => Handed::Existing,
     };
-    sabine_platform::async_runtime()
+    thermal_desktop::async_runtime()
         .block_on(documents::within_reach(paths.clone(), handed))
         .unwrap_or_else(|error| {
             sabine_runtime::report_error("file dialog", error);
