@@ -1,4 +1,4 @@
-# Unreleased
+# Sabine 0.125
 
 - `installed_system_compatibility` tells stores and app managers which app builds the Sabine on
   the machine runs, so they can offer only releases it accepts.
