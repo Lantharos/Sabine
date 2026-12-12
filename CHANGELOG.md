@@ -1,3 +1,12 @@
+# Unreleased
+
+- Apps describe themselves in `App.toml` instead of `Sabine.toml`. Keys only Sabine reads move into
+  `[sabine]` (`version`, `shared_runtime`, `standalone`) and `[web]`, and `THERMAL_ENV` replaces
+  `SABINE_ENV`.
+- Command types are named for commands rather than the bridge: `BridgeCommand`, `BridgeError`,
+  `BridgeResponse`, `BridgeResult` and `BridgeEvent` are now `CommandRequest`, `CommandError`,
+  `CommandResponse`, `CommandResult` and `AppEvent`.
+
 # Sabine 0.125
 
 - `installed_system_compatibility` tells stores and app managers which app builds the Sabine on

@@ -8,7 +8,7 @@ It provides windows, palettes, trays, guest views, and a typed Rust–web bridge
 
 ## How it works
 
-An app combines a Rust executable, a web UI, and a `App.toml` manifest. The UI can be packaged assets or a production URL. The manifest identifies the app and its web entry; Rust configures the window and registers native commands for the page to call.
+An app combines a Rust executable, a web UI, and an `App.toml` manifest. The UI can be packaged assets or a production URL. The manifest identifies the app and its web entry; Rust configures the window and registers native commands for the page to call.
 
 When the app starts, Sabine checks the shared service and Chromium runtime. If they are missing, a native setup window prepares them before the app opens. The app then starts a native host process: Chromium renders the page offscreen, while Sabine handles the window, input, and GPU composition. The page calls registered Rust handlers through Sabine's bridge, which restricts commands to allowed origins. Embedded guest pages have no bridge access by default.
 

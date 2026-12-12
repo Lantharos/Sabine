@@ -3758,7 +3758,7 @@ dependencies = [
 
 [[package]]
 name = "thermal-apps"
-version = "0.124.0"
+version = "0.125.0"
 dependencies = [
  "dirs",
  "serde",
@@ -3769,7 +3769,7 @@ dependencies = [
 
 [[package]]
 name = "thermal-commands"
-version = "0.124.0"
+version = "0.125.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3780,7 +3780,7 @@ dependencies = [
 
 [[package]]
 name = "thermal-desktop"
-version = "0.124.0"
+version = "0.125.0"
 dependencies = [
  "block2 0.6.2",
  "dirs",

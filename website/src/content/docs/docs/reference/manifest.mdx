@@ -56,7 +56,7 @@ label = "File"
 items = [{ id = "new", label = "New Note", accelerator = "Primary+N" }, { role = "quit" }]
 ```
 
-Every table is optional, and a project without a `App.toml` uses the defaults. Paths are relative
+Every table is optional, and a project without an `App.toml` uses the defaults. Paths are relative
 to the folder that holds `App.toml`. A key Sabine doesn't know is an error for the `sabine`
 command, which names it, so a misspelled key never silently does nothing. The app itself only warns
 about one, in its output and the `manifest` log, so a bundle made by a newer `sabine` still starts;
