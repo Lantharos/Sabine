@@ -1,3 +1,8 @@
+# Unreleased
+
+- `installed_system_compatibility` tells stores and app managers which app builds the Sabine on
+  the machine runs, so they can offer only releases it accepts.
+
 # Sabine 0.124
 
 - A native surface takes the pointer only where the page's own hit testing lands on it, so dialogs,

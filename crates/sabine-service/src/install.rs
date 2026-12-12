@@ -53,6 +53,8 @@ use state::{
 const SERVICE_REPO: &str = "Lantharos/Sabine";
 const SYSTEM_UPDATE_PUBLIC_KEYS: &str = include_str!("../update-public-key.txt");
 
+/// What the newest Sabine on this machine, for this user or for every user,
+/// accepts.
 pub fn installed_system_compatibility() -> SystemCompatibility {
     system_compatibility_in(
         &sabine_runtime::sabine_data_dir(),
