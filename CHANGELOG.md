@@ -1,4 +1,4 @@
-# Unreleased
+# Sabine 0.124
 
 - A native surface takes the pointer only where the page's own hit testing lands on it, so dialogs,
   menus, popovers and tooltips the page shows over a surface stay clickable while it keeps showing
