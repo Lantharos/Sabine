@@ -164,6 +164,7 @@ pub(super) struct State {
     pub(super) creating: HashMap<u64, Arc<Dmabuf>>,
     transparent: bool,
     shown: bool,
+    regions_changed: bool,
     dmabuf_failed: bool,
     rasterizer: CpuRasterizer,
     empty_images: HashMap<crate::render::ImageId, crate::render::BgraImage>,
@@ -221,6 +222,7 @@ impl State {
             creating: HashMap::new(),
             transparent,
             shown: false,
+            regions_changed: false,
             dmabuf_failed: false,
             rasterizer: CpuRasterizer::new(),
             empty_images: HashMap::new(),
@@ -256,6 +258,7 @@ impl State {
                 scale,
                 inputs,
             } => self.render_chrome(backdrop, ui, size, logical, scale, inputs),
+            Command::RegionsChanged => self.regions_changed = true,
             Command::ClearLayers => self.clear_layers(),
         }
     }
@@ -416,7 +419,8 @@ impl State {
         //    scales it to the window's logical size). When backdrop has no draw
         //    commands, attach a 1x1 pixel buffer instead of a full-screen SHM buffer.
         let sig = ChromeSignature::new(backdrop, size, scale);
-        if !self.shown || self.last_backdrop.as_ref() != Some(&sig) {
+        let redraw = !self.shown || self.last_backdrop.as_ref() != Some(&sig);
+        if redraw {
             let format = if self.transparent {
                 wl_shm::Format::Argb8888
             } else {
@@ -457,12 +461,15 @@ impl State {
                 )));
                 return;
             }
-            self.parent.commit();
             self.last_backdrop = Some(sig);
-            if !self.shown {
-                self.shown = true;
-                (self.report)(CompositorOutcome::Shown);
-            }
+        }
+        let regions_changed = std::mem::take(&mut self.regions_changed);
+        if redraw || regions_changed {
+            self.parent.commit();
+        }
+        if !self.shown {
+            self.shown = true;
+            (self.report)(CompositorOutcome::Shown);
         }
     }
 

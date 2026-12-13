@@ -8,6 +8,9 @@
   `CommandResponse`, `CommandResult` and `AppEvent`.
 - `SurfaceDmabuf` takes `y_inverted` for dma-bufs stored bottom row first, such as GL textures,
   and the desktop shows them the right way up without a copy.
+- On Wayland, blur, opaque and input regions set after a window first shows reach the desktop with
+  its next frame. Before, they waited until the window's backdrop changed, so a see-through window
+  that kept the same size showed what's behind it unblurred.
 
 # Sabine 0.125
 

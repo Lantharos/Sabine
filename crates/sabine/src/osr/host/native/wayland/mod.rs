@@ -85,6 +85,7 @@ enum Command {
         scale: f32,
         inputs: Vec<InputStamp>,
     },
+    RegionsChanged,
     ClearLayers,
 }
 
@@ -200,6 +201,12 @@ impl WaylandCompositor {
             scale,
             inputs,
         })
+    }
+
+    /// Applies the surface regions set since the last frame with the next
+    /// one, since they are double-buffered state of the parent surface.
+    pub(in crate::osr::host) fn regions_changed(&self) {
+        self.send(Command::RegionsChanged);
     }
 
     pub(in crate::osr::host) fn clear_layers(&self) {

@@ -516,6 +516,10 @@ impl OsrNativeHost {
             .collect::<Vec<_>>();
         if let Some(effect) = &mut self.effect {
             effect.update(&options, width, height, &holes);
+            #[cfg(target_os = "linux")]
+            if let Some(wayland) = &self.wayland {
+                wayland.regions_changed();
+            }
         }
     }
 }
