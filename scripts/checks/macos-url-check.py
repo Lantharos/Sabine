@@ -46,7 +46,7 @@ use std::{io::Write, sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration
 use winit::{application::ApplicationHandler, event::WindowEvent,
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop}, window::WindowId};
 mod desktop {
-    pub type EventQueue = crossbeam_channel::Sender<sabine_platform::PlatformEvent>;
+    pub type EventQueue = crossbeam_channel::Sender<thermal_desktop::PlatformEvent>;
     pub mod macos {
         pub struct UiQueue;
         impl UiQueue {
@@ -63,7 +63,7 @@ mod desktop {
         macos::app_delegate::AppEvents::install(macos::app_delegate::AppEventTargets {
             events,
             actions: Vec::new(),
-            policy: sabine_platform::SingleInstancePolicy::default(),
+            policy: thermal_desktop::SingleInstancePolicy::default(),
         })
     }
 }
@@ -88,7 +88,7 @@ fn main() {
         let mut success = true;
         for _ in 0..2 {
             match receiver.recv_timeout(Duration::from_secs(20)) {
-                Ok(sabine_platform::PlatformEvent::OpenUrls(urls)) => {
+                Ok(thermal_desktop::PlatformEvent::OpenUrls(urls)) => {
                     writeln!(output, "{}", serde_json::to_string(&urls).unwrap()).unwrap();
                     output.flush().unwrap();
                 },
@@ -108,7 +108,7 @@ fn main() {
     for folder in sorted(folders):
         command.extend(["-L", f"dependency={folder}"])
     for dependency in ["winit", "objc2", "objc2_app_kit", "objc2_foundation", "dispatch2",
-                       "crossbeam_channel", "sabine_platform", "sabine_service", "serde_json"]:
+                       "crossbeam_channel", "thermal_apps", "thermal_desktop", "serde_json"]:
         command.extend(["--extern", f"{dependency}={artifacts[dependency][1]}"])
     subprocess.run(command, check=True)
     with (bundle / "Contents/Info.plist").open("wb") as output:

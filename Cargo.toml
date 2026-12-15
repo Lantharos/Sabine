@@ -40,8 +40,6 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/Lantharos/Sabine"
 homepage = "https://sabine.rs"
 authors = ["Lantharos"]
-keywords = ["sabine", "cef", "webview", "desktop", "chromium"]
-categories = ["gui", "rendering"]
 
 [workspace.dependencies]
 sabine-runtime = { path = "crates/sabine-runtime", version = "0.126.0" }
