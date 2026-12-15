@@ -16,7 +16,7 @@ use super::super::output;
 use super::super::state::{Event, State};
 use super::super::window::Window;
 use super::EventLoopProxy;
-use super::connection::Wayland;
+use super::connection::{Wayland, connect_again};
 
 /// The running event loop, handed to an [`App`](crate::shell::App) with
 /// every event.
@@ -143,15 +143,11 @@ impl ActiveEventLoop {
         self.exit.get()
     }
 
-    pub(super) fn replace(
-        &self,
-        connection: Connection,
-        handle: &LoopHandle<'static, State>,
-    ) -> Result<(), String> {
+    pub(super) fn reconnect(&self, handle: &LoopHandle<'static, State>) -> Result<(), String> {
         if let Some(old) = self.wayland.borrow_mut().take() {
             old.remove(handle);
         }
-        let (wayland, mut state) = Wayland::connect(connection, handle, self.waker.clone())?;
+        let (wayland, mut state) = connect_again(handle, &self.waker)?;
         state.woken = self.state.borrow().woken;
         *self.state.borrow_mut() = state;
         *self.wayland.borrow_mut() = Some(wayland);

@@ -50,21 +50,27 @@ impl Wayland {
     }
 }
 
-/// Waits for a compositor that went away to come back, such as one that
-/// restarted.
-pub(super) fn connect_again() -> Result<Connection, String> {
+/// Connects to the compositor that takes over the display, waiting for it
+/// while the old one finishes going away.
+pub(super) fn connect_again(
+    handle: &LoopHandle<'static, State>,
+    waker: &Ping,
+) -> Result<(Wayland, State), String> {
     const ATTEMPTS: u32 = 100;
     const PAUSE: Duration = Duration::from_millis(100);
     let mut attempt = 0;
     loop {
-        match Connection::connect_to_env() {
-            Ok(connection) => return Ok(connection),
+        let connected = Connection::connect_to_env()
+            .map_err(|error| error.to_string())
+            .and_then(|connection| Wayland::connect(connection, handle, waker.clone()));
+        match connected {
+            Ok(connected) => return Ok(connected),
             Err(error) if attempt < ATTEMPTS => {
                 log::debug!("Waiting for the compositor: {error}");
                 attempt += 1;
                 std::thread::sleep(PAUSE);
             }
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return Err(error),
         }
     }
 }

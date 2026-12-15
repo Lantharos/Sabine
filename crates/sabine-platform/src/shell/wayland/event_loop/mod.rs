@@ -11,7 +11,7 @@ use wayland_client::backend::WaylandError;
 use crate::shell::{App, WindowEvent};
 
 use super::state::{Event, State};
-use connection::{Wayland, connect_again};
+use connection::Wayland;
 
 pub use active::ActiveEventLoop;
 
@@ -88,8 +88,7 @@ impl EventLoop {
             return Err(format!("the compositor closed the connection: {error}"));
         }
         app.suspended(&self.active);
-        let connection = connect_again()?;
-        self.active.replace(connection, &self.calloop.handle())?;
+        self.active.reconnect(&self.calloop.handle())?;
         app.resumed(&self.active);
         Ok(())
     }
