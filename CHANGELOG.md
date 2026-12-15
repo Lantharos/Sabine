@@ -1,4 +1,4 @@
-# Unreleased
+# Sabine 0.126
 
 - Linux windows talk to the Wayland compositor directly instead of through winit, and a window
   whose compositor restarts reconnects to the new one instead of closing.
