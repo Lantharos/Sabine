@@ -937,7 +937,7 @@ checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 [[package]]
 name = "dpi"
 version = "0.1.2"
-source = "git+https://github.com/Lantharos/winit?rev=a98b13fcbef6f8349137e01d6ce8900cd643bb60#a98b13fcbef6f8349137e01d6ce8900cd643bb60"
+source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d#43be5ecb58c4403c35914489266d3321ed1c5e7d"
 
 [[package]]
 name = "dunce"
@@ -3184,14 +3184,19 @@ dependencies = [
  "cursor-icon",
  "dpi",
  "keyboard-types",
+ "log",
+ "memmap2",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-core-foundation",
  "objc2-core-graphics",
  "objc2-foundation 0.3.2",
  "raw-window-handle",
+ "rustix",
  "sabine-runtime",
+ "sctk-adwaita",
  "serde",
+ "smithay-client-toolkit",
  "smol_str",
  "thermal-desktop",
  "wayland-backend",
@@ -3200,6 +3205,8 @@ dependencies = [
  "wayland-scanner",
  "windows",
  "winit",
+ "xkbcommon-dl",
+ "xkeysym",
 ]
 
 [[package]]
@@ -4416,19 +4423,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "wayland-protocols-plasma"
-version = "0.3.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b6d8cf1eb2c1c31ed1f5643c88a6e53538129d4af80030c8cabd1f9fa884d91"
-dependencies = [
- "bitflags",
- "wayland-backend",
- "wayland-client",
- "wayland-protocols",
- "wayland-scanner",
-]
-
-[[package]]
 name = "wayland-protocols-wlr"
 version = "0.3.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4754,33 +4748,29 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 
 [[package]]
 name = "winit"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/Lantharos/winit?rev=a98b13fcbef6f8349137e01d6ce8900cd643bb60#a98b13fcbef6f8349137e01d6ce8900cd643bb60"
+version = "0.31.0-beta.5"
+source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d#43be5ecb58c4403c35914489266d3321ed1c5e7d"
 dependencies = [
  "bitflags",
  "cfg_aliases",
  "cursor-icon",
  "dpi",
- "libc",
  "raw-window-handle",
- "rustix",
  "smol_str",
  "tracing",
  "winit-android",
  "winit-appkit",
- "winit-common",
  "winit-core",
  "winit-orbital",
  "winit-uikit",
- "winit-wayland",
  "winit-web",
  "winit-win32",
 ]
 
 [[package]]
 name = "winit-android"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/Lantharos/winit?rev=a98b13fcbef6f8349137e01d6ce8900cd643bb60#a98b13fcbef6f8349137e01d6ce8900cd643bb60"
+version = "0.31.0-beta.5"
+source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d#43be5ecb58c4403c35914489266d3321ed1c5e7d"
 dependencies = [
  "android-activity",
  "bitflags",
@@ -4794,8 +4784,8 @@ dependencies = [
 
 [[package]]
 name = "winit-appkit"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/Lantharos/winit?rev=a98b13fcbef6f8349137e01d6ce8900cd643bb60#a98b13fcbef6f8349137e01d6ce8900cd643bb60"
+version = "0.31.0-beta.5"
+source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d#43be5ecb58c4403c35914489266d3321ed1c5e7d"
 dependencies = [
  "bitflags",
  "block2 0.6.2",
@@ -4816,25 +4806,22 @@ dependencies = [
 
 [[package]]
 name = "winit-common"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/Lantharos/winit?rev=a98b13fcbef6f8349137e01d6ce8900cd643bb60#a98b13fcbef6f8349137e01d6ce8900cd643bb60"
+version = "0.31.0-beta.5"
+source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d#43be5ecb58c4403c35914489266d3321ed1c5e7d"
 dependencies = [
  "block2 0.6.2",
  "dpi",
- "memmap2",
  "objc2 0.6.5",
  "objc2-core-foundation",
  "objc2-foundation 0.3.2",
- "smol_str",
  "tracing",
  "winit-core",
- "xkbcommon-dl",
 ]
 
 [[package]]
 name = "winit-core"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/Lantharos/winit?rev=a98b13fcbef6f8349137e01d6ce8900cd643bb60#a98b13fcbef6f8349137e01d6ce8900cd643bb60"
+version = "0.31.0-beta.5"
+source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d#43be5ecb58c4403c35914489266d3321ed1c5e7d"
 dependencies = [
  "bitflags",
  "cursor-icon",
@@ -4847,8 +4834,8 @@ dependencies = [
 
 [[package]]
 name = "winit-orbital"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/Lantharos/winit?rev=a98b13fcbef6f8349137e01d6ce8900cd643bb60#a98b13fcbef6f8349137e01d6ce8900cd643bb60"
+version = "0.31.0-beta.5"
+source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d#43be5ecb58c4403c35914489266d3321ed1c5e7d"
 dependencies = [
  "bitflags",
  "dpi",
@@ -4863,8 +4850,8 @@ dependencies = [
 
 [[package]]
 name = "winit-uikit"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/Lantharos/winit?rev=a98b13fcbef6f8349137e01d6ce8900cd643bb60#a98b13fcbef6f8349137e01d6ce8900cd643bb60"
+version = "0.31.0-beta.5"
+source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d#43be5ecb58c4403c35914489266d3321ed1c5e7d"
 dependencies = [
  "bitflags",
  "block2 0.6.2",
@@ -4882,36 +4869,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "winit-wayland"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/Lantharos/winit?rev=a98b13fcbef6f8349137e01d6ce8900cd643bb60#a98b13fcbef6f8349137e01d6ce8900cd643bb60"
-dependencies = [
- "bitflags",
- "calloop",
- "cursor-icon",
- "dpi",
- "foldhash",
- "libc",
- "memmap2",
- "percent-encoding",
- "raw-window-handle",
- "rustix",
- "sctk-adwaita",
- "smithay-client-toolkit",
- "smol_str",
- "tracing",
- "wayland-backend",
- "wayland-client",
- "wayland-protocols",
- "wayland-protocols-plasma",
- "winit-common",
- "winit-core",
-]
-
-[[package]]
 name = "winit-web"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/Lantharos/winit?rev=a98b13fcbef6f8349137e01d6ce8900cd643bb60#a98b13fcbef6f8349137e01d6ce8900cd643bb60"
+version = "0.31.0-beta.5"
+source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d#43be5ecb58c4403c35914489266d3321ed1c5e7d"
 dependencies = [
  "atomic-waker",
  "bitflags",
@@ -4932,8 +4892,8 @@ dependencies = [
 
 [[package]]
 name = "winit-win32"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/Lantharos/winit?rev=a98b13fcbef6f8349137e01d6ce8900cd643bb60#a98b13fcbef6f8349137e01d6ce8900cd643bb60"
+version = "0.31.0-beta.5"
+source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d#43be5ecb58c4403c35914489266d3321ed1c5e7d"
 dependencies = [
  "bitflags",
  "cursor-icon",

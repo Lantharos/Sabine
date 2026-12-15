@@ -224,30 +224,6 @@ impl Window {
             .request_ime_update(request)
             .map_err(|error| error.to_string())
     }
-
-    /// Brings the window forward with a token from what the person just
-    /// used.
-    #[cfg(target_os = "linux")]
-    pub fn activate(&self, token: crate::shell::ActivationToken) -> Result<(), String> {
-        use ::winit::platform::wayland::WindowExtWayland;
-        self.0
-            .activate(::winit::window::ActivationToken::from_raw(token.0))
-            .map_err(|error| error.to_string())
-    }
-
-    /// Whether the compositor tiled the window against other windows or
-    /// the edges of the screen.
-    #[cfg(target_os = "linux")]
-    pub fn is_tiled(&self) -> bool {
-        use ::winit::platform::wayland::WindowExtWayland;
-        self.0.is_tiled()
-    }
-
-    #[cfg(target_os = "linux")]
-    pub(crate) fn xdg_toplevel(&self) -> Option<std::ptr::NonNull<std::ffi::c_void>> {
-        use ::winit::platform::wayland::WindowExtWayland;
-        self.0.xdg_toplevel()
-    }
 }
 
 impl HasWindowHandle for Window {

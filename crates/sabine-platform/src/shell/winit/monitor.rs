@@ -14,17 +14,6 @@ pub(super) fn monitor(handle: &MonitorHandle) -> Monitor {
             .and_then(|mode| mode.refresh_rate_millihertz())
             .map(|rate| rate.get()),
         scale_factor: handle.scale_factor(),
-        logical_size: logical_size(handle),
+        logical_size: None,
     }
-}
-
-#[cfg(target_os = "linux")]
-fn logical_size(handle: &MonitorHandle) -> Option<dpi::LogicalSize<u32>> {
-    use ::winit::platform::wayland::MonitorHandleExtWayland;
-    handle.logical_size()
-}
-
-#[cfg(not(target_os = "linux"))]
-fn logical_size(_handle: &MonitorHandle) -> Option<dpi::LogicalSize<u32>> {
-    None
 }

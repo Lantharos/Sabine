@@ -58,7 +58,7 @@ pub struct ActivationToken(pub String);
 /// A pointer picture the page drew, made once and shown as often as it is
 /// asked for.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct CustomCursor(pub(super) super::winit::CustomCursor);
+pub struct CustomCursor(pub(super) super::backend::CustomCursor);
 
 #[derive(Clone, Debug)]
 pub enum WindowIcon {

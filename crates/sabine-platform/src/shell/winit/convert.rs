@@ -2,8 +2,6 @@ use ::winit::event as winit_event;
 use ::winit::keyboard as winit_keyboard;
 use ::winit::platform::scancode::PhysicalKeyExtScancode;
 
-#[cfg(target_os = "linux")]
-use crate::shell::WindowAnchor;
 use crate::shell::{
     ButtonSource, DndAction, ElementState, FingerId, Force, Ime, Key, KeyEvent, ModifiersState,
     MouseButton, MouseScrollDelta, PointerKind, PointerSource, TabletToolButton, TabletToolData,
@@ -145,22 +143,6 @@ pub(super) fn winit_dnd_action(action: DndAction) -> ::winit::event_loop::DndAct
         DndAction::Copy => D::Copy,
         DndAction::Move => D::Move,
         DndAction::Link => D::Link,
-    }
-}
-
-#[cfg(target_os = "linux")]
-pub(super) fn winit_anchor(anchor: WindowAnchor) -> ::winit::window::WindowAnchor {
-    use ::winit::window::WindowAnchor as A;
-    match anchor {
-        WindowAnchor::Top => A::Top,
-        WindowAnchor::TopLeft => A::TopLeft,
-        WindowAnchor::TopRight => A::TopRight,
-        WindowAnchor::Bottom => A::Bottom,
-        WindowAnchor::BottomLeft => A::BottomLeft,
-        WindowAnchor::BottomRight => A::BottomRight,
-        WindowAnchor::Left => A::Left,
-        WindowAnchor::Right => A::Right,
-        WindowAnchor::Center => A::Center,
     }
 }
 

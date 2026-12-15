@@ -36,13 +36,6 @@ pub(super) fn drag_data(value: &dyn TypedData) -> Option<DragData> {
 
 pub(super) fn transfer(drag: OutgoingDrag) -> Box<dyn DataTransferSend> {
     let mut transfer = DataTransferSendBuilder::new(());
-    #[cfg(target_os = "linux")]
-    for (mime, make) in drag.mime_types {
-        transfer.add_type(
-            ::winit::platform::wayland::MimeType::new(&mime),
-            move |_, _| make().map(SendData::Bytes),
-        );
-    }
     if !drag.uris.is_empty() {
         let uris = drag.uris;
         transfer.add_type(TypeHint::UriList, move |_, _| {

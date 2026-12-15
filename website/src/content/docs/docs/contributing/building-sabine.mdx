@@ -66,7 +66,8 @@ blocking, recent documents, secrets, portals and opening links and folders.
 
 **`sabine-platform`** owns the windowing layer: Sabine's window, event loop and input types, the
 backend behind them, compositor regions and the window primitives built on top, such as backdrops,
-placement, taskbar progress and Kestrel's alerts. Only its `shell` backend talks to winit.
+placement, taskbar progress and Kestrel's alerts. On Wayland its `shell` talks to the compositor
+itself; on Windows and macOS it goes through winit.
 
 **`sabine-runtime`** finds, downloads, validates, installs and prunes CEF runtimes, and owns the
 runtime paths, file locks, leases and atomic file replacement the other crates share.

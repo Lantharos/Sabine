@@ -19,9 +19,18 @@ dpi.workspace = true
 keyboard-types.workspace = true
 smol_str.workspace = true
 serde.workspace = true
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
 winit.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
+log.workspace = true
+memmap2.workspace = true
+rustix.workspace = true
+sctk-adwaita.workspace = true
+smithay-client-toolkit.workspace = true
+xkbcommon-dl.workspace = true
+xkeysym.workspace = true
 wayland-backend.workspace = true
 wayland-client.workspace = true
 wayland-protocols.workspace = true

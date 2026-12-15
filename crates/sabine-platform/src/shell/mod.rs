@@ -8,14 +8,22 @@ mod event;
 mod ime;
 mod keyboard;
 mod monitor;
+#[cfg(target_os = "linux")]
+mod wayland;
 mod window;
+#[cfg(not(target_os = "linux"))]
 mod winit;
+
+#[cfg(target_os = "linux")]
+use self::wayland as backend;
+#[cfg(not(target_os = "linux"))]
+use self::winit as backend;
 
 pub use cursor_icon::CursorIcon;
 pub use dpi;
 
-pub use self::winit::{ActiveEventLoop, EventLoop, EventLoopProxy, WeakWindow, Window};
 pub use app::App;
+pub use backend::{ActiveEventLoop, EventLoop, EventLoopProxy, WeakWindow, Window};
 #[cfg(target_os = "linux")]
 pub use dnd::MimeData;
 pub use dnd::{DndAction, DragData, DragIcon, DragId, DragKind, OutgoingDrag};

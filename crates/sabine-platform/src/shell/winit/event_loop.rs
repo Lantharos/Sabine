@@ -21,11 +21,6 @@ impl EventLoop {
         #[cfg_attr(not(target_os = "macos"), allow(unused))] accessory: bool,
     ) -> Result<Self, String> {
         let mut builder = WinitEventLoop::builder();
-        #[cfg(target_os = "linux")]
-        {
-            use ::winit::platform::wayland::EventLoopBuilderExtWayland;
-            builder.with_reconnect(true);
-        }
         #[cfg(target_os = "macos")]
         if accessory {
             use ::winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};

@@ -140,16 +140,20 @@ wayland-backend = { version = "0.3.17", features = ["client_system"] }
 wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", features = ["client", "staging", "unstable"] }
 wayland-scanner = "0.31.11"
-winit = { git = "https://github.com/Lantharos/winit", rev = "a98b13fcbef6f8349137e01d6ce8900cd643bb60", default-features = false, features = ["wayland", "wayland-dlopen", "wayland-csd-adwaita"] }
+smithay-client-toolkit = { version = "0.21.1", default-features = false, features = ["calloop"] }
+sctk-adwaita = { version = "0.12.0", default-features = false, features = ["ab_glyph"] }
+xkbcommon-dl = "0.4.2"
+xkeysym = "0.2.1"
+rustix = { version = "1.1.6", features = ["pipe"] }
+memmap2 = "0.9.12"
+winit = { git = "https://github.com/rust-windowing/winit", rev = "43be5ecb58c4403c35914489266d3321ed1c5e7d", default-features = false }
 xdg-mime = "0.4.0"
 windows = "0.62.2"
 windows-core = "0.62.2"
 zbus = { version = "6.6.0", default-features = false, features = ["tokio"] }
 
 [patch.crates-io]
-dpi = { git = "https://github.com/Lantharos/winit", rev = "a98b13fcbef6f8349137e01d6ce8900cd643bb60" }
-winit-common = { git = "https://github.com/Lantharos/winit", rev = "a98b13fcbef6f8349137e01d6ce8900cd643bb60" }
-winit-core = { git = "https://github.com/Lantharos/winit", rev = "a98b13fcbef6f8349137e01d6ce8900cd643bb60" }
+dpi = { git = "https://github.com/rust-windowing/winit", rev = "43be5ecb58c4403c35914489266d3321ed1c5e7d" }
 
 [profile.release]
 lto = "fat"

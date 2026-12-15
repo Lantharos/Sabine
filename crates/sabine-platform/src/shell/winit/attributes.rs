@@ -29,28 +29,6 @@ pub(super) fn winit_attributes(attributes: WindowAttributes) -> WinitAttributes 
     if let Some(position) = attributes.position {
         winit = winit.with_position(position);
     }
-    #[cfg(target_os = "linux")]
-    {
-        use ::winit::platform::wayland::{OverlayPlacement, WindowAttributesWayland};
-        let mut wayland = WindowAttributesWayland::default();
-        if let Some(app_id) = attributes.app_id {
-            wayland = wayland.with_name(app_id.clone(), app_id);
-        }
-        if let Some(token) = attributes.activation_token {
-            wayland =
-                wayland.with_activation_token(::winit::window::ActivationToken::from_raw(token.0));
-        }
-        if let Some(tag) = attributes.tag {
-            wayland = wayland.with_tag(tag);
-        }
-        if let Some(overlay) = attributes.overlay {
-            wayland = wayland.with_overlay(OverlayPlacement {
-                anchor: super::convert::winit_anchor(overlay.anchor),
-                margin: overlay.margin,
-            });
-        }
-        winit = winit.with_platform_attributes(Box::new(wayland));
-    }
     #[cfg(target_os = "macos")]
     if attributes.titlebar_overlay {
         use ::winit::platform::macos::WindowAttributesMacOS;
