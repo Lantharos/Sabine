@@ -35,5 +35,5 @@ multiple-versions = "warn"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-git = [
-    "https://github.com/Lantharos/winit",
+    "https://github.com/rust-windowing/winit",
 ]

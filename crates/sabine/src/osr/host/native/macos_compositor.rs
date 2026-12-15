@@ -213,7 +213,7 @@ impl OsrNativeHost {
         let Some(window) = self.window.as_ref() else {
             return;
         };
-        match MacosCompositor::new(&window) {
+        match MacosCompositor::new(window) {
             Ok(compositor) => {
                 self.macos = Some(compositor);
                 self.send_control("repaint\n");
