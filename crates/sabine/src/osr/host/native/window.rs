@@ -200,7 +200,7 @@ impl OsrNativeHost {
             && let Some(overlay) = self
                 .window
                 .as_ref()
-                .and_then(|window| sabine_platform::controls_overlay(window))
+                .and_then(sabine_platform::controls_overlay)
         {
             return serde_json::json!({
                 "left": overlay.left / self.page_zoom,
