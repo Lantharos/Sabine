@@ -1,4 +1,4 @@
-# Unreleased
+# Sabine 0.127
 
 - Apps build on Windows and macOS again. Sabine took `dpi` from winit through a patch that apps
   don't inherit, so they got a second copy whose types didn't match winit's.

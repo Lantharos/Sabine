@@ -26,9 +26,9 @@ pub use thermal_apps::updates::{
 };
 
 pub const REGISTRY_VERSION: u32 = 1;
-pub const SABINE_VERSION: &str = "0.126";
+pub const SABINE_VERSION: &str = "0.127";
 pub const SABINE_MAJOR: u32 = 0;
-pub const SABINE_BUILD: u32 = 126;
+pub const SABINE_BUILD: u32 = 127;
 pub const MIN_SUPPORTED_APP_BUILD: u32 = 121;
 /// The oldest Sabine build that offers everything an app built with this one
 /// relies on from the installed Sabine, which apps record as the Sabine they
