@@ -2,31 +2,39 @@
 
 #include "include/base/cef_callback.h"
 #include "include/wrapper/cef_closure_task.h"
+#include "osr/accelerated/linux/copy_sync.h"
 #include "osr/handler.h"
 
 // Chromium changes some pixels without reporting them as damage, such as the
 // edges of icons and rounded corners when an animated layer comes or goes.
+// Once a page stops painting, Chromium paints it once more, and that frame is
+// copied around what the page painted since it last paused, with a margin, so
+// the window settles on the page as drawn.
+//
 // Before Chromium 158 it also hands over frames it is still drawing, and
 // drivers that attach no implicit fence to the dma-buf, such as NVIDIA's, let
-// such a frame be copied half drawn (chromiumembedded/cef#4313). Once a page
-// stops painting, what it painted since it last paused is copied again, with
-// a margin, from the dma-buf its last frame was drawn into, so the window
-// settles on the page as drawn. Where frames may have been copied half drawn,
-// the whole frame is copied again.
+// such a frame be copied half drawn (chromiumembedded/cef#4313). A frame
+// painted on request could be half drawn too, so there the whole last frame
+// is copied again from the dma-buf Chromium drew it into.
 
 namespace sabine_osr {
 
 namespace {
 
 constexpr std::chrono::milliseconds kSettleDelay{100};
+constexpr int kSettleMargin = 32;
 
 }  // namespace
 
 void AcceleratedPaint::SettleWhenPaused(const AcceleratedSurfaceKey& surface,
                                         CefRefPtr<CefBrowser> browser,
-                                        const Content& content) {
-  unsettled_frames_[surface] = {browser, content,
-                                std::chrono::steady_clock::now()};
+                                        const Content& content,
+                                        const DamageRegion& damage) {
+  UnsettledFrame& frame = unsettled_frames_[surface];
+  frame.browser = browser;
+  frame.content = content;
+  frame.painted_at = std::chrono::steady_clock::now();
+  frame.painted.Unite(damage);
   if (!settle_pending_) {
     ScheduleSettle(kSettleDelay);
   }
@@ -80,6 +88,11 @@ bool AcceleratedPaint::SettleFrame(const AcceleratedSurfaceKey& surface,
                                frame.content.visible.height)) {
     return true;
   }
+  if (!FramesMayStillBeDrawing()) {
+    settling_frames_[surface] = frame.painted.Grown(kSettleMargin);
+    frame.browser->GetHost()->Invalidate(PET_VIEW);
+    return true;
+  }
   const std::optional<AcceleratedTarget> target =
       owner_->AcceleratedTargetFor(frame.browser, PET_VIEW);
   if (!target) {
@@ -97,6 +110,19 @@ bool AcceleratedPaint::SettleFrame(const AcceleratedSurfaceKey& surface,
   if (ShareDmabufCopy(result, copied_dmabuf, &copied)) {
     Send(*target, copied, frame.content);
   }
+  return true;
+}
+
+bool AcceleratedPaint::TakeSettleDamage(const AcceleratedSurfaceKey& surface,
+                                        int width,
+                                        int height,
+                                        DamageRegion* damage) {
+  const auto settling = settling_frames_.find(surface);
+  if (settling == settling_frames_.end()) {
+    return false;
+  }
+  damage->Unite(settling->second.Within(width, height));
+  settling_frames_.erase(settling);
   return true;
 }
 

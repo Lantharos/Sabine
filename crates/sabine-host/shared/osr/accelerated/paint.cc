@@ -66,6 +66,7 @@ void AcceleratedPaint::RetireBrowser(int browser_id) {
   dropped_.Forget(browser_id);
 #if defined(OS_LINUX)
   unsettled_frames_.erase({browser_id, false});
+  settling_frames_.erase({browser_id, false});
 #endif
   RetireSurfaces(browser_id);
   copied_captures_.erase({browser_id, false});
@@ -144,6 +145,10 @@ AcceleratedPaint::Presented AcceleratedPaint::Present(
   if (damage.empty()) {
     damage = DamageRegion::Whole(frame_w, frame_h);
   }
+#if defined(OS_LINUX)
+  const bool settles =
+      type == PET_VIEW && TakeSettleDamage(surface, frame_w, frame_h, &damage);
+#endif
   CopiedFrame copied{};
   if (!Copy(surface, damage, info, &copied)) {
     copied_captures_.erase(surface);
@@ -167,8 +172,8 @@ AcceleratedPaint::Presented AcceleratedPaint::Present(
     copied_captures_[surface] = info.extra.capture_counter;
   }
 #if defined(OS_LINUX)
-  if (sent && type == PET_VIEW) {
-    SettleWhenPaused(surface, browser, content);
+  if (sent && type == PET_VIEW && !settles) {
+    SettleWhenPaused(surface, browser, content, damage);
   }
 #endif
   return sent ? Presented::kSent : Presented::kUnsent;

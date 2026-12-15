@@ -11,6 +11,9 @@
 - On Wayland, blur, opaque and input regions set after a window first shows reach the desktop with
   its next frame. Before, they waited until the window's backdrop changed, so a see-through window
   that kept the same size showed what's behind it unblurred.
+- Fix Linux windows sometimes showing an empty, black page right after opening until the pointer
+  moved over them. A page that stops painting is now settled from a frame Chromium paints for it,
+  not from a buffer Chromium had already reused.
 
 # Sabine 0.125
 

@@ -7,7 +7,6 @@
 #include <chrono>
 #include <cstdio>
 #include <optional>
-#include <utility>
 
 #include "osr/accelerated/linux/copy_sync.h"
 #include "osr/accelerated/linux/dmabuf_image.h"
@@ -22,9 +21,6 @@ constexpr size_t kSourcesPerSurface = 6;
 // gives up for good.
 constexpr std::chrono::seconds kReopenTimeout{20};
 constexpr std::chrono::milliseconds kReopenInterval{250};
-// How far around the pixels a page painted a settled frame is copied again,
-// for the pixels Chromium changed next to them without reporting.
-constexpr int kSettleMargin = 32;
 
 struct OwnedSlot : RingSlot {
   DmabufImage image;
@@ -57,8 +53,6 @@ struct SurfaceSources {
   SharedFormat last_format = SharedFormat::kBgra;
   // What the last frame took from a frame Chromium may still have drawn.
   DamageRegion shown_unsettled;
-  // What the page painted since its frame was last settled.
-  DamageRegion since_settle;
 };
 
 using SurfaceSlots = SurfaceRing<OwnedSlot, SurfaceSources>;
@@ -331,7 +325,6 @@ DmabufCopy CopyFrame(VulkanContext* vulkan,
                                   : SharedFormat::kRgba;
   SurfaceSlots& slots = g_surfaces[surface];
   slots.Damage(damage);
-  slots.extra.since_settle.Unite(damage);
   const std::optional<uint32_t> slot_index = slots.FreeSlot();
   if (!slot_index) {
     return DmabufCopy::kSlotsBusy;
@@ -443,12 +436,7 @@ DmabufCopy CopyFinishedDmabufFrame(const AcceleratedSurfaceKey& surface,
   }
   const int width = static_cast<int>(source->image.width);
   const int height = static_cast<int>(source->image.height);
-  const DamageRegion painted = std::exchange(slots.extra.since_settle, {});
-  if (FramesMayStillBeDrawing() || !vulkan->implicit_fences) {
-    slots.Damage(DamageRegion::Whole(width, height));
-  } else {
-    slots.Damage(painted.Grown(kSettleMargin).Within(width, height));
-  }
+  slots.Damage(DamageRegion::Whole(width, height));
   if (!CopyIntoSlot(vulkan, slots, *slot_index, *source,
                     slots.extra.last_format, std::nullopt, out)) {
     if (vulkan->lost) {

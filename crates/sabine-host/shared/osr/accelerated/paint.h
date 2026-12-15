@@ -155,17 +155,24 @@ class AcceleratedPaint {
                        const AccelDmabufCopiedFrame& copied,
                        CopiedFrame* out);
 
-  // A page frame shown as copied while Chromium may still have been drawing
-  // it, copied again once the page stops painting.
+  // A page frame that may differ from what Chromium drew, settled once the
+  // page stops painting.
   struct UnsettledFrame {
     CefRefPtr<CefBrowser> browser;
     Content content;
     std::chrono::steady_clock::time_point painted_at;
+    // What the page painted since its frame was last settled.
+    DamageRegion painted;
   };
 
   void SettleWhenPaused(const AcceleratedSurfaceKey& surface,
                         CefRefPtr<CefBrowser> browser,
-                        const Content& content);
+                        const Content& content,
+                        const DamageRegion& damage);
+  bool TakeSettleDamage(const AcceleratedSurfaceKey& surface,
+                        int width,
+                        int height,
+                        DamageRegion* damage);
   void ScheduleSettle(std::chrono::milliseconds delay);
   void SettlePausedFrames();
   bool SettleFrame(const AcceleratedSurfaceKey& surface,
@@ -186,6 +193,9 @@ class AcceleratedPaint {
   bool failed_ = false;
 #if defined(OS_LINUX)
   std::map<AcceleratedSurfaceKey, UnsettledFrame> unsettled_frames_;
+  // What the frame Chromium was asked to paint again copies besides its
+  // damage.
+  std::map<AcceleratedSurfaceKey, DamageRegion> settling_frames_;
   bool settle_pending_ = false;
   bool repaint_all_pending_ = false;
 #endif

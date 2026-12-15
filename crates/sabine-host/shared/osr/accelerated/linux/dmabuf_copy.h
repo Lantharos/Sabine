@@ -35,12 +35,11 @@ DmabufCopy CopyAcceleratedDmabufFrame(const AcceleratedSurfaceKey& surface,
                                       const CefAcceleratedPaintInfo& info,
                                       const DamageRegion& damage,
                                       AccelDmabufCopiedFrame* out);
-// Copies the last frame a surface received again, from the dma-buf it still
-// holds. Once the page has stopped painting, Chromium has finished drawing
-// that frame, so the copy holds every pixel as drawn, also those Chromium
-// changed without reporting them as damage. Only the pixels around what the
-// page painted since its last settled frame are copied, unless frames may
-// have been copied half drawn, which makes the whole frame copied again.
+// Copies the last frame a surface received again, whole, from the dma-buf it
+// still holds. Once the page has stopped painting, Chromium has finished
+// drawing that frame, so the copy holds every pixel as drawn. Chromium has
+// taken the dma-buf back by then and may have captured another frame into it,
+// so this is only for Chromium versions that hand over frames half drawn.
 DmabufCopy CopyFinishedDmabufFrame(const AcceleratedSurfaceKey& surface,
                                    AccelDmabufCopiedFrame* out);
 void ReleaseAcceleratedDmabufFrame(uint64_t slot_token);
