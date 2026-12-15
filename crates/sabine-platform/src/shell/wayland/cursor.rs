@@ -35,15 +35,17 @@ impl Image {
         let stride = width * 4;
         let mut pool =
             RawPool::new((stride * height) as usize, shm).map_err(|error| error.to_string())?;
-        for (pixel, out) in rgba.chunks_exact(4).zip(pool.mmap().chunks_exact_mut(4)) {
-            let alpha = u32::from(pixel[3]);
-            let premultiply = |channel: u8| ((u32::from(channel) * alpha + 127) / 255) as u8;
-            out.copy_from_slice(&[
-                premultiply(pixel[2]),
-                premultiply(pixel[1]),
-                premultiply(pixel[0]),
-                pixel[3],
-            ]);
+        let (pixels, _) = rgba.as_chunks::<4>();
+        let (outputs, _) = pool.mmap().as_chunks_mut::<4>();
+        for (&[red, green, blue, alpha], out) in pixels.iter().zip(outputs) {
+            let premultiply =
+                |channel: u8| ((u32::from(channel) * u32::from(alpha) + 127) / 255) as u8;
+            *out = [
+                premultiply(blue),
+                premultiply(green),
+                premultiply(red),
+                alpha,
+            ];
         }
         let buffer =
             pool.create_buffer(0, width, height, stride, Format::Argb8888, ShmBuffer, queue);

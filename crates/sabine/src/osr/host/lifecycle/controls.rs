@@ -161,7 +161,7 @@ impl OsrNativeHost {
             placement.set_keep_above(enabled);
         } else if let Some(window) = self.window.as_ref().filter(|_| enabled) {
             let placement =
-                sabine_platform::WindowPlacement::new(&window, self.config.skip_taskbar, true)?;
+                sabine_platform::WindowPlacement::new(window, self.config.skip_taskbar, true)?;
             self.placement = Some(placement);
         }
         self.config.always_on_top = enabled;

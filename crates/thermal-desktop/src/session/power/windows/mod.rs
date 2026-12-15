@@ -58,8 +58,7 @@ impl Watcher {
                     Err(error) => {
                         log::error!(
                             target: "power",
-                            "{}",
-                            format!("could not watch power and session changes: {error}"),
+                            "could not watch power and session changes: {error}"
                         );
                         let _ = started.send(None);
                         return;

@@ -164,7 +164,7 @@ impl OsrNativeHost {
     #[cfg(target_os = "linux")]
     pub(in crate::osr::host) fn accessibility_window_moved(&mut self) {
         if let (Some(adapter), Some(window)) = (&mut self.accessibility.adapter, &self.window) {
-            adapter.moved(&window);
+            adapter.moved(window);
         }
     }
 

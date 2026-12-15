@@ -11,7 +11,7 @@ impl OsrNativeHost {
         if self.exported_window.is_none()
             && let Some(window) = &self.window
         {
-            match ParentWindow::export(&window) {
+            match ParentWindow::export(window) {
                 Ok(exported) => self.exported_window = Some(exported),
                 Err(error) => sabine_runtime::report_error(
                     "portal",

@@ -16,7 +16,7 @@ impl OsrNativeHost {
         let proxy = self.proxy.clone();
         let generation = self.window_generation;
         match WaylandCompositor::start(
-            &window,
+            window,
             self.config.transparent,
             self.input_latency.clone(),
             move |outcome| {

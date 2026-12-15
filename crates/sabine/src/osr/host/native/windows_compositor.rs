@@ -200,7 +200,7 @@ impl OsrNativeHost {
         let Some(window) = self.window.as_ref() else {
             return;
         };
-        let compositor = match WindowsCompositor::new(&window) {
+        let compositor = match WindowsCompositor::new(window) {
             Ok(compositor) => compositor,
             Err(error) => {
                 self.fail(format!(
