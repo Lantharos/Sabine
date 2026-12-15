@@ -1,5 +1,7 @@
 # Unreleased
 
+- Linux windows talk to the Wayland compositor directly instead of through winit, and a window
+  whose compositor restarts reconnects to the new one instead of closing.
 - Apps describe themselves in `App.toml` instead of `Sabine.toml`. Keys only Sabine reads move into
   `[sabine]` (`version`, `shared_runtime`, `standalone`) and `[web]`, and `THERMAL_ENV` replaces
   `SABINE_ENV`.
