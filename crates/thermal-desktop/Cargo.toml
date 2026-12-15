@@ -15,7 +15,6 @@ readme = "README.md"
 [dependencies]
 dunce.workspace = true
 tokio.workspace = true
-log.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 dirs.workspace = true
@@ -38,6 +37,7 @@ objc2-security.workspace = true
 objc2-user-notifications = { workspace = true, features = ["UNNotificationAction", "UNNotificationAttachment", "UNNotificationCategory"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
+log.workspace = true
 windows = { workspace = true, features = [
     "Data_Xml_Dom",
     "Foundation",

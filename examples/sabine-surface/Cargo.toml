@@ -7,9 +7,9 @@ license.workspace = true
 publish = false
 
 [dependencies]
-sabine.workspace = true
-serde_json.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
+serde_json.workspace = true
+sabine.workspace = true
 libc.workspace = true
 libloading.workspace = true

@@ -12,7 +12,6 @@ homepage.workspace = true
 authors.workspace = true
 
 [dependencies]
-thermal-desktop.workspace = true
 raw-window-handle.workspace = true
 cursor-icon.workspace = true
 dpi.workspace = true
@@ -45,6 +44,7 @@ objc2-core-graphics = { workspace = true, features = ["CGDirectDisplay", "CGEven
 objc2-foundation = { workspace = true, features = ["block2", "NSArray", "NSBundle", "NSDictionary", "NSDistributedNotificationCenter", "NSError", "NSNotification", "NSOperation", "NSSet", "NSString", "NSURL", "NSValue"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
+thermal-desktop.workspace = true
 sabine-runtime.workspace = true
 windows = { workspace = true, features = [
     "Data_Xml_Dom",
