@@ -11,11 +11,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use sabine_platform::shell::Window;
 use windows::Win32::Graphics::DirectComposition::{
     IDCompositionRectangleClip, IDCompositionVisual,
 };
 use windows::core::IUnknown;
-use winit::window::Window;
 
 use crate::osr::accel::SharedHandle;
 use crate::osr::host::native::OsrNativeHost;
@@ -112,7 +112,7 @@ pub(in crate::osr::host) struct WindowsCompositor {
 }
 
 impl WindowsCompositor {
-    pub(in crate::osr::host) fn new(window: &dyn Window) -> Result<Self, String> {
+    pub(in crate::osr::host) fn new(window: &Window) -> Result<Self, String> {
         let composition = Composition::for_window(window)?;
         Ok(Self {
             composition,
@@ -200,7 +200,7 @@ impl OsrNativeHost {
         let Some(window) = self.window.as_ref() else {
             return;
         };
-        let compositor = match WindowsCompositor::new(window.as_ref()) {
+        let compositor = match WindowsCompositor::new(&window) {
             Ok(compositor) => compositor,
             Err(error) => {
                 self.fail(format!(

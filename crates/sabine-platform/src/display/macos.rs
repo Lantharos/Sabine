@@ -1,5 +1,6 @@
 use std::ptr::NonNull;
 
+use crate::shell::Monitor;
 use block2::RcBlock;
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
@@ -10,7 +11,6 @@ use objc2_core_graphics::CGDisplayBounds;
 use objc2_foundation::{
     NSNotification, NSNotificationCenter, NSNumber, NSObjectProtocol, ns_string,
 };
-use winit::monitor::MonitorHandle;
 
 use super::DisplayRect;
 
@@ -45,9 +45,9 @@ impl Drop for DisplayWatcher {
 /// The display's bounds as Core Graphics places it, with its top left corner
 /// at the top left of the main display, and the part of it the dock and menu
 /// bar leave, which AppKit gives from the bottom left instead.
-pub(super) fn rects(monitor: &MonitorHandle) -> Option<(DisplayRect, Option<DisplayRect>)> {
-    let id = u32::try_from(monitor.native_id()).ok()?;
-    let scale = monitor.scale_factor();
+pub(super) fn rects(monitor: &Monitor) -> Option<(DisplayRect, Option<DisplayRect>)> {
+    let id = u32::try_from(monitor.native_id).ok()?;
+    let scale = monitor.scale_factor;
     let bounds = CGDisplayBounds(id);
     let screen = screen(id)?;
     let frame = screen.frame();

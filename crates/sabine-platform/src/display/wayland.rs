@@ -6,6 +6,7 @@ use std::sync::{
 use std::thread;
 use std::time::Duration;
 
+use crate::shell::Monitor;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_callback::WlCallback;
 use wayland_client::protocol::wl_output::{self, WlOutput};
@@ -13,7 +14,6 @@ use wayland_client::protocol::wl_registry::{self, WlRegistry};
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle, delegate_noop};
 use wayland_protocols::xdg::xdg_output::zv1::client::zxdg_output_manager_v1::ZxdgOutputManagerV1;
 use wayland_protocols::xdg::xdg_output::zv1::client::zxdg_output_v1::{self, ZxdgOutputV1};
-use winit::monitor::MonitorHandle;
 
 use super::DisplayRect;
 
@@ -120,9 +120,9 @@ fn watch(
     Ok(())
 }
 
-pub(super) fn rects(monitor: &MonitorHandle) -> Option<(DisplayRect, Option<DisplayRect>)> {
-    let position = monitor.position()?;
-    let size = monitor.current_video_mode()?.size();
+pub(super) fn rects(monitor: &Monitor) -> Option<(DisplayRect, Option<DisplayRect>)> {
+    let position = monitor.position?;
+    let size = monitor.size?;
     Some((
         DisplayRect {
             x: position.x,

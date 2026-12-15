@@ -11,11 +11,7 @@ pub(in crate::osr::host) use shortcuts::ShortcutInhibition;
 #[cfg(windows)]
 pub(in crate::osr::host) use touch_keyboard::TouchKeyboard;
 
-use winit::{
-    event::{ElementState, KeyEvent},
-    keyboard::{Key, NamedKey},
-    platform::scancode::PhysicalKeyExtScancode,
-};
+use sabine_platform::shell::{ElementState, Key, KeyEvent, NamedKey};
 
 use crate::osr::host::native::OsrNativeHost;
 use crate::osr::host::types::{
@@ -100,13 +96,12 @@ impl OsrNativeHost {
 }
 
 fn key_name(event: &KeyEvent) -> String {
-    match event.logical_key.as_ref() {
+    match &event.logical_key {
         Key::Character(value) if !value.is_empty() => value.to_string(),
         Key::Named(named) => named.to_string(),
-        _ => match &event.physical_key {
-            winit::keyboard::PhysicalKey::Code(code) => format!("{code:?}"),
-            _ => "Unidentified".to_string(),
-        },
+        _ => event
+            .code
+            .map_or_else(|| "Unidentified".to_string(), |code| code.to_string()),
     }
 }
 
@@ -125,7 +120,7 @@ fn modifier_flag(key: &Key) -> u32 {
 }
 
 fn native_key_code(event: &KeyEvent) -> u32 {
-    let Some(scancode) = event.physical_key.to_scancode() else {
+    let Some(scancode) = event.scancode else {
         return 0;
     };
     if cfg!(target_os = "linux") {

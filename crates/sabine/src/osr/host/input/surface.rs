@@ -1,4 +1,4 @@
-use winit::dpi::PhysicalSize;
+use sabine_platform::shell::dpi::PhysicalSize;
 
 use crate::bridge::FOCUSED_LINE;
 use crate::osr::host::native::OsrNativeHost;
@@ -129,7 +129,7 @@ impl OsrNativeHost {
         let Some(window) = &self.window else {
             return;
         };
-        if window.is_maximized() || window.fullscreen().is_some() {
+        if window.is_maximized() || window.is_fullscreen() {
             return;
         }
         let logical = size.to_logical::<f64>(scale);

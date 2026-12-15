@@ -31,7 +31,7 @@ pub use notice::{confirm, show_failure, show_notice};
 #[cfg(feature = "window")]
 pub use progress::{ProgressOutcome, ProgressState, finish, run_progress_window, set_progress};
 #[cfg(feature = "window")]
-pub use winit::window::WindowAttributes;
+pub use sabine_platform::shell::WindowAttributes;
 
 /// Gives a window its icon: the app's own when the window speaks for the app,
 /// or Sabine's when it speaks for Sabine.

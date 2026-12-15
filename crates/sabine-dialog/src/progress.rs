@@ -1,15 +1,13 @@
+use sabine_platform::shell::dpi::LogicalSize;
+use sabine_platform::shell::{
+    ActiveEventLoop, App, ElementState, EventLoop, EventLoopProxy, Key, NamedKey, Window,
+    WindowAttributes, WindowEvent, WindowId,
+};
 use softbuffer::{Context, Surface};
 use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
-use winit::{
-    application::ApplicationHandler,
-    dpi::LogicalSize,
-    event::{StartCause, WindowEvent},
-    event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
-    window::{Window, WindowAttributes, WindowId},
-};
 
 use crate::IconHook;
 use crate::palette::Theme;
@@ -39,7 +37,7 @@ pub fn run_progress_window(
     icon: IconHook,
     work: impl FnOnce(Arc<Mutex<ProgressState>>, EventLoopProxy) + Send + 'static,
 ) -> Result<ProgressOutcome, String> {
-    let event_loop = EventLoop::new().map_err(|error| error.to_string())?;
+    let mut event_loop = EventLoop::new(false)?;
     let proxy = event_loop.create_proxy();
     let state = Arc::new(Mutex::new(ProgressState {
         message: title.to_string(),
@@ -50,7 +48,7 @@ pub fn run_progress_window(
     let worker_proxy = proxy.clone();
     thread::spawn(move || work(worker_state, worker_proxy));
 
-    let app = ProgressApp {
+    let mut app = ProgressApp {
         state: Arc::clone(&state),
         window: None,
         context: None,
@@ -59,11 +57,10 @@ pub fn run_progress_window(
         icon,
         theme: Theme::follow(proxy),
         last_paint: None,
+        next_paint: None,
         surface_size: None,
     };
-    event_loop
-        .run_app(Box::new(app))
-        .map_err(|error| error.to_string())?;
+    event_loop.run(&mut app)?;
 
     let guard = state.lock().map_err(|error| error.to_string())?;
     if let Some(error) = &guard.ui_error {
@@ -109,35 +106,30 @@ pub fn finish(state: &Mutex<ProgressState>, proxy: &EventLoopProxy, result: Resu
 
 struct ProgressApp {
     state: Arc<Mutex<ProgressState>>,
-    window: Option<Arc<dyn Window>>,
-    context: Option<Context<Arc<dyn Window>>>,
-    surface: Option<Surface<Arc<dyn Window>, Arc<dyn Window>>>,
+    window: Option<Window>,
+    context: Option<Context<Window>>,
+    surface: Option<Surface<Window, Window>>,
     surface_size: Option<(NonZeroU32, NonZeroU32)>,
     title: String,
     icon: IconHook,
     theme: Theme,
     last_paint: Option<Instant>,
+    next_paint: Option<Instant>,
 }
 
-impl ApplicationHandler for ProgressApp {
-    fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
-        event_loop.set_control_flow(ControlFlow::Wait);
-        self.resumed(event_loop);
-    }
-
-    fn resumed(&mut self, event_loop: &dyn ActiveEventLoop) {
-        event_loop.set_control_flow(ControlFlow::Wait);
+impl App for ProgressApp {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
         }
-        let attributes = WindowAttributes::default()
-            .with_title(&self.title)
-            .with_surface_size(LogicalSize::new(f64::from(WIDTH), f64::from(HEIGHT)))
-            .with_resizable(false)
-            .with_decorations(true);
-        let attributes = (self.icon)(attributes);
-        let window: Arc<dyn Window> = match event_loop.create_window(attributes) {
-            Ok(window) => Arc::from(window),
+        let attributes = (self.icon)(WindowAttributes {
+            title: self.title.clone(),
+            surface_size: Some(LogicalSize::new(f64::from(WIDTH), f64::from(HEIGHT))),
+            resizable: false,
+            ..WindowAttributes::default()
+        });
+        let window = match event_loop.create_window(attributes) {
+            Ok(window) => window,
             Err(error) => {
                 self.ui_failed(format!("failed to open Sabine setup window: {error}"));
                 event_loop.exit();
@@ -166,12 +158,7 @@ impl ApplicationHandler for ProgressApp {
         self.paint(event_loop, true);
     }
 
-    fn window_event(
-        &mut self,
-        event_loop: &dyn ActiveEventLoop,
-        _id: WindowId,
-        event: WindowEvent,
-    ) {
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => {
                 if let Ok(mut state) = self.state.lock() {
@@ -179,13 +166,11 @@ impl ApplicationHandler for ProgressApp {
                 }
                 event_loop.exit();
             }
-            WindowEvent::KeyboardInput { event, .. }
-                if event.state == winit::event::ElementState::Pressed
+            WindowEvent::KeyboardInput(event)
+                if event.state == ElementState::Pressed
                     && matches!(
                         event.logical_key,
-                        winit::keyboard::Key::Named(
-                            winit::keyboard::NamedKey::Escape | winit::keyboard::NamedKey::Enter
-                        )
+                        Key::Named(NamedKey::Escape | NamedKey::Enter)
                     )
                     && self.state.lock().is_ok_and(|state| state.done.is_some()) =>
             {
@@ -199,14 +184,15 @@ impl ApplicationHandler for ProgressApp {
         }
     }
 
-    fn new_events(&mut self, event_loop: &dyn ActiveEventLoop, cause: StartCause) {
-        if let StartCause::ResumeTimeReached { .. } = cause {
-            event_loop.set_control_flow(ControlFlow::Wait);
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) -> Option<Instant> {
+        if self.next_paint.is_some_and(|due| due <= Instant::now()) {
+            self.next_paint = None;
             self.paint(event_loop, false);
         }
+        self.next_paint
     }
 
-    fn proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
+    fn woken(&mut self, event_loop: &ActiveEventLoop) {
         let Ok((done, dirty)) = self
             .state
             .lock()
@@ -223,7 +209,7 @@ impl ApplicationHandler for ProgressApp {
             .map(|painted| painted + MIN_PROGRESS_INTERVAL)
             .filter(|due| dirty && *due > Instant::now());
         match due {
-            Some(due) => event_loop.set_control_flow(ControlFlow::WaitUntil(due)),
+            Some(due) => self.next_paint = Some(due),
             None => self.paint(event_loop, true),
         }
     }
@@ -236,7 +222,7 @@ impl ProgressApp {
         }
     }
 
-    fn paint(&mut self, event_loop: &dyn ActiveEventLoop, force: bool) {
+    fn paint(&mut self, event_loop: &ActiveEventLoop, force: bool) {
         if let Err(error) = self.present(force) {
             self.ui_failed(format!("could not display Sabine setup: {error}"));
             event_loop.exit();
@@ -284,7 +270,7 @@ impl ProgressApp {
                 .map_err(|error| error.to_string())?;
             self.surface_size = Some((width_nz, height_nz));
         }
-        let palette = self.theme.palette(window.as_ref());
+        let palette = self.theme.palette(window);
         let mut buffer = surface.buffer_mut().map_err(|error| error.to_string())?;
         buffer.fill(palette.background);
 

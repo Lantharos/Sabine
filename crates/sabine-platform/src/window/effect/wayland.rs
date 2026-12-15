@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::thread::JoinHandle;
 
+use crate::shell::Window;
 use wayland_client::protocol::{
     wl_callback::WlCallback, wl_compositor::WlCompositor, wl_region::WlRegion,
     wl_surface::WlSurface,
@@ -11,7 +12,6 @@ use wayland_protocols::ext::background_effect::v1::client::{
     ext_background_effect_manager_v1::ExtBackgroundEffectManagerV1,
     ext_background_effect_surface_v1::ExtBackgroundEffectSurfaceV1,
 };
-use winit::window::Window;
 
 use crate::linux::kestrel_glass::{
     kestrel_glass_manager_v1::KestrelGlassManagerV1,
@@ -27,7 +27,7 @@ use crate::{
 /// `ext_background_effect_v1`. Globals are bound the first time the window
 /// asks for an effect or a region and kept for the window's life.
 pub(super) struct Backend {
-    window: Arc<dyn Window>,
+    window: Window,
     wake: Arc<dyn Fn() + Send + Sync>,
     binding: Binding,
 }
@@ -72,12 +72,12 @@ struct Material {
 
 impl Backend {
     pub(super) fn new(
-        window: &Arc<dyn Window>,
+        window: &Window,
         _options: &WindowOptions,
         wake: Arc<dyn Fn() + Send + Sync>,
     ) -> Option<Self> {
         Some(Self {
-            window: Arc::clone(window),
+            window: window.clone(),
             wake,
             binding: Binding::Unbound,
         })
@@ -105,7 +105,7 @@ impl Backend {
             if !options.wants_background_effect() && options.regions.is_empty() {
                 return;
             }
-            self.binding = Bound::bind(self.window.as_ref(), options, &self.wake)
+            self.binding = Bound::bind(&self.window, options, &self.wake)
                 .map_or(Binding::Unavailable, |bound| {
                     Binding::Bound(Box::new(bound))
                 });
@@ -118,7 +118,7 @@ impl Backend {
 
 impl Bound {
     fn bind(
-        window: &dyn Window,
+        window: &Window,
         options: &WindowOptions,
         wake: &Arc<dyn Fn() + Send + Sync>,
     ) -> Option<Self> {

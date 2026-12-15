@@ -4,9 +4,10 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use sabine_platform::shell::EventLoopProxy;
+use sabine_platform::shell::Window;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -14,8 +15,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
     MF_CHECKED, MF_GRAYED, MF_POPUP, MF_SEPARATOR, MF_STRING, SetMenu, WM_COMMAND,
 };
 use windows::core::HSTRING;
-use winit::event_loop::EventLoopProxy;
-use winit::window::Window;
 
 use crate::MenuItem;
 
@@ -39,7 +38,7 @@ impl MenuBar {
     /// the window has no handle to put it on, and the ids of its items by
     /// the tag each reports.
     pub(super) fn attach(
-        window: &Arc<dyn Window>,
+        window: &Window,
         items: &[MenuItem],
         app: &str,
         tags: Rc<RefCell<Vec<usize>>>,
@@ -64,8 +63,8 @@ impl MenuBar {
             let _ = SetWindowSubclass(hwnd, Some(menu_commands), SUBCLASS_ID, clicks as usize);
             let _ = SetMenu(hwnd, Some(menu));
             let _ = DrawMenuBar(hwnd);
-            if !window.is_maximized() && window.fullscreen().is_none() {
-                let _ = window.request_surface_size(content.into());
+            if !window.is_maximized() && !window.is_fullscreen() {
+                let _ = window.request_surface_size(content);
             }
             (
                 Some(Self {

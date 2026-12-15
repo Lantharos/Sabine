@@ -1,8 +1,6 @@
-use std::sync::{Arc, Weak};
-
 use sabine_platform::Taskbar;
+use sabine_platform::shell::{WeakWindow, Window};
 use thermal_desktop::{AppBadge, AppProgress};
-use winit::window::Window;
 
 /// The badge and progress the app shows on the window's taskbar button. The
 /// button is followed once there is something to show.
@@ -10,16 +8,16 @@ use winit::window::Window;
 pub(in crate::osr::host) struct TaskbarButton {
     /// The window until its button is followed, which the host may close
     /// before then.
-    window: Option<Weak<dyn Window>>,
+    window: Option<WeakWindow>,
     taskbar: Option<Taskbar>,
     badge: Option<AppBadge>,
     progress: AppProgress,
 }
 
 impl TaskbarButton {
-    pub(in crate::osr::host) fn attach(&mut self, window: &Arc<dyn Window>) {
+    pub(in crate::osr::host) fn attach(&mut self, window: &Window) {
         self.taskbar = None;
-        self.window = Some(Arc::downgrade(window));
+        self.window = Some(window.downgrade());
         if self.badge.is_some() || self.progress != AppProgress::Hidden {
             self.show();
         }
@@ -46,7 +44,7 @@ impl TaskbarButton {
         if self.taskbar.is_none()
             && let Some(window) = self.window.take().and_then(|window| window.upgrade())
         {
-            match Taskbar::new(window.as_ref()) {
+            match Taskbar::new(&window) {
                 Ok(taskbar) => self.taskbar = Some(taskbar),
                 Err(error) => sabine_runtime::report_error("window", error),
             }

@@ -1,9 +1,9 @@
+use crate::shell::Window;
 use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_protocols::wp::keyboard_shortcuts_inhibit::zv1::client::{
     zwp_keyboard_shortcuts_inhibit_manager_v1::ZwpKeyboardShortcutsInhibitManagerV1,
     zwp_keyboard_shortcuts_inhibitor_v1::ZwpKeyboardShortcutsInhibitorV1,
 };
-use winit::window::Window;
 
 use crate::linux::wayland::Client;
 
@@ -16,7 +16,7 @@ pub(super) struct WaylandInhibitor {
 }
 
 impl WaylandInhibitor {
-    pub(super) fn new(window: &dyn Window) -> Result<Self, String> {
+    pub(super) fn new(window: &Window) -> Result<Self, String> {
         let client = Client::connect(window)?;
         let surface = client.surface(window)?;
         let handle = client.handle();

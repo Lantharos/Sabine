@@ -9,6 +9,7 @@
 use std::sync::{Arc, Mutex, Weak};
 
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use sabine_platform::shell::Window;
 use windows::Win32::{
     Foundation::{HANDLE, HMODULE, HWND, POINT},
     Graphics::{
@@ -34,7 +35,6 @@ use windows::Win32::{
     },
 };
 use windows::core::{IUnknown, Interface};
-use winit::window::Window;
 
 struct D3d11Upload {
     _device: ID3D11Device,
@@ -70,7 +70,7 @@ static WINDOWS: Mutex<Vec<Weak<Composition>>> = Mutex::new(Vec::new());
 
 impl Composition {
     /// The window's composition tree, created when nothing holds it yet.
-    pub(crate) fn for_window(window: &dyn Window) -> Result<Arc<Self>, String> {
+    pub(crate) fn for_window(window: &Window) -> Result<Arc<Self>, String> {
         let Ok(RawWindowHandle::Win32(handle)) =
             window.window_handle().map(|handle| handle.as_raw())
         else {

@@ -1,4 +1,5 @@
 use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
+use sabine_platform::shell::Window;
 use wayland_backend::client::Backend;
 use wayland_client::{
     Connection, Dispatch, EventQueue, QueueHandle, delegate_noop,
@@ -8,7 +9,6 @@ use wayland_client::{
 use wayland_protocols::wp::text_input::zv3::client::{
     zwp_text_input_manager_v3::ZwpTextInputManagerV3, zwp_text_input_v3::ZwpTextInputV3,
 };
-use winit::window::Window;
 
 use crate::osr::host::native::OsrNativeHost;
 
@@ -24,7 +24,7 @@ pub(in crate::osr::host) struct InputPanel {
 struct Ignored;
 
 impl InputPanel {
-    fn connect(window: &dyn Window) -> Result<Self, String> {
+    fn connect(window: &Window) -> Result<Self, String> {
         let RawDisplayHandle::Wayland(display) = window
             .display_handle()
             .map_err(|error| error.to_string())?
@@ -84,7 +84,7 @@ impl OsrNativeHost {
             let Some(window) = self.window.clone() else {
                 return;
             };
-            self.input_panel = match InputPanel::connect(window.as_ref()) {
+            self.input_panel = match InputPanel::connect(&window) {
                 Ok(panel) => InputPanelState::Connected(panel),
                 Err(error) => {
                     sabine_runtime::report_error(

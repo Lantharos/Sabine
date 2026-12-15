@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use winit::event::{FingerId, Force};
+use sabine_platform::shell::{FingerId, Force};
 
 use super::pen::PenState;
 use crate::osr::host::input::InputKind;
@@ -94,7 +94,7 @@ impl OsrNativeHost {
         let Some((x, y)) = position else {
             return false;
         };
-        let pressure = force.map_or(0.0, |force| force.normalized(None).clamp(0.0, 1.0));
+        let pressure = force.map_or(0.0, |force| force.normalized().clamp(0.0, 1.0));
         let line = format!(
             "touch\t{x:.2}\t{y:.2}\t{id}\t{}\t{pressure:.4}\t{pointer_type}\t{}\n",
             phase.as_str(),
@@ -122,5 +122,5 @@ impl OsrNativeHost {
 pub(super) const PEN_TOUCH_ID: i32 = i32::MAX;
 
 fn touch_id(finger: FingerId) -> i32 {
-    (finger.into_raw() % PEN_TOUCH_ID as usize) as i32
+    (finger.0 % PEN_TOUCH_ID as u64) as i32
 }

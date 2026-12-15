@@ -1,11 +1,7 @@
 #[cfg(target_os = "linux")]
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use winit::{
-    data_transfer::{DataTransferId, TypeHint, TypedData},
-    dpi::PhysicalPosition,
-    event_loop::ActiveEventLoop,
-};
+use sabine_platform::shell::{ActiveEventLoop, DragData, DragId, DragKind, dpi::PhysicalPosition};
 
 #[cfg(target_os = "linux")]
 use crate::clipboard::DropEvent;
@@ -18,7 +14,7 @@ use crate::osr::protocol::DragContent;
 
 use super::{DRAG_OPERATIONS_ANY, dnd_actions, drag_cursor};
 
-const FETCHED_TYPES: [TypeHint; 3] = [TypeHint::UriList, TypeHint::Plaintext, TypeHint::Html];
+const FETCHED_KINDS: [DragKind; 3] = [DragKind::Uris, DragKind::Text, DragKind::Html];
 
 #[cfg(target_os = "linux")]
 static DRAGS: AtomicU64 = AtomicU64::new(0);
@@ -29,7 +25,7 @@ static DRAGS: AtomicU64 = AtomicU64::new(0);
 pub(in crate::osr::host) struct IncomingDrag {
     #[cfg(target_os = "linux")]
     number: u64,
-    id: Option<DataTransferId>,
+    id: Option<DragId>,
     content: DragContent,
     pending: usize,
     x: f32,
@@ -41,29 +37,25 @@ pub(in crate::osr::host) struct IncomingDrag {
 impl OsrNativeHost {
     pub(in crate::osr::host::input) fn drag_entered(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
-        id: DataTransferId,
+        event_loop: &ActiveEventLoop,
+        id: DragId,
         position: Option<PhysicalPosition<f64>>,
     ) {
         let (x, y) = position.map_or((self.cursor_x, self.cursor_y), |position| {
             self.logical_point(position)
         });
-        let _ = event_loop.set_valid_dnd_actions(id, &dnd_actions(DRAG_OPERATIONS_ANY));
+        event_loop.set_drag_actions(id, &dnd_actions(DRAG_OPERATIONS_ANY));
         if self.drag.outgoing() == Some(id) {
             self.drag.incoming = Some(IncomingDrag::entered(Some(id), x, y));
             self.send_drag_position("drag_enter_source", x, y, None);
             return;
         }
-        let Ok(transfer) = event_loop.data_transfer(id) else {
-            return;
-        };
-        let pending = FETCHED_TYPES
-            .iter()
-            .filter(|hint| transfer.has_type(*hint))
-            .filter(|hint| event_loop.fetch_data_transfer(id, *hint).is_ok())
+        let pending = FETCHED_KINDS
+            .into_iter()
+            .filter(|kind| event_loop.fetch_drag(id, *kind))
             .count();
         if pending == 0 {
-            let _ = event_loop.set_valid_dnd_actions(id, &[]);
+            event_loop.set_drag_actions(id, &[]);
             return;
         }
         self.drag.incoming = Some(IncomingDrag {
@@ -72,32 +64,14 @@ impl OsrNativeHost {
         });
     }
 
-    pub(in crate::osr::host::input) fn drag_received(
-        &mut self,
-        id: DataTransferId,
-        value: &dyn TypedData,
-    ) {
+    pub(in crate::osr::host::input) fn drag_received(&mut self, id: DragId, data: DragData) {
         let Some(drag) = self.incoming_drag(id) else {
             return;
         };
-        match value.type_().hint() {
-            Some(TypeHint::UriList) => drag.content.add_uris(
-                value
-                    .try_as_uris()
-                    .unwrap_or_default()
-                    .iter()
-                    .map(String::as_str),
-            ),
-            Some(TypeHint::Plaintext) => {
-                drag.content.text = value.try_as_string().unwrap_or_default()
-            }
-            Some(TypeHint::Html) => {
-                drag.content.html = value
-                    .try_as_bytes()
-                    .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-                    .unwrap_or_default();
-            }
-            _ => {}
+        match data {
+            DragData::Uris(uris) => drag.content.add_uris(uris.iter().map(String::as_str)),
+            DragData::Text(text) => drag.content.text = text,
+            DragData::Html(html) => drag.content.html = html,
         }
         drag.pending = drag.pending.saturating_sub(1);
         if drag.pending == 0 {
@@ -107,7 +81,7 @@ impl OsrNativeHost {
 
     pub(in crate::osr::host::input) fn drag_moved(
         &mut self,
-        id: DataTransferId,
+        id: DragId,
         position: PhysicalPosition<f64>,
     ) {
         let (x, y) = self.logical_point(position);
@@ -116,13 +90,13 @@ impl OsrNativeHost {
         }
     }
 
-    pub(in crate::osr::host::input) fn drag_dropped(&mut self, id: DataTransferId) {
+    pub(in crate::osr::host::input) fn drag_dropped(&mut self, id: DragId) {
         if self.incoming_drag(id).is_some() {
             self.incoming_dropped();
         }
     }
 
-    pub(in crate::osr::host::input) fn drag_left(&mut self, id: DataTransferId) {
+    pub(in crate::osr::host::input) fn drag_left(&mut self, id: DragId) {
         if self.incoming_drag(id).is_some() {
             self.leave_incoming_drag();
         }
@@ -131,14 +105,14 @@ impl OsrNativeHost {
     /// Tells the desktop which drop the page under the pointer would accept.
     pub(in crate::osr::host) fn update_drag_operation(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
         operation: u32,
     ) {
         if self.drag.inside_window() {
             self.set_native_cursor(drag_cursor(operation));
         }
         if let Some(id) = self.drag.incoming.as_ref().and_then(|drag| drag.id) {
-            let _ = event_loop.set_valid_dnd_actions(id, &dnd_actions(operation));
+            event_loop.set_drag_actions(id, &dnd_actions(operation));
         }
     }
 
@@ -181,7 +155,7 @@ impl OsrNativeHost {
         }
     }
 
-    fn incoming_drag(&mut self, id: DataTransferId) -> Option<&mut IncomingDrag> {
+    fn incoming_drag(&mut self, id: DragId) -> Option<&mut IncomingDrag> {
         self.drag
             .incoming
             .as_mut()
@@ -298,7 +272,7 @@ impl OsrNativeHost {
 }
 
 impl IncomingDrag {
-    fn arrived(id: Option<DataTransferId>, content: DragContent, x: f32, y: f32) -> Self {
+    fn arrived(id: Option<DragId>, content: DragContent, x: f32, y: f32) -> Self {
         Self {
             #[cfg(target_os = "linux")]
             number: DRAGS.fetch_add(1, Ordering::Relaxed),
@@ -312,7 +286,7 @@ impl IncomingDrag {
         }
     }
 
-    fn entered(id: Option<DataTransferId>, x: f32, y: f32) -> Self {
+    fn entered(id: Option<DragId>, x: f32, y: f32) -> Self {
         Self {
             entered: true,
             ..Self::arrived(id, DragContent::default(), x, y)

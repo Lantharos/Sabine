@@ -23,17 +23,12 @@ pub(super) use pointer::{TouchState, WheelRemainder};
 
 use std::time::Instant;
 
-use winit::{
-    event::{PointerKind, WindowEvent},
-    event_loop::ActiveEventLoop,
-    keyboard::{Key, NamedKey},
-    window::WindowId,
-};
+use sabine_platform::shell::{ActiveEventLoop, Key, NamedKey, PointerKind, WindowEvent, WindowId};
 
 use crate::osr::host::native::OsrNativeHost;
 
 impl OsrNativeHost {
-    pub(super) fn initialize(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(super) fn initialize(&mut self, event_loop: &ActiveEventLoop) {
         #[cfg(target_os = "linux")]
         if self.display_lost {
             self.regain_display(event_loop);
@@ -62,7 +57,7 @@ impl OsrNativeHost {
         self.lose_display();
     }
 
-    pub(super) fn on_proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(super) fn on_proxy_wake_up(&mut self, event_loop: &ActiveEventLoop) {
         #[cfg(windows)]
         {
             self.forward_system_keys();
@@ -87,7 +82,7 @@ impl OsrNativeHost {
 
     pub(super) fn on_window_event(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
         id: WindowId,
         event: WindowEvent,
     ) {
@@ -110,19 +105,13 @@ impl OsrNativeHost {
             }
             WindowEvent::Destroyed => self.drop_hidden_window(),
             WindowEvent::SurfaceResized(size) => self.surface_resized(size),
-            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+            WindowEvent::ScaleFactorChanged { scale_factor } => {
                 self.scale_factor_changed(scale_factor)
             }
             WindowEvent::Focused(focused) => self.focus_changed(focused),
             WindowEvent::Occluded(occluded) => self.set_occluded(occluded),
-            WindowEvent::ModifiersChanged(modifiers) => {
-                self.modifiers = modifiers.state();
-            }
-            WindowEvent::KeyboardInput {
-                event,
-                is_synthetic: false,
-                ..
-            } => {
+            WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers,
+            WindowEvent::KeyboardInput(event) => {
                 #[cfg(target_os = "linux")]
                 self.note_paste_key(&event);
                 let pressed = event.state.is_pressed();
@@ -216,18 +205,16 @@ impl OsrNativeHost {
             WindowEvent::MouseWheel { .. }
                 if self.popup_menu.is_some() || self.sheets.is_open() => {}
             #[cfg(target_os = "linux")]
-            WindowEvent::MouseWheel { delta, .. } if self.surface_wheel(delta) => {}
-            WindowEvent::MouseWheel { delta, .. } => self.forward_mouse_wheel(delta),
-            WindowEvent::PinchGesture { delta, .. } => self.forward_pinch(delta),
-            WindowEvent::RotationGesture { delta, .. } => self.forward_rotation(delta),
+            WindowEvent::MouseWheel { delta } if self.surface_wheel(delta) => {}
+            WindowEvent::MouseWheel { delta } => self.forward_mouse_wheel(delta),
+            WindowEvent::PinchGesture { delta } => self.forward_pinch(delta),
+            WindowEvent::RotationGesture { delta } => self.forward_rotation(delta),
             WindowEvent::DragEntered { id, position } if !self.clipboard_owns_drops() => {
                 self.drag_entered(event_loop, id, position);
             }
-            WindowEvent::DragPosition { id, position, .. } => self.drag_moved(id, position),
-            WindowEvent::DataTransferReceived { id, value, .. } => {
-                self.drag_received(id, value.as_ref());
-            }
-            WindowEvent::DragDropped { id, .. } => self.drag_dropped(id),
+            WindowEvent::DragPosition { id, position } => self.drag_moved(id, position),
+            WindowEvent::DragData { id, data } => self.drag_received(id, data),
+            WindowEvent::DragDropped { id } => self.drag_dropped(id),
             WindowEvent::DragLeft { id } => self.drag_left(id),
             WindowEvent::OutgoingDragDropped { id, action } if self.drag.outgoing() == Some(id) => {
                 self.end_page_drag(action);
@@ -239,7 +226,7 @@ impl OsrNativeHost {
         }
     }
 
-    pub(super) fn on_about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) -> Option<Instant> {
+    pub(super) fn on_about_to_wait(&mut self, event_loop: &ActiveEventLoop) -> Option<Instant> {
         let deadline = self.drive_deadlines(event_loop);
         self.sync_window_state();
         self.refresh_displays(event_loop);

@@ -1,6 +1,6 @@
+use crate::shell::Window;
 use objc2_app_kit::{NSView, NSWindowButton};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use winit::window::Window;
 
 /// Space between the traffic lights and the page's first control.
 const TRAFFIC_LIGHT_GAP: f64 = 12.0;
@@ -13,7 +13,7 @@ pub struct ControlsOverlay {
     pub height: f64,
 }
 
-pub fn controls_overlay(window: &dyn Window) -> Option<ControlsOverlay> {
+pub fn controls_overlay(window: &Window) -> Option<ControlsOverlay> {
     let RawWindowHandle::AppKit(handle) = window.window_handle().ok()?.as_raw() else {
         return None;
     };

@@ -5,9 +5,9 @@ mod wayland;
 #[cfg(target_os = "windows")]
 mod windows;
 
+use crate::shell::Window;
 #[cfg(not(target_os = "linux"))]
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use winit::window::Window;
 
 #[cfg(target_os = "windows")]
 pub use windows::SystemKey;
@@ -27,7 +27,7 @@ impl ShortcutInhibitor {
     /// Fails without the Accessibility permission, after macOS offers to
     /// open its settings.
     #[cfg(target_os = "macos")]
-    pub fn new(window: &dyn Window) -> Result<Self, String> {
+    pub fn new(window: &Window) -> Result<Self, String> {
         let RawWindowHandle::AppKit(handle) = window
             .window_handle()
             .map_err(|error| error.to_string())?
@@ -42,7 +42,7 @@ impl ShortcutInhibitor {
     }
 
     #[cfg(target_os = "linux")]
-    pub fn new(window: &dyn Window) -> Result<Self, String> {
+    pub fn new(window: &Window) -> Result<Self, String> {
         Ok(Self {
             _wayland: wayland::WaylandInhibitor::new(window)?,
         })
@@ -51,7 +51,7 @@ impl ShortcutInhibitor {
     /// Install the hook. Ctrl, Alt and the Windows keys stop reaching the OS
     /// while the window is in the foreground and arrive through `on_key`.
     #[cfg(target_os = "windows")]
-    pub fn new(window: &dyn Window, on_key: impl Fn(SystemKey) + 'static) -> Result<Self, String> {
+    pub fn new(window: &Window, on_key: impl Fn(SystemKey) + 'static) -> Result<Self, String> {
         let RawWindowHandle::Win32(handle) = window
             .window_handle()
             .map_err(|error| error.to_string())?

@@ -415,7 +415,7 @@ impl State {
             }
         }
 
-        // 2. Update parent backdrop surface beneath page (winit's wp_viewport
+        // 2. Update parent backdrop surface beneath page (the window's own wp_viewport
         //    scales it to the window's logical size). When backdrop has no draw
         //    commands, attach a 1x1 pixel buffer instead of a full-screen SHM buffer.
         let sig = ChromeSignature::new(backdrop, size, scale);

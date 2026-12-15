@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use sabine_platform::Display;
-use winit::event_loop::ActiveEventLoop;
+use sabine_platform::shell::ActiveEventLoop;
 
 use super::BridgeRequest;
 use crate::osr::host::native::OsrNativeHost;
@@ -29,7 +29,7 @@ impl Displays {
 impl OsrNativeHost {
     /// Reads the displays again once the desktop said they changed, and tells
     /// the page and the app when they did.
-    pub(in crate::osr::host) fn refresh_displays(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(in crate::osr::host) fn refresh_displays(&mut self, event_loop: &ActiveEventLoop) {
         let generation = self.displays.generation.load(Ordering::Acquire);
         if self.displays.seen_generation == generation {
             return;

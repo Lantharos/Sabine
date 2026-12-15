@@ -12,16 +12,14 @@
 mod material;
 mod shape;
 
-use std::sync::Arc;
-
+use crate::shell::{Theme, Window};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::Win32::Foundation::{HWND, RECT};
-use winit::window::{Theme, Window};
 
 use crate::{WindowBackgroundEffect, WindowOptions, WindowRegionRect};
 
 pub(super) struct Backend {
-    window: Arc<dyn Window>,
+    window: Window,
     hwnd: HWND,
     effect: WindowBackgroundEffect,
     material_shown: bool,
@@ -29,13 +27,13 @@ pub(super) struct Backend {
 }
 
 impl Backend {
-    pub(super) fn new(window: &Arc<dyn Window>, options: &WindowOptions) -> Option<Self> {
+    pub(super) fn new(window: &Window, options: &WindowOptions) -> Option<Self> {
         let handle = window.window_handle().ok()?;
         let RawWindowHandle::Win32(handle) = handle.as_raw() else {
             return None;
         };
         let backend = Self {
-            window: Arc::clone(window),
+            window: window.clone(),
             hwnd: HWND(handle.hwnd.get() as *mut std::ffi::c_void),
             effect: if options.wants_background_effect() {
                 options.background_effect

@@ -47,7 +47,6 @@ specta.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 url.workspace = true
-winit.workspace = true
 serde = { workspace = true, features = ["derive"] }
 toml = { workspace = true, features = ["parse"] }
 

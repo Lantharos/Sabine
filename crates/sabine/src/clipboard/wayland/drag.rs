@@ -1,5 +1,6 @@
 use std::{io::Write, sync::atomic::Ordering, thread};
 
+use sabine_platform::shell::DndAction;
 use wayland_client::{
     Proxy,
     protocol::{
@@ -7,7 +8,6 @@ use wayland_client::{
         wl_surface::WlSurface,
     },
 };
-use winit::event_loop::DndAction;
 
 use super::Command;
 use super::objects::{Offer, OfferTypes};

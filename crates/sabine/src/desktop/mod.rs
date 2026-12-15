@@ -43,7 +43,7 @@ use platform::{
     GlobalShortcuts, register_deep_links, register_native_messaging_host, write_autostart_entry,
 };
 #[cfg(target_os = "windows")]
-pub(crate) use platform::{allow_foreground, with_app_icon};
+pub(crate) use platform::{add_app_icon, allow_foreground};
 pub(crate) use power::{IdleWatches, keep_awake};
 pub use tray::TrayHandle;
 pub(crate) use tray::UPDATE_COMMAND as TRAY_UPDATE_COMMAND;

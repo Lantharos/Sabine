@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use winit::event::MouseButton;
+use sabine_platform::shell::MouseButton;
 
 use crate::SabineWindowChrome;
 use crate::osr::control::ControlWriter;

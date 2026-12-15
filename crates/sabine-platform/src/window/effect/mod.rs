@@ -7,7 +7,7 @@ mod windows;
 
 use std::sync::Arc;
 
-use winit::window::Window;
+use crate::shell::Window;
 
 #[cfg(target_os = "macos")]
 use macos::Backend;
@@ -27,7 +27,7 @@ pub struct WindowEffect {
 impl WindowEffect {
     /// `wake` runs when the material of the window's glass changes.
     pub fn new(
-        window: &Arc<dyn Window>,
+        window: &Window,
         options: &WindowOptions,
         wake: Arc<dyn Fn() + Send + Sync>,
     ) -> Option<Self> {
@@ -64,7 +64,7 @@ impl WindowEffect {
 
     /// Retints the material for the system's light or dark appearance.
     #[cfg(target_os = "windows")]
-    pub fn theme_changed(&mut self, theme: winit::window::Theme) {
+    pub fn theme_changed(&mut self, theme: crate::shell::Theme) {
         self.backend.theme_changed(theme);
     }
 }

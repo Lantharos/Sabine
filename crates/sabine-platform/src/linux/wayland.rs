@@ -1,5 +1,5 @@
-//! Connections to the compositor of a window, made on the display winit
-//! already opened, for the protocols Sabine uses beside winit.
+//! Connections to the compositor of a window, made on the display its
+//! window system already opened, for the protocols Sabine speaks itself.
 
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
@@ -30,8 +30,8 @@ use wayland_protocols::xdg::foreign::zv2::client::{
     zxdg_importer_v2::ZxdgImporterV2,
 };
 use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
-use winit::platform::wayland::WindowExtWayland;
-use winit::window::Window;
+
+use crate::shell::Window;
 
 use super::kestrel::{
     kestrel_window_manager_v1::KestrelWindowManagerV1,
@@ -57,7 +57,7 @@ pub(crate) struct Client {
 }
 
 impl Client {
-    pub(crate) fn connect(window: &dyn Window) -> Result<Self, String> {
+    pub(crate) fn connect(window: &Window) -> Result<Self, String> {
         let RawDisplayHandle::Wayland(display) = window
             .display_handle()
             .map_err(|error| error.to_string())?
@@ -101,7 +101,7 @@ impl Client {
         self.queue.handle()
     }
 
-    pub(crate) fn surface(&self, window: &dyn Window) -> Result<WlSurface, String> {
+    pub(crate) fn surface(&self, window: &Window) -> Result<WlSurface, String> {
         let RawWindowHandle::Wayland(surface) = window
             .window_handle()
             .map_err(|error| error.to_string())?
@@ -112,7 +112,7 @@ impl Client {
         self.foreign(surface.surface.as_ptr())
     }
 
-    pub(crate) fn toplevel(&self, window: &dyn Window) -> Result<XdgToplevel, String> {
+    pub(crate) fn toplevel(&self, window: &Window) -> Result<XdgToplevel, String> {
         let toplevel = window
             .xdg_toplevel()
             .ok_or("The window has no Wayland toplevel")?;

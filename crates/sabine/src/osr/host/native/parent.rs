@@ -1,5 +1,5 @@
+use sabine_platform::shell::Window;
 use sabine_platform::{ForeignParent, ParentWindow};
-use winit::window::Window;
 
 use super::OsrNativeHost;
 
@@ -11,7 +11,7 @@ impl OsrNativeHost {
         if self.exported_window.is_none()
             && let Some(window) = &self.window
         {
-            match ParentWindow::export(window.as_ref()) {
+            match ParentWindow::export(&window) {
                 Ok(exported) => self.exported_window = Some(exported),
                 Err(error) => sabine_runtime::report_error(
                     "portal",
@@ -26,7 +26,7 @@ impl OsrNativeHost {
     }
 
     /// Keeps the window over the window of another app it was opened for.
-    pub(super) fn attach_foreign_parent(&mut self, window: &dyn Window) {
+    pub(super) fn attach_foreign_parent(&mut self, window: &Window) {
         let Some(parent) = &self.config.parent_window else {
             return;
         };

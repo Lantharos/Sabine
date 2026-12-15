@@ -7,7 +7,7 @@
 use std::time::Instant;
 
 #[cfg(not(windows))]
-use winit::event_loop::ActiveEventLoop;
+use sabine_platform::shell::ActiveEventLoop;
 
 use super::OsrNativeHost;
 use crate::osr;
@@ -305,11 +305,11 @@ impl OsrNativeHost {
     #[cfg(not(windows))]
     pub(in crate::osr::host) fn launch_child_before_window(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
     ) {
         self.config.apply_screen_share(event_loop);
         self.scale_factor = crate::window::launch_scale_factor(event_loop);
-        self.surface_size = winit::dpi::PhysicalSize::new(
+        self.surface_size = sabine_platform::shell::dpi::PhysicalSize::new(
             (f64::from(self.config.width) * self.scale_factor).round() as u32,
             (f64::from(self.config.height) * self.scale_factor).round() as u32,
         );

@@ -24,11 +24,11 @@ use std::{
     time::Instant,
 };
 
+use sabine_platform::shell::{EventLoopProxy, Window};
 use sabine_platform::{
     BackdropMaterial, WindowChrome as PlatformWindowChrome, WindowOptions, WindowRegionRect,
     WindowRegions,
 };
-use winit::{event_loop::EventLoopProxy, window::Window as WinitWindow};
 
 use crate::osr::control::{ControlRelay, ControlWriter};
 
@@ -54,7 +54,7 @@ pub(super) struct OsrNativeHost {
     /// Declared before `window` so Windows detaches its menu bar before the
     /// window handle is destroyed on drop.
     pub(super) menus: super::ui::menus::app::Menus,
-    pub(super) window: Option<Arc<dyn WinitWindow>>,
+    pub(super) window: Option<Window>,
     /// Counts the windows this host created, so work started for a window
     /// that is gone is ignored.
     pub(super) window_generation: u64,
@@ -69,10 +69,10 @@ pub(super) struct OsrNativeHost {
     #[cfg(target_os = "macos")]
     pub(super) macos: Option<macos_compositor::MacosCompositor>,
     pub(super) software_surfaces: std::collections::HashMap<ImageId, BgraImage>,
-    /// The pages of closed windows, kept until winit has destroyed the window
+    /// The pages of closed windows, kept until the window system has destroyed the window
     /// itself, so the compositor's close animation still shows them.
     #[cfg(target_os = "linux")]
-    pub(super) closing_pages: Vec<(winit::window::WindowId, wayland::WaylandCompositor)>,
+    pub(super) closing_pages: Vec<(sabine_platform::shell::WindowId, wayland::WaylandCompositor)>,
     /// The app's own Chromium, started if the shared runtime cannot serve
     /// the window being opened.
     #[cfg(target_os = "linux")]
@@ -99,7 +99,7 @@ pub(super) struct OsrNativeHost {
     #[cfg(windows)]
     pub(super) browser_adapter: Option<String>,
     pub(super) failure: Option<String>,
-    pub(super) surface_size: winit::dpi::PhysicalSize<u32>,
+    pub(super) surface_size: sabine_platform::shell::dpi::PhysicalSize<u32>,
     pub(super) scale_factor: f64,
     pub(super) main_surface: Option<SurfaceGeometry>,
     pub(super) main_load_ready: bool,
@@ -111,7 +111,7 @@ pub(super) struct OsrNativeHost {
     pub(super) hovered_control: Option<TitlebarControl>,
     pub(super) pressed_control: Option<TitlebarControl>,
     pub(super) cursor: super::ui::cursor::CursorState,
-    pub(super) modifiers: winit::keyboard::ModifiersState,
+    pub(super) modifiers: sabine_platform::shell::ModifiersState,
     pub(super) mouse: MouseButtons,
     pub(super) touch: super::input::TouchState,
     pub(super) wheel_remainder: super::input::WheelRemainder,
@@ -168,7 +168,7 @@ pub(super) struct OsrNativeHost {
     pub(super) permission_prompt: Option<super::ui::dialogs::permission_prompt::PermissionPrompt>,
     pub(super) sheets: super::ui::dialogs::sheet::Sheets,
     #[cfg(target_os = "linux")]
-    pub(super) pending_activation_token: Option<winit::window::ActivationToken>,
+    pub(super) pending_activation_token: Option<sabine_platform::shell::ActivationToken>,
     pub(super) drag: super::input::DragState,
     pub(super) shortcuts: super::input::ShortcutInhibition,
     /// CEF exited with process-singleton handoff (code 24). The existing
@@ -237,7 +237,8 @@ impl OsrNativeHost {
             move || proxy.wake_up()
         });
         let permissions = super::page::PagePermissions::new(config.app_id.as_deref());
-        let surface_size = winit::dpi::PhysicalSize::new(config.width, config.height);
+        let surface_size =
+            sabine_platform::shell::dpi::PhysicalSize::new(config.width, config.height);
         let visible = config.visible;
         let splash = config.splash;
         #[cfg(target_os = "linux")]
@@ -468,7 +469,7 @@ pub(super) fn platform_chrome(chrome: SabineWindowChrome) -> PlatformWindowChrom
     }
 }
 
-pub(super) fn present_window(window: &Arc<dyn WinitWindow>) {
+pub(super) fn present_window(window: &Window) {
     window.set_visible(true);
     window.set_minimized(false);
     window.focus_window();

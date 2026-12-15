@@ -12,12 +12,7 @@ use std::{
 use sabine_platform::DisplayWatcher;
 use thermal_desktop::AppearanceWatcher;
 
-use winit::{
-    application::ApplicationHandler,
-    event::WindowEvent,
-    event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy},
-    window::WindowId as WinitWindowId,
-};
+use sabine_platform::shell::{ActiveEventLoop, App, EventLoopProxy, WindowEvent, WindowId};
 
 use super::config::OsrHostConfig;
 use super::native::{OsrNativeHost, SharedHostServices};
@@ -51,7 +46,7 @@ enum HostProcessEvent {
 }
 
 /// Hosts every OSR window of an app inside a single `--sabine-osr-host`
-/// process so windows share one winit event loop, display connection,
+/// process so windows share one event loop, display connection,
 /// font system, and stdio bridge.
 pub(super) struct MultiWindowHost {
     windows: Vec<OsrNativeHost>,
@@ -68,7 +63,7 @@ pub(super) struct MultiWindowHost {
     display_lost: bool,
     pub(super) failure: Option<String>,
     #[cfg(target_os = "linux")]
-    closing_pages: Vec<(WinitWindowId, super::native::WaylandCompositor)>,
+    closing_pages: Vec<(WindowId, super::native::WaylandCompositor)>,
 }
 
 impl MultiWindowHost {
@@ -136,7 +131,7 @@ impl MultiWindowHost {
         });
     }
 
-    fn process_host_events(&mut self, event_loop: &dyn ActiveEventLoop) {
+    fn process_host_events(&mut self, event_loop: &ActiveEventLoop) {
         while let Ok(event) = self.events.try_recv() {
             match event {
                 HostProcessEvent::OpenWindow {
@@ -225,7 +220,7 @@ impl MultiWindowHost {
         }
     }
 
-    fn reap_closed(&mut self, event_loop: &dyn ActiveEventLoop) {
+    fn reap_closed(&mut self, event_loop: &ActiveEventLoop) {
         let mut index = 0;
         while index < self.windows.len() {
             if !self.windows[index].closed {
@@ -268,8 +263,8 @@ impl MultiWindowHost {
     }
 }
 
-impl ApplicationHandler for MultiWindowHost {
-    fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
+impl App for MultiWindowHost {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         self.surfaces_ready = true;
         #[cfg(target_os = "linux")]
         if self.display_lost {
@@ -286,7 +281,7 @@ impl ApplicationHandler for MultiWindowHost {
     }
 
     #[cfg(target_os = "linux")]
-    fn destroy_surfaces(&mut self, _event_loop: &dyn ActiveEventLoop) {
+    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         self.surfaces_ready = false;
         self.display_lost = true;
         for window in &mut self.windows {
@@ -294,7 +289,7 @@ impl ApplicationHandler for MultiWindowHost {
         }
     }
 
-    fn proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
+    fn woken(&mut self, event_loop: &ActiveEventLoop) {
         self.process_host_events(event_loop);
         for window in &mut self.windows {
             if !window.closed {
@@ -304,12 +299,7 @@ impl ApplicationHandler for MultiWindowHost {
         self.reap_closed(event_loop);
     }
 
-    fn window_event(
-        &mut self,
-        event_loop: &dyn ActiveEventLoop,
-        id: WinitWindowId,
-        event: WindowEvent,
-    ) {
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         #[cfg(target_os = "linux")]
         if matches!(event, WindowEvent::Destroyed) {
             self.closing_pages.retain(|(closed, _)| *closed != id);
@@ -330,32 +320,24 @@ impl ApplicationHandler for MultiWindowHost {
     #[cfg(target_os = "linux")]
     fn device_event(
         &mut self,
-        _event_loop: &dyn ActiveEventLoop,
-        _device_id: Option<winit::event::DeviceId>,
-        event: winit::event::DeviceEvent,
+        _event_loop: &ActiveEventLoop,
+        event: sabine_platform::shell::DeviceEvent,
     ) {
         for window in &mut self.windows {
             window.surface_device_event(&event);
         }
     }
 
-    fn about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) {
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) -> Option<std::time::Instant> {
         self.process_host_events(event_loop);
-        let mut soonest = None;
-        for window in &mut self.windows {
-            if !window.closed
-                && let Some(deadline) = window.on_about_to_wait(event_loop)
-            {
-                soonest = Some(match soonest {
-                    Some(current) => std::cmp::min(current, deadline),
-                    None => deadline,
-                });
-            }
-        }
+        let soonest = self
+            .windows
+            .iter_mut()
+            .filter(|window| !window.closed)
+            .filter_map(|window| window.on_about_to_wait(event_loop))
+            .min();
         self.reap_closed(event_loop);
-        if !self.windows.is_empty() {
-            event_loop.set_control_flow(soonest.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
-        }
+        soonest
     }
 }
 

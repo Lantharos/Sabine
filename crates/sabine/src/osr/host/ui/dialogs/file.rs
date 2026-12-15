@@ -15,7 +15,7 @@ impl OsrNativeHost {
     pub(in crate::osr::host) fn show_file_dialog(&self, request: FileDialogRequest) {
         let mut dialog = AsyncFileDialog::new();
         if let Some(window) = &self.window {
-            dialog = dialog.set_parent(window.as_ref());
+            dialog = dialog.set_parent(&window);
         }
         if !request.title.is_empty() {
             dialog = dialog.set_title(request.title);

@@ -20,7 +20,6 @@ window = [
     "dep:serde_json",
     "dep:cosmic-text",
     "dep:image",
-    "dep:winit",
     "dep:softbuffer",
     "dep:objc2",
     "dep:objc2-app-kit",
@@ -35,7 +34,6 @@ thermal-desktop = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 cosmic-text = { workspace = true, optional = true }
 image = { workspace = true, optional = true }
-winit = { workspace = true, optional = true }
 softbuffer = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]

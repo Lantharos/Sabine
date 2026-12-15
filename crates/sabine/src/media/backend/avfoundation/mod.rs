@@ -14,7 +14,7 @@ use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_core_graphics::CGColor;
 use objc2_quartz_core::{CALayer, CATransaction};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use winit::window::Window;
+use sabine_platform::shell::Window;
 
 use super::{Backend, Player};
 use crate::media::command::{Command, Events, PlayerOptions};
@@ -37,7 +37,7 @@ pub(in crate::media) struct AvPlayer {
 impl Backend for AvFoundation {
     type Player = AvPlayer;
 
-    fn attach(&mut self, window: &dyn Window) -> Result<(), String> {
+    fn attach(&mut self, window: &Window) -> Result<(), String> {
         let Ok(RawWindowHandle::AppKit(handle)) =
             window.window_handle().map(|handle| handle.as_raw())
         else {

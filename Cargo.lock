@@ -3084,7 +3084,6 @@ dependencies = [
  "wayland-protocols",
  "windows",
  "windows-core",
- "winit",
  "xdg-mime",
  "zbus 6.6.0",
 ]
@@ -3148,7 +3147,6 @@ dependencies = [
  "softbuffer",
  "thermal-desktop",
  "windows",
- "winit",
 ]
 
 [[package]]
@@ -3183,6 +3181,9 @@ name = "sabine-platform"
 version = "0.125.0"
 dependencies = [
  "block2 0.6.2",
+ "cursor-icon",
+ "dpi",
+ "keyboard-types",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-core-foundation",
@@ -3191,6 +3192,7 @@ dependencies = [
  "raw-window-handle",
  "sabine-runtime",
  "serde",
+ "smol_str",
  "thermal-desktop",
  "wayland-backend",
  "wayland-client",

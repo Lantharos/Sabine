@@ -10,8 +10,8 @@ use std::{collections::BTreeMap, ffi::c_void, os::fd::OwnedFd, sync::Arc};
 
 use crossbeam_channel::{Receiver, Sender};
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
+use sabine_platform::shell::Window;
 use serde_json::json;
-use winit::window::Window;
 
 use crate::media::beneath::{MediaWayland, Placement};
 use crate::media::{Events, Layout, MediaHole, PageRect, Viewport};
@@ -193,7 +193,7 @@ impl SurfaceHost {
         self.flush();
     }
 
-    pub(crate) fn attach(&mut self, window: &dyn Window, viewport: Viewport) {
+    pub(crate) fn attach(&mut self, window: &Window, viewport: Viewport) {
         let (Ok(RawDisplayHandle::Wayland(display)), Ok(RawWindowHandle::Wayland(surface))) = (
             window.display_handle().map(|handle| handle.as_raw()),
             window.window_handle().map(|handle| handle.as_raw()),

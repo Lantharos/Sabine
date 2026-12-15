@@ -6,7 +6,7 @@ mod messages;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use winit::event_loop::ActiveEventLoop;
+use sabine_platform::shell::ActiveEventLoop;
 
 use crate::osr::control::ControlWriter;
 use crate::osr::transport::IpcStream;
@@ -34,7 +34,7 @@ struct Repaint {
 }
 
 impl OsrNativeHost {
-    pub(super) fn process_osr_events(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(super) fn process_osr_events(&mut self, event_loop: &ActiveEventLoop) {
         let mut repaint = Repaint::default();
         let mut message_budget_used = false;
         let mut events = VecDeque::new();

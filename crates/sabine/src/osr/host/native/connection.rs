@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use winit::event_loop::ActiveEventLoop;
+use sabine_platform::shell::ActiveEventLoop;
 
 use super::OsrNativeHost;
 #[cfg(target_os = "linux")]
@@ -8,7 +8,7 @@ use crate::bridge::CLOSING_LINE;
 use crate::osr::host::types::CLOSE_GRACE;
 
 impl OsrNativeHost {
-    pub(in crate::osr::host) fn begin_close(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(in crate::osr::host) fn begin_close(&mut self, event_loop: &ActiveEventLoop) {
         if self.closing_deadline.is_some() {
             return;
         }
@@ -22,7 +22,7 @@ impl OsrNativeHost {
         }
     }
 
-    pub(in crate::osr::host) fn force_close(&mut self, _event_loop: &dyn ActiveEventLoop) {
+    pub(in crate::osr::host) fn force_close(&mut self, _event_loop: &ActiveEventLoop) {
         self.mark_closed();
     }
 

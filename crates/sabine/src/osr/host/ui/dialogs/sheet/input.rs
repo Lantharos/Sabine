@@ -1,6 +1,6 @@
-use winit::cursor::CursorIcon;
-use winit::event::{Ime, KeyEvent};
-use winit::keyboard::{Key, NamedKey};
+use sabine_platform::shell::CursorIcon;
+use sabine_platform::shell::{Ime, KeyEvent};
+use sabine_platform::shell::{Key, NamedKey};
 
 use crate::MenuRole;
 use crate::clipboard::{ClipboardContent, Selection};

@@ -18,9 +18,9 @@ use std::{
 
 use crossbeam_channel::Sender;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
+use sabine_platform::shell::Window;
 use wayland_backend::client::{Backend, ObjectId};
 use wayland_client::{Connection, Proxy, protocol::wl_surface::WlSurface};
-use winit::window::Window;
 
 use crate::osr::accel::Dmabuf;
 use crate::osr::control::SlotRelease;
@@ -104,7 +104,7 @@ pub(in crate::osr::host) struct WaylandCompositor {
 
 impl WaylandCompositor {
     pub(in crate::osr::host) fn start(
-        window: &dyn Window,
+        window: &Window,
         transparent: bool,
         latency: Option<InputLatency>,
         report: impl Fn(CompositorOutcome) + Send + 'static,

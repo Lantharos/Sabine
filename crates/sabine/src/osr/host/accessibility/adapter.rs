@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use accesskit::{ActionHandler, ActionRequest, ActivationHandler, DeactivationHandler, TreeUpdate};
 #[cfg(not(target_os = "linux"))]
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use winit::{event_loop::EventLoopProxy, window::Window};
+use sabine_platform::shell::{EventLoopProxy, Window};
 
 use super::page::PageTree;
 
@@ -68,14 +68,14 @@ pub(super) struct Adapter {
 
 impl Adapter {
     #[cfg(target_os = "linux")]
-    pub fn new(_window: &dyn Window, requests: Requests) -> Option<Self> {
+    pub fn new(_window: &Window, requests: Requests) -> Option<Self> {
         Some(Self {
             inner: accesskit_unix::Adapter::new(requests.clone(), requests.clone(), requests),
         })
     }
 
     #[cfg(windows)]
-    pub fn new(window: &dyn Window, requests: Requests) -> Option<Self> {
+    pub fn new(window: &Window, requests: Requests) -> Option<Self> {
         let RawWindowHandle::Win32(handle) = window.window_handle().ok()?.as_raw() else {
             return None;
         };
@@ -86,7 +86,7 @@ impl Adapter {
     }
 
     #[cfg(target_os = "macos")]
-    pub fn new(window: &dyn Window, requests: Requests) -> Option<Self> {
+    pub fn new(window: &Window, requests: Requests) -> Option<Self> {
         let RawWindowHandle::AppKit(handle) = window.window_handle().ok()?.as_raw() else {
             return None;
         };
@@ -125,7 +125,7 @@ impl Adapter {
     /// Where the window and its contents are on the screen, which Linux
     /// adapters can't learn from the window itself.
     #[cfg(target_os = "linux")]
-    pub fn moved(&mut self, window: &dyn Window) {
+    pub fn moved(&mut self, window: &Window) {
         let size = window.surface_size();
         let position = window
             .outer_position()

@@ -1,4 +1,4 @@
-use winit::window::Window;
+use crate::shell::Window;
 
 use crate::linux::kestrel::{
     kestrel_window_manager_v1::KestrelWindowManagerV1,
@@ -23,7 +23,7 @@ pub struct CompositorSupport {
     pub tells_windows_apart: bool,
 }
 
-pub fn compositor_support(window: &dyn Window) -> CompositorSupport {
+pub fn compositor_support(window: &Window) -> CompositorSupport {
     let Ok(client) = Client::connect(window) else {
         return CompositorSupport::default();
     };
@@ -45,11 +45,7 @@ pub struct WindowPlacement {
 }
 
 impl WindowPlacement {
-    pub fn new(
-        window: &dyn Window,
-        skip_window_list: bool,
-        keep_above: bool,
-    ) -> Result<Self, String> {
+    pub fn new(window: &Window, skip_window_list: bool, keep_above: bool) -> Result<Self, String> {
         let client = Client::connect(window)?;
         let toplevel = client.toplevel(window)?;
         let manager = client

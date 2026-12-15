@@ -1,4 +1,4 @@
-use winit::dpi::PhysicalPosition;
+use sabine_platform::shell::dpi::PhysicalPosition;
 
 use super::OsrNativeHost;
 use crate::osr::host::types::uses_sabine_chrome;

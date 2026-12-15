@@ -1,15 +1,5 @@
-use std::sync::Arc;
-
-#[cfg(target_os = "macos")]
-use winit::platform::macos::WindowAttributesMacOS;
-#[cfg(target_os = "linux")]
-use winit::platform::wayland::WindowAttributesWayland;
-#[cfg(target_os = "windows")]
-use winit::platform::windows::WindowAttributesWindows;
-use winit::{
-    dpi::LogicalSize,
-    event_loop::ActiveEventLoop,
-    window::{ResizeDirection, Window as WinitWindow, WindowAttributes, WindowLevel},
+use sabine_platform::shell::{
+    ActiveEventLoop, ResizeDirection, Theme, WindowAttributes, WindowLevel, dpi::LogicalSize,
 };
 
 use crate::osr::host::ui::chrome::resize_direction_at;
@@ -18,13 +8,13 @@ use crate::window::style::Color;
 use super::OsrNativeHost;
 
 impl OsrNativeHost {
-    pub(in crate::osr::host) fn ensure_window(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(in crate::osr::host) fn ensure_window(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_none() {
             self.create_window(event_loop);
         }
     }
 
-    pub(in crate::osr::host) fn create_window(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(in crate::osr::host) fn create_window(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
         }
@@ -34,56 +24,44 @@ impl OsrNativeHost {
         let activating = false;
         let defer_visibility = self.config.visible && !activating;
         self.config.apply_screen_share(event_loop);
-        let mut attributes = WindowAttributes::default()
-            .with_title(&**self.title.shown())
-            .with_surface_size(LogicalSize::new(
+        let mut attributes = WindowAttributes {
+            title: self.title.shown().to_string(),
+            surface_size: Some(LogicalSize::new(
                 f64::from(self.config.width),
                 f64::from(self.config.height),
-            ))
-            .with_min_surface_size(LogicalSize::new(
+            )),
+            min_surface_size: Some(LogicalSize::new(
                 f64::from(self.config.min_width),
                 f64::from(self.config.min_height),
-            ))
-            .with_maximized(self.config.maximized)
-            .with_resizable(self.config.resizable)
-            .with_decorations(self.config.chrome.uses_native_decorations())
-            .with_visible(self.config.visible && !defer_visibility)
-            .with_active((self.config.active || activating) && !defer_visibility)
-            .with_window_level(
-                if self.config.always_on_top || self.config.overlay.is_some() {
-                    WindowLevel::AlwaysOnTop
-                } else {
-                    WindowLevel::Normal
-                },
-            )
-            .with_transparent(self.config.transparent);
-        if let Some(size) = self.config.max_size {
-            attributes = attributes.with_max_surface_size(LogicalSize::new(
-                f64::from(size.width),
-                f64::from(size.height),
-            ));
-        }
+            )),
+            max_surface_size: self
+                .config
+                .max_size
+                .map(|size| LogicalSize::new(f64::from(size.width), f64::from(size.height))),
+            maximized: self.config.maximized,
+            resizable: self.config.resizable,
+            decorations: self.config.chrome.uses_native_decorations(),
+            visible: self.config.visible && !defer_visibility,
+            active: (self.config.active || activating) && !defer_visibility,
+            transparent: self.config.transparent,
+            window_level: if self.config.always_on_top || self.config.overlay.is_some() {
+                WindowLevel::AlwaysOnTop
+            } else {
+                WindowLevel::Normal
+            },
+            ..WindowAttributes::default()
+        };
         #[cfg(target_os = "linux")]
-        {
-            attributes = attributes.with_platform_attributes(Box::new(self.wayland_attributes()));
-        }
+        self.add_wayland_attributes(&mut attributes);
         #[cfg(target_os = "macos")]
-        if self.config.titlebar_overlay {
-            attributes = attributes.with_platform_attributes(Box::new(
-                WindowAttributesMacOS::default()
-                    .with_titlebar_transparent(true)
-                    .with_title_hidden(true)
-                    .with_fullsize_content_view(true),
-            ));
+        {
+            attributes.titlebar_overlay = self.config.titlebar_overlay;
         }
         #[cfg(target_os = "windows")]
         {
-            attributes = crate::desktop::with_app_icon(
-                attributes,
-                WindowAttributesWindows::default()
-                    .with_no_redirection_bitmap(self.config.transparent)
-                    .with_skip_taskbar(self.config.skip_taskbar),
-            );
+            attributes.no_redirection_bitmap = self.config.transparent;
+            attributes.skip_taskbar = self.config.skip_taskbar;
+            crate::desktop::add_app_icon(&mut attributes);
         }
         #[cfg(not(target_os = "linux"))]
         let position = match self.config.overlay {
@@ -105,11 +83,9 @@ impl OsrNativeHost {
             self.config.width,
             self.config.height,
         );
-        if let Some(position) = position {
-            attributes = attributes.with_position(position);
-        }
+        attributes.position = position.map(Into::into);
         let window = match event_loop.create_window(attributes) {
-            Ok(window) => Arc::<dyn WinitWindow>::from(window),
+            Ok(window) => window,
             Err(error) if self.config.overlay.is_some() => {
                 sabine_runtime::report_error(
                     "window",
@@ -142,29 +118,28 @@ impl OsrNativeHost {
         self.attach_accessibility();
         #[cfg(not(target_os = "linux"))]
         self.install_app_menu();
-        if let Err(error) = self.media.attach(window.as_ref(), self.media_viewport()) {
+        if let Err(error) = self.media.attach(&window, self.media_viewport()) {
             sabine_runtime::report_error("media", error);
         }
         #[cfg(target_os = "linux")]
-        self.native_surfaces
-            .attach(window.as_ref(), self.media_viewport());
+        self.native_surfaces.attach(&window, self.media_viewport());
         #[cfg(target_os = "windows")]
         {
             self.taskbar.attach(&window);
-            self.watch_cloaking(window.as_ref());
+            self.watch_cloaking(&window);
         }
         #[cfg(target_os = "macos")]
         {
-            self.tablet.attach(window.as_ref(), self.proxy.clone());
+            self.tablet.attach(&window, self.proxy.clone());
             self.bring_sheet_back();
         }
         #[cfg(target_os = "linux")]
         {
-            self.attach_clipboard(window.as_ref());
-            self.attach_foreign_parent(window.as_ref());
-            self.place_window(window.as_ref());
-            self.compositor = sabine_platform::compositor_support(window.as_ref());
-            self.attach_kestrel_alerts(window.as_ref());
+            self.attach_clipboard(&window);
+            self.attach_foreign_parent(&window);
+            self.place_window(&window);
+            self.compositor = sabine_platform::compositor_support(&window);
+            self.attach_kestrel_alerts(&window);
         }
         self.restore_ime_state();
         if let Err(error) = self.restore_shortcut_inhibitor() {
@@ -185,7 +160,7 @@ impl OsrNativeHost {
     }
 
     #[cfg(target_os = "linux")]
-    fn place_window(&mut self, window: &dyn WinitWindow) {
+    fn place_window(&mut self, window: &sabine_platform::shell::Window) {
         if self.config.overlay.is_some()
             || (!self.config.skip_taskbar && !self.config.always_on_top)
         {
@@ -201,36 +176,21 @@ impl OsrNativeHost {
         }
     }
 
-    /// Leaves blur to Sabine's own background effect: a surface has room for
-    /// one, and winit binding a second is a protocol error that ends the
-    /// Wayland connection.
     #[cfg(target_os = "linux")]
-    fn wayland_attributes(&mut self) -> WindowAttributesWayland {
-        let mut attributes = WindowAttributesWayland::default();
-        if let Some(app_id) = self
+    fn add_wayland_attributes(&mut self, attributes: &mut WindowAttributes) {
+        attributes.app_id = self
             .config
             .desktop_entry
-            .as_ref()
-            .or(self.config.app_id.as_ref())
-        {
-            attributes = attributes.with_name(app_id, app_id);
-        }
-        let token = self.pending_activation_token.take().or_else(|| {
+            .clone()
+            .or_else(|| self.config.app_id.clone());
+        attributes.activation_token = self.pending_activation_token.take().or_else(|| {
             self.config
                 .activation_token
                 .take()
-                .map(winit::window::ActivationToken::from_raw)
+                .map(sabine_platform::shell::ActivationToken)
         });
-        if let Some(token) = token {
-            attributes = attributes.with_activation_token(token);
-        }
-        if let Some(memory) = &self.memory {
-            attributes = attributes.with_tag(memory.key());
-        }
-        if let Some(overlay) = self.config.overlay {
-            attributes = attributes.with_overlay(overlay_placement(overlay));
-        }
-        attributes
+        attributes.tag = self.memory.as_ref().map(|memory| memory.key().to_string());
+        attributes.overlay = self.config.overlay.map(overlay_placement);
     }
 
     /// The corner of the page the system's window controls cover.
@@ -240,7 +200,7 @@ impl OsrNativeHost {
             && let Some(overlay) = self
                 .window
                 .as_ref()
-                .and_then(|window| sabine_platform::controls_overlay(window.as_ref()))
+                .and_then(|window| sabine_platform::controls_overlay(&window))
         {
             return serde_json::json!({
                 "left": overlay.left / self.page_zoom,
@@ -338,7 +298,7 @@ impl OsrNativeHost {
         self.hovered_control = None;
         self.pressed_control = None;
         self.cursor.forget_window();
-        self.forward_ime(winit::event::Ime::Disabled);
+        self.forward_ime(sabine_platform::shell::Ime::Disabled);
     }
 
     /// The edge Sabine resizes the window from, for windows without system
@@ -365,7 +325,7 @@ impl OsrNativeHost {
     }
 
     #[cfg(target_os = "windows")]
-    pub(in crate::osr::host) fn retint_effect(&mut self, theme: winit::window::Theme) {
+    pub(in crate::osr::host) fn retint_effect(&mut self, theme: Theme) {
         if let Some(effect) = &mut self.effect {
             effect.theme_changed(theme);
         }
@@ -385,7 +345,7 @@ impl OsrNativeHost {
             .unwrap_or_default();
         Some((
             self.appearance
-                .appearance(window.theme() == Some(winit::window::Theme::Dark)),
+                .appearance(window.theme() == Some(Theme::Dark)),
             backdrop,
         ))
     }
@@ -536,9 +496,9 @@ fn appearance_json(
 }
 
 #[cfg(target_os = "linux")]
-fn overlay_placement(overlay: crate::SabineOverlay) -> winit::platform::wayland::OverlayPlacement {
+fn overlay_placement(overlay: crate::SabineOverlay) -> sabine_platform::shell::OverlayPlacement {
     use crate::SabineOverlayAnchor::*;
-    use winit::window::WindowAnchor;
+    use sabine_platform::shell::WindowAnchor;
     let anchor = match overlay.anchor {
         Top => WindowAnchor::Top,
         TopLeft => WindowAnchor::TopLeft,
@@ -550,7 +510,7 @@ fn overlay_placement(overlay: crate::SabineOverlay) -> winit::platform::wayland:
         Right => WindowAnchor::Right,
         Center => WindowAnchor::Center,
     };
-    winit::platform::wayland::OverlayPlacement {
+    sabine_platform::shell::OverlayPlacement {
         anchor,
         margin: overlay.margin,
     }

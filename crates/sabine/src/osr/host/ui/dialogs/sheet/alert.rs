@@ -11,8 +11,8 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use winit::event_loop::EventLoopProxy;
-use winit::window::Window;
+use sabine_platform::shell::EventLoopProxy;
+use sabine_platform::shell::Window;
 
 use super::{SheetOrigin, SheetRequest};
 use crate::osr::host::native::OsrNativeHost;
@@ -166,7 +166,7 @@ fn details_view(main_thread: MainThreadMarker, text: &str) -> Retained<NSScrollV
     scroll
 }
 
-fn ns_window(window: &dyn Window) -> Option<Retained<NSWindow>> {
+fn ns_window(window: &Window) -> Option<Retained<NSWindow>> {
     let Ok(RawWindowHandle::AppKit(handle)) = window.window_handle().map(|handle| handle.as_raw())
     else {
         return None;
@@ -179,7 +179,7 @@ impl OsrNativeHost {
     /// the window is there. An alert without a window shows on it too, since
     /// the host has no other place for it.
     pub(super) fn present_sheet(&mut self, request: SheetRequest) {
-        let Some(window) = self.window.as_deref().and_then(ns_window) else {
+        let Some(window) = self.window.as_ref().and_then(ns_window) else {
             self.sheets.queue.push_front(request);
             return;
         };

@@ -4,6 +4,7 @@ compile_error!("Sabine supports Linux, macOS, and Windows desktop targets");
 mod display;
 #[cfg(target_os = "linux")]
 mod linux;
+pub mod shell;
 mod shortcut_inhibit;
 mod window;
 

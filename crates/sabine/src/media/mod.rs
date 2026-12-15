@@ -13,8 +13,8 @@ mod tracks;
 
 use std::collections::BTreeMap;
 
+use sabine_platform::shell::Window;
 use serde_json::{Value, json};
-use winit::window::Window;
 
 pub(crate) use command::Events;
 pub(crate) use geometry::{Layout, MediaHole, PageRect, Rect, Viewport};
@@ -132,7 +132,7 @@ impl MediaHost {
     }
 
     /// Places media surfaces beneath a newly created window.
-    pub(crate) fn attach(&mut self, window: &dyn Window, viewport: Viewport) -> Result<(), String> {
+    pub(crate) fn attach(&mut self, window: &Window, viewport: Viewport) -> Result<(), String> {
         self.backend.attach(window)?;
         self.attached = true;
         self.viewport = Some(viewport);

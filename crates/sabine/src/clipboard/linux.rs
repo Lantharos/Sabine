@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crossbeam_channel::Receiver;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
-use winit::window::Window;
+use sabine_platform::shell::Window;
 
 use super::wayland::WaylandClipboard;
 use super::{ClipboardContent, Reply, Selection, TokenReply};
@@ -46,7 +46,7 @@ impl SystemClipboard {
         Ok(Self { wayland, drops })
     }
 
-    pub(crate) fn attach(&self, window: &dyn Window) {
+    pub(crate) fn attach(&self, window: &Window) {
         if let Ok(handle) = window.window_handle()
             && let RawWindowHandle::Wayland(surface) = handle.as_raw()
         {

@@ -1,7 +1,7 @@
 use std::{cell::Cell, rc::Rc};
 
 use sabine_platform::CloakWatch;
-use winit::window::Window;
+use sabine_platform::shell::Window;
 
 use crate::osr::host::native::OsrNativeHost;
 
@@ -21,7 +21,7 @@ impl Cloaking {
 }
 
 impl OsrNativeHost {
-    pub(in crate::osr::host) fn watch_cloaking(&mut self, window: &dyn Window) {
+    pub(in crate::osr::host) fn watch_cloaking(&mut self, window: &Window) {
         let cloaked = Rc::clone(&self.cloaking.cloaked);
         let proxy = self.proxy.clone();
         let watch = CloakWatch::new(window, move |now| {

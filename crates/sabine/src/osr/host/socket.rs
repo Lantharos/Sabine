@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-use winit::event_loop::EventLoopProxy;
+use sabine_platform::shell::EventLoopProxy;
 
 use crate::osr::control::ControlWriter;
 use crate::osr::message_queue::MessageQueue;

@@ -12,6 +12,7 @@ mod badge;
 
 use std::sync::mpsc;
 
+use crate::shell::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::{
@@ -23,7 +24,6 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, HICON, RegisterWindowMessageW};
 use windows::core::{HSTRING, w};
-use winit::window::Window;
 
 use thermal_desktop::{AppBadge, AppProgress};
 
@@ -48,7 +48,7 @@ struct Subclass {
 }
 
 impl Taskbar {
-    pub fn new(window: &dyn Window) -> Result<Self, String> {
+    pub fn new(window: &Window) -> Result<Self, String> {
         let RawWindowHandle::Win32(handle) = window
             .window_handle()
             .map_err(|error| error.to_string())?

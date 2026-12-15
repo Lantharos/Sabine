@@ -305,7 +305,7 @@ impl OsrNativeHost {
             ime_lent: false,
             focus_visible: false,
         });
-        self.set_native_cursor(winit::cursor::CursorIcon::Default);
+        self.set_native_cursor(sabine_platform::shell::CursorIcon::Default);
         self.lay_out_sheet();
         self.request_sheet_redraw();
     }

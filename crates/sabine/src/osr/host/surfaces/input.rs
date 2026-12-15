@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
+use sabine_platform::shell::KeyEvent;
 use serde_json::json;
-use winit::{event::KeyEvent, platform::scancode::PhysicalKeyExtScancode, window::CursorGrabMode};
 
 use super::pointer::Claim;
 use crate::osr::host::native::OsrNativeHost;
@@ -28,7 +28,7 @@ impl OsrNativeHost {
         let Some(id) = self.surface_input.focused else {
             return false;
         };
-        let Some(code) = event.physical_key.to_scancode() else {
+        let Some(code) = event.scancode else {
             return true;
         };
         let pressed = event.state.is_pressed();
@@ -91,7 +91,7 @@ impl OsrNativeHost {
         }
         let window = self.window.clone().ok_or("the window is not open")?;
         window
-            .set_cursor_grab(CursorGrabMode::Locked)
+            .lock_cursor(true)
             .map_err(|error| format!("the desktop does not lock the pointer: {error}"))?;
         window.set_cursor_visible(false);
         self.surface_input.locked = Some(id);
@@ -108,7 +108,7 @@ impl OsrNativeHost {
             return;
         };
         if let Some(window) = &self.window {
-            let _ = window.set_cursor_grab(CursorGrabMode::None);
+            let _ = window.lock_cursor(false);
             window.set_cursor_visible(true);
         }
         self.native_surfaces

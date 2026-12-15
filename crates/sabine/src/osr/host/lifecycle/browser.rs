@@ -1,7 +1,7 @@
 use std::process::{Child, ExitStatus};
 use std::time::{Duration, Instant};
 
-use winit::event_loop::ActiveEventLoop;
+use sabine_platform::shell::ActiveEventLoop;
 
 use crate::osr::host::native::OsrNativeHost;
 use crate::osr::host::types::OsrHostEvent;
@@ -48,7 +48,7 @@ impl OsrNativeHost {
 
     pub(in crate::osr::host) fn browser_exited(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
         generation: u64,
         status: ExitStatus,
     ) {

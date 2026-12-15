@@ -86,7 +86,7 @@ impl OsrNativeHost {
             sender: self.accessibility.sender.clone(),
             proxy: self.proxy.clone(),
         };
-        self.accessibility.adapter = Adapter::new(window.as_ref(), requests);
+        self.accessibility.adapter = Adapter::new(&window, requests);
         #[cfg(target_os = "linux")]
         self.accessibility_window_moved();
         #[cfg(not(windows))]
@@ -164,7 +164,7 @@ impl OsrNativeHost {
     #[cfg(target_os = "linux")]
     pub(in crate::osr::host) fn accessibility_window_moved(&mut self) {
         if let (Some(adapter), Some(window)) = (&mut self.accessibility.adapter, &self.window) {
-            adapter.moved(window.as_ref());
+            adapter.moved(&window);
         }
     }
 

@@ -9,13 +9,9 @@ pub(in crate::osr::host) use mouse::WheelRemainder;
 pub(in crate::osr::host) use tablet::Tablet;
 pub(in crate::osr::host) use touch::TouchState;
 
-use winit::{
-    cursor::CursorIcon,
-    dpi::PhysicalPosition,
-    event::{
-        ButtonSource, ElementState, MouseButton, PointerKind, PointerSource, TabletToolButton,
-    },
-    event_loop::ActiveEventLoop,
+use sabine_platform::shell::{
+    ActiveEventLoop, ButtonSource, CursorIcon, ElementState, MouseButton, PointerKind,
+    PointerSource, TabletToolButton, dpi::PhysicalPosition,
 };
 
 use crate::osr::host::native::OsrNativeHost;
@@ -24,7 +20,7 @@ use crate::osr::host::ui::chrome::activate_control;
 impl OsrNativeHost {
     pub(super) fn pointer_moved(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
         position: PhysicalPosition<f64>,
         source: PointerSource,
         primary: bool,
@@ -52,7 +48,7 @@ impl OsrNativeHost {
 
     pub(super) fn pointer_left(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
         position: Option<PhysicalPosition<f64>>,
         kind: PointerKind,
         primary: bool,
@@ -73,7 +69,7 @@ impl OsrNativeHost {
 
     pub(super) fn pointer_button(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
         state: ElementState,
         position: PhysicalPosition<f64>,
         button: ButtonSource,
@@ -126,7 +122,7 @@ impl OsrNativeHost {
     /// button's secondary click.
     fn mouse_button(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
         button: Option<MouseButton>,
         pressed: bool,
         x: f32,
@@ -216,7 +212,7 @@ impl OsrNativeHost {
         self.forward_mouse_click(button, false, self.active_click_count);
     }
 
-    fn mouse_released(&mut self, event_loop: &dyn ActiveEventLoop, button: Option<MouseButton>) {
+    fn mouse_released(&mut self, event_loop: &ActiveEventLoop, button: Option<MouseButton>) {
         if let Some(pressed) = self.pressed_control.take() {
             let Some(window) = self.window.clone() else {
                 return;

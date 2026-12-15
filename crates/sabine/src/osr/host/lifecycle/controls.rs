@@ -1,10 +1,9 @@
 use std::sync::Arc;
 
 use sabine_bridge::{WindowControl, WindowSize};
-use winit::dpi::LogicalSize;
-use winit::monitor::Fullscreen;
 #[cfg(not(target_os = "linux"))]
-use winit::window::WindowLevel;
+use sabine_platform::shell::WindowLevel;
+use sabine_platform::shell::dpi::LogicalSize;
 
 use crate::osr::host::native::OsrNativeHost;
 
@@ -78,7 +77,9 @@ impl OsrNativeHost {
             #[cfg(not(target_os = "linux"))]
             WindowControl::SetPosition { x, y } => {
                 if let Some(window) = &self.window {
-                    window.set_outer_position(winit::dpi::PhysicalPosition::new(x, y).into());
+                    window.set_outer_position(sabine_platform::shell::dpi::PhysicalPosition::new(
+                        x, y,
+                    ));
                 }
             }
             #[cfg(target_os = "linux")]
@@ -102,7 +103,7 @@ impl OsrNativeHost {
             }
             WindowControl::SetFullscreen { enabled } => {
                 if let Some(window) = &self.window {
-                    window.set_fullscreen(enabled.then_some(Fullscreen::Borderless(None)));
+                    window.set_fullscreen(enabled);
                 }
             }
             WindowControl::RequestAttention { critical } => self.request_attention(critical),
@@ -135,7 +136,7 @@ impl OsrNativeHost {
             return;
         };
         let size = WindowSize::new(self.config.width, self.config.height);
-        if let Some(resized) = window.request_surface_size(logical(size).into()) {
+        if let Some(resized) = window.request_surface_size(logical(size)) {
             self.surface_resized(resized);
         }
     }
@@ -159,11 +160,8 @@ impl OsrNativeHost {
         if let Some(placement) = &self.placement {
             placement.set_keep_above(enabled);
         } else if let Some(window) = self.window.as_ref().filter(|_| enabled) {
-            let placement = sabine_platform::WindowPlacement::new(
-                window.as_ref(),
-                self.config.skip_taskbar,
-                true,
-            )?;
+            let placement =
+                sabine_platform::WindowPlacement::new(&window, self.config.skip_taskbar, true)?;
             self.placement = Some(placement);
         }
         self.config.always_on_top = enabled;

@@ -71,12 +71,12 @@ impl OsrNativeHost {
             return Ok(());
         };
         #[cfg(not(target_os = "windows"))]
-        let inhibitor = ShortcutInhibitor::new(window.as_ref());
+        let inhibitor = ShortcutInhibitor::new(&window);
         #[cfg(windows)]
         let inhibitor = {
             let system_keys = Rc::clone(&self.shortcuts.system_keys);
             let proxy = self.proxy.clone();
-            ShortcutInhibitor::new(window.as_ref(), move |key| {
+            ShortcutInhibitor::new(&window, move |key| {
                 system_keys.borrow_mut().push_back(key);
                 proxy.wake_up();
             })

@@ -12,7 +12,7 @@ use objc2_core_graphics::{
 use objc2_io_surface::IOSurfaceRef;
 use objc2_quartz_core::{CALayer, CATransaction};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use winit::window::Window;
+use sabine_platform::shell::Window;
 
 use crate::osr::control::SlotRelease;
 use crate::osr::host::native::OsrNativeHost;
@@ -81,7 +81,7 @@ pub(in crate::osr::host) struct MacosCompositor {
 }
 
 impl MacosCompositor {
-    pub(in crate::osr::host) fn new(window: &dyn Window) -> Result<Self, String> {
+    pub(in crate::osr::host) fn new(window: &Window) -> Result<Self, String> {
         let Ok(RawWindowHandle::AppKit(handle)) =
             window.window_handle().map(|handle| handle.as_raw())
         else {
@@ -213,7 +213,7 @@ impl OsrNativeHost {
         let Some(window) = self.window.as_ref() else {
             return;
         };
-        match MacosCompositor::new(window.as_ref()) {
+        match MacosCompositor::new(&window) {
             Ok(compositor) => {
                 self.macos = Some(compositor);
                 self.send_control("repaint\n");

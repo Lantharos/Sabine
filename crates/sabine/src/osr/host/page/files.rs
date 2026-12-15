@@ -36,7 +36,7 @@ impl OsrNativeHost {
         };
         let mut dialog = AsyncFileDialog::new();
         if let Some(window) = &self.window {
-            dialog = dialog.set_parent(window.as_ref());
+            dialog = dialog.set_parent(&window);
         }
         if let Some(title) = options.title {
             dialog = dialog.set_title(title);

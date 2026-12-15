@@ -14,10 +14,10 @@ use std::{sync::Arc, thread::JoinHandle};
 
 use windows::core::BSTR;
 
+use sabine_platform::shell::Window;
 use windows::Win32::Graphics::DirectComposition::{
     IDCompositionRectangleClip, IDCompositionVisual,
 };
-use winit::window::Window;
 
 use super::{Backend, Player};
 use crate::media::command::{Command, Events, Failures, PlayerOptions};
@@ -65,7 +65,7 @@ struct Placement {
 impl Backend for MediaFoundation {
     type Player = MfPlayer;
 
-    fn attach(&mut self, window: &dyn Window) -> Result<(), String> {
+    fn attach(&mut self, window: &Window) -> Result<(), String> {
         self.composition = Some(Composition::for_window(window)?);
         Ok(())
     }

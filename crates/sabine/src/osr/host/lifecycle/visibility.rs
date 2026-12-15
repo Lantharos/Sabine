@@ -1,5 +1,5 @@
-use winit::event_loop::ActiveEventLoop;
-use winit::window::UserAttentionType;
+use sabine_platform::shell::ActiveEventLoop;
+use sabine_platform::shell::UserAttention;
 
 use crate::osr::host::native::{OsrNativeHost, present_window};
 use crate::osr::host::types::{LifecycleState, WindowState};
@@ -60,21 +60,21 @@ impl OsrNativeHost {
     pub(in crate::osr::host) fn request_attention(&self, critical: bool) {
         if let Some(window) = &self.window {
             window.request_user_attention(Some(if critical {
-                UserAttentionType::Critical
+                UserAttention::Critical
             } else {
-                UserAttentionType::Informational
+                UserAttention::Informational
             }));
         }
     }
 
     pub(in crate::osr::host) fn activate_window(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
         token: Option<String>,
     ) {
         #[cfg(target_os = "linux")]
         if let Some(token) = activation_token_value(token) {
-            self.activate_with_token(winit::window::ActivationToken::from_raw(token));
+            self.activate_with_token(sabine_platform::shell::ActivationToken(token));
         }
         #[cfg(not(target_os = "linux"))]
         let _ = token;
@@ -86,8 +86,7 @@ impl OsrNativeHost {
     /// service the person just used. A window still waiting for its first
     /// frame is opened again with the token instead.
     #[cfg(target_os = "linux")]
-    fn activate_with_token(&mut self, token: winit::window::ActivationToken) {
-        use winit::platform::wayland::WindowExtWayland;
+    fn activate_with_token(&mut self, token: sabine_platform::shell::ActivationToken) {
         match &self.window {
             Some(window) if self.presented => {
                 if let Err(error) = window.activate(token) {

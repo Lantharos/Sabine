@@ -9,6 +9,7 @@
 use std::sync::mpsc;
 use std::thread::{self, JoinHandle};
 
+use crate::shell::Monitor;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, HMONITOR, MONITORINFO};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -19,7 +20,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WNDCLASSW, WS_OVERLAPPED,
 };
 use windows::core::w;
-use winit::monitor::MonitorHandle;
 
 use super::DisplayRect;
 
@@ -120,12 +120,12 @@ extern "system" fn procedure(
     unsafe { DefWindowProcW(window, message, wparam, lparam) }
 }
 
-pub(super) fn rects(monitor: &MonitorHandle) -> Option<(DisplayRect, Option<DisplayRect>)> {
+pub(super) fn rects(monitor: &Monitor) -> Option<(DisplayRect, Option<DisplayRect>)> {
     let mut info = MONITORINFO {
         cbSize: size_of::<MONITORINFO>() as u32,
         ..Default::default()
     };
-    let monitor = HMONITOR(monitor.native_id() as isize as *mut _);
+    let monitor = HMONITOR(monitor.native_id as isize as *mut _);
     unsafe { GetMonitorInfoW(monitor, &mut info) }
         .as_bool()
         .then(|| (rect(info.rcMonitor), Some(rect(info.rcWork))))

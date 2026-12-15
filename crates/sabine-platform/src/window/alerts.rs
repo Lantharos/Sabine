@@ -5,10 +5,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 
+use crate::shell::Window;
 use wayland_client::protocol::wl_callback::WlCallback;
 use wayland_client::{Connection, Dispatch, QueueHandle, delegate_noop};
 use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
-use winit::window::Window;
 
 use crate::linux::kestrel_alert::{
     kestrel_alert_manager_v1::KestrelAlertManagerV1,
@@ -108,7 +108,7 @@ impl KestrelAlerts {
     /// none. `answered` hears each alert's id and answer, on the thread
     /// that dispatches them.
     pub fn new(
-        window: &dyn Window,
+        window: &Window,
         answered: impl Fn(u64, KestrelAnswer) + Send + Sync + 'static,
     ) -> Option<Self> {
         let client = Client::connect(window).ok()?;

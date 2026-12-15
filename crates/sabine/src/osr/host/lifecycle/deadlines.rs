@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use winit::event_loop::ActiveEventLoop;
+use sabine_platform::shell::ActiveEventLoop;
 
 use crate::osr::host::native::OsrNativeHost;
 
@@ -8,12 +8,12 @@ impl OsrNativeHost {
     /// Runs whatever is due, and returns the soonest deadline still waiting.
     pub(in crate::osr::host) fn drive_deadlines(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
     ) -> Option<Instant> {
         self.next_deadline(event_loop)
     }
 
-    fn next_deadline(&mut self, event_loop: &dyn ActiveEventLoop) -> Option<Instant> {
+    fn next_deadline(&mut self, event_loop: &ActiveEventLoop) -> Option<Instant> {
         if let Some(deadline) = self.closing_deadline {
             if Instant::now() < deadline {
                 return Some(deadline);

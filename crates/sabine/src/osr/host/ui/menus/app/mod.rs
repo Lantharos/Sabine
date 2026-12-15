@@ -11,7 +11,7 @@ use std::cell::RefCell;
 #[cfg(not(target_os = "linux"))]
 use std::rc::Rc;
 
-use winit::event_loop::ActiveEventLoop;
+use sabine_platform::shell::ActiveEventLoop;
 
 use crate::menu::{find, shortcuts};
 use crate::osr::host::native::OsrNativeHost;
@@ -123,7 +123,7 @@ impl OsrNativeHost {
 
     /// Runs what was chosen from the native menu bar, and the close a menu
     /// asked for, once the window can act on them.
-    pub(in crate::osr::host) fn run_menu_requests(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(in crate::osr::host) fn run_menu_requests(&mut self, event_loop: &ActiveEventLoop) {
         #[cfg(not(target_os = "linux"))]
         {
             let clicked = std::mem::take(&mut *self.menus.clicked.borrow_mut());

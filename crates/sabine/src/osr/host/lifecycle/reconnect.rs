@@ -1,4 +1,4 @@
-use winit::event_loop::ActiveEventLoop;
+use sabine_platform::shell::ActiveEventLoop;
 
 use crate::osr::host::input::InputPanelState;
 use crate::osr::host::native::OsrNativeHost;
@@ -21,7 +21,7 @@ impl OsrNativeHost {
 
     /// Opens the window again on the compositor that took over the display,
     /// with the page as it was.
-    pub(in crate::osr::host) fn regain_display(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(in crate::osr::host) fn regain_display(&mut self, event_loop: &ActiveEventLoop) {
         crate::osr::host::trace_host(&self.config, "display.regained");
         self.display_lost = false;
         self.connect_clipboard(event_loop);

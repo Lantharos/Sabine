@@ -1,10 +1,5 @@
-use std::sync::Arc;
-
 use sabine_platform::WindowRegionRect;
-use winit::{
-    event_loop::ActiveEventLoop,
-    window::{ResizeDirection, Window as WinitWindow},
-};
+use sabine_platform::shell::{ActiveEventLoop, ResizeDirection, Window};
 
 use crate::SabineWindowControlRegion;
 use crate::render::{
@@ -328,8 +323,8 @@ pub(in crate::osr::host) fn resize_direction_at(
 
 pub(in crate::osr::host) fn activate_control(
     host: &mut OsrNativeHost,
-    event_loop: &dyn ActiveEventLoop,
-    window: &Arc<dyn WinitWindow>,
+    event_loop: &ActiveEventLoop,
+    window: &Window,
     control: TitlebarControl,
 ) {
     match control {

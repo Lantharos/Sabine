@@ -1,4 +1,4 @@
-use winit::event::{ButtonSource, DeviceEvent, MouseButton, MouseScrollDelta};
+use sabine_platform::shell::{ButtonSource, DeviceEvent, MouseButton, MouseScrollDelta};
 
 use crate::osr::host::native::OsrNativeHost;
 use crate::surface::{ScrollDelta, SurfaceEvent};
@@ -75,7 +75,7 @@ impl OsrNativeHost {
         y: f64,
     ) -> bool {
         let code = match button {
-            ButtonSource::Mouse(button) => Some(BTN_LEFT + *button as u32),
+            ButtonSource::Mouse(button) => Some(BTN_LEFT + button_offset(*button)),
             ButtonSource::Unknown(code) => Some(u32::from(*code)),
             _ => None,
         };
@@ -123,7 +123,6 @@ impl OsrNativeHost {
                 x: position.x,
                 y: position.y,
             },
-            _ => return false,
         };
         self.native_surfaces.tell(id, &SurfaceEvent::Scroll(delta));
         true
@@ -236,5 +235,17 @@ impl OsrNativeHost {
             self.native_surfaces
                 .tell(id, &SurfaceEvent::PointerMotion { x, y });
         }
+    }
+}
+
+/// How far after `BTN_LEFT` the kernel numbers a mouse button.
+fn button_offset(button: MouseButton) -> u32 {
+    match button {
+        MouseButton::Left => 0,
+        MouseButton::Right => 1,
+        MouseButton::Middle => 2,
+        MouseButton::Back => 3,
+        MouseButton::Forward => 4,
+        MouseButton::Other(index) => u32::from(index),
     }
 }

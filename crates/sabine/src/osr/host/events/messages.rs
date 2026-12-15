@@ -1,5 +1,5 @@
 use sabine_bridge::WindowControl;
-use winit::event_loop::ActiveEventLoop;
+use sabine_platform::shell::ActiveEventLoop;
 
 use crate::osr::protocol::{OsrMessage, POPUP_OVERLAY_ID};
 
@@ -23,7 +23,7 @@ impl Repaint {
 impl OsrNativeHost {
     pub(super) fn dispatch_message(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
         message: OsrMessage,
         repaint: &mut Repaint,
     ) -> Flow {
@@ -111,7 +111,7 @@ impl OsrNativeHost {
             OsrMessage::MaximizeRequested => self.control_window(WindowControl::Maximize),
             OsrMessage::RestoreRequested => {
                 if let Some(window) = &self.window {
-                    window.set_fullscreen(None);
+                    window.set_fullscreen(false);
                     window.set_maximized(false);
                     window.set_minimized(false);
                 }
@@ -199,7 +199,7 @@ impl OsrNativeHost {
     }
 
     fn start_window_drag(&mut self) {
-        let button = Some(winit::event::MouseButton::Left);
+        let button = Some(sabine_platform::shell::MouseButton::Left);
         if self.mouse_button_pressed(button) {
             self.set_mouse_button(button, false);
             self.forward_mouse_click(button, true, self.active_click_count);

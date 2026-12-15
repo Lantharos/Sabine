@@ -5,10 +5,7 @@ mod image;
 use std::time::Duration;
 use std::{path::PathBuf, time::Instant};
 
-use winit::{
-    data_transfer::{DataTransferId, DataTransferSendBuilder, SendData, TypeHint},
-    event_loop::{ActiveEventLoop, DndAction},
-};
+use sabine_platform::shell::{ActiveEventLoop, CursorIcon, DndAction, DragId, OutgoingDrag};
 
 use crate::osr::host::native::OsrNativeHost;
 use crate::osr::protocol::{DragContent, DragImage};
@@ -39,12 +36,12 @@ struct PageDrag {
     content: DragContent,
     operations: u32,
     image: Option<DragImage>,
-    outgoing: Option<DataTransferId>,
+    outgoing: Option<DragId>,
     started: Instant,
 }
 
 impl DragState {
-    pub(super) fn outgoing(&self) -> Option<DataTransferId> {
+    pub(super) fn outgoing(&self) -> Option<DragId> {
         self.page.as_ref()?.outgoing
     }
 
@@ -94,12 +91,7 @@ impl OsrNativeHost {
 
     /// Moves a page drag that is still inside the window. Returns false when
     /// no such drag is in progress.
-    pub(super) fn move_page_drag(
-        &mut self,
-        event_loop: &dyn ActiveEventLoop,
-        x: f32,
-        y: f32,
-    ) -> bool {
+    pub(super) fn move_page_drag(&mut self, event_loop: &ActiveEventLoop, x: f32, y: f32) -> bool {
         let Some(drag) = &self.drag.page else {
             return false;
         };
@@ -129,7 +121,7 @@ impl OsrNativeHost {
         }
     }
 
-    pub(super) fn carry_page_drag_out(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(super) fn carry_page_drag_out(&mut self, event_loop: &ActiveEventLoop) {
         let desktop_scale = image::desktop_scale(self.scale());
         let Some(drag) = self
             .drag
@@ -152,7 +144,7 @@ impl OsrNativeHost {
             .ok_or_else(|| "the window is gone".to_string())
             .and_then(|window| {
                 event_loop
-                    .start_drag(window.id(), transfer, &actions, icon)
+                    .start_drag(window, transfer, &actions, icon)
                     .map_err(|error| error.to_string())
             });
         match started {
@@ -241,18 +233,7 @@ impl OsrNativeHost {
     }
 }
 
-fn desktop_transfer(content: &DragContent) -> Box<dyn winit::data_transfer::DataTransferSend> {
-    let mut transfer = DataTransferSendBuilder::new(content.clone());
-    #[cfg(target_os = "linux")]
-    if !content.files.is_empty() {
-        use crate::clipboard::transfer;
-        for mime in transfer::TYPES {
-            transfer.add_type(
-                winit::platform::wayland::MimeType::new(mime),
-                |content, _| transfer::key(&content.files).map(SendData::Bytes),
-            );
-        }
-    }
+fn desktop_transfer(content: &DragContent) -> OutgoingDrag {
     let mut uris = content
         .files
         .iter()
@@ -261,29 +242,42 @@ fn desktop_transfer(content: &DragContent) -> Box<dyn winit::data_transfer::Data
     if !content.url.is_empty() && !uris.contains(&content.url) {
         uris.push(content.url.clone());
     }
-    if !uris.is_empty() {
-        transfer.add_type(TypeHint::UriList, move |_, _| {
-            Some(SendData::Uris(uris.clone()))
-        });
-    }
     let text = if content.text.is_empty() {
-        content.url.clone()
+        &content.url
     } else {
-        content.text.clone()
+        &content.text
     };
-    if !text.is_empty() {
-        transfer.add_type(TypeHint::Plaintext, move |_, _| Some(text.clone()));
+    OutgoingDrag {
+        uris,
+        text: (!text.is_empty()).then(|| text.clone()),
+        html: (!content.html.is_empty()).then(|| content.html.clone()),
+        #[cfg(target_os = "linux")]
+        mime_types: file_mime_types(&content.files),
     }
-    if !content.html.is_empty() {
-        transfer.add_type(TypeHint::Html, |content, _| Some(content.html.clone()));
+}
+
+/// The MIME types file managers read the dragged files from.
+#[cfg(target_os = "linux")]
+fn file_mime_types(files: &[PathBuf]) -> Vec<(String, sabine_platform::shell::MimeData)> {
+    use crate::clipboard::transfer;
+    use std::sync::Arc;
+    if files.is_empty() {
+        return Vec::new();
     }
-    transfer.build()
+    let files: Arc<[PathBuf]> = files.into();
+    transfer::TYPES
+        .iter()
+        .map(|mime| {
+            let files = Arc::clone(&files);
+            let data: sabine_platform::shell::MimeData = Arc::new(move || transfer::key(&files));
+            (mime.to_string(), data)
+        })
+        .collect()
 }
 
 /// The pointer while a page drag is inside the window, which the desktop no
 /// longer draws once the page has taken the drag.
-fn drag_cursor(operation: u32) -> winit::cursor::CursorIcon {
-    use winit::cursor::CursorIcon;
+fn drag_cursor(operation: u32) -> CursorIcon {
     if operation & DRAG_OPERATION_MOVE != 0 {
         CursorIcon::Grabbing
     } else if operation & DRAG_OPERATION_COPY != 0 {

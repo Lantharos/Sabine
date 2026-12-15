@@ -1,4 +1,4 @@
-use winit::event_loop::ActiveEventLoop;
+use sabine_platform::shell::ActiveEventLoop;
 
 use super::Flow;
 use crate::osr::host::lifecycle::visibility::{activation_token_value, bool_control_value};
@@ -9,7 +9,7 @@ impl OsrNativeHost {
     /// Carries out what the app asked of its window.
     pub(in crate::osr::host) fn apply_host_control(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
         control: HostControl,
     ) -> Flow {
         match control {

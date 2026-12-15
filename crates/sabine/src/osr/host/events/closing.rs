@@ -1,4 +1,4 @@
-use winit::event_loop::ActiveEventLoop;
+use sabine_platform::shell::ActiveEventLoop;
 
 use super::Flow;
 use crate::osr::host::native::OsrNativeHost;
@@ -8,7 +8,7 @@ impl OsrNativeHost {
     /// Someone asked the window to close, with its close button or through
     /// the desktop. An app that answers such requests hears of it and closes
     /// the window itself.
-    pub(in crate::osr::host) fn close_requested(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(in crate::osr::host) fn close_requested(&mut self, event_loop: &ActiveEventLoop) {
         if self.config.asks_before_closing {
             self.emit_parent_line(CLOSE_REQUESTED_LINE);
         } else {
@@ -17,7 +17,7 @@ impl OsrNativeHost {
     }
 
     /// Closes the window, or hides one that hides when it closes.
-    pub(super) fn close_window(&mut self, event_loop: &dyn ActiveEventLoop) -> Flow {
+    pub(super) fn close_window(&mut self, event_loop: &ActiveEventLoop) -> Flow {
         self.remember_size();
         if self.config.hide_on_close {
             self.hide_window("close");

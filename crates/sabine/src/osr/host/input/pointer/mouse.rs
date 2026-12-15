@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use winit::event::{MouseButton, MouseScrollDelta};
+use sabine_platform::shell::{MouseButton, MouseScrollDelta};
 
 use crate::osr::control::Wheel;
 use crate::osr::host::input::InputKind;
@@ -121,7 +121,6 @@ impl OsrNativeHost {
                 let position = position.to_logical::<f64>(self.scale());
                 (position.x, position.y, EVENTFLAG_PRECISION_SCROLLING_DELTA)
             }
-            _ => return,
         };
         let modifiers = self.input_modifiers() | precision;
         let (dx, dy) = self.wheel_remainder.scroll.take(dx, dy);

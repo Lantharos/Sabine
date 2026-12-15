@@ -1,13 +1,13 @@
 use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex, mpsc};
 
+use sabine_platform::shell::dpi::LogicalSize;
+use sabine_platform::shell::{
+    ActiveEventLoop, App, ButtonSource, ElementState, EventLoop, EventLoopProxy, Key,
+    ModifiersState, MouseButton, MouseScrollDelta, NamedKey, Window, WindowAttributes, WindowEvent,
+    WindowId,
+};
 use softbuffer::{Context, Surface};
-use winit::application::ApplicationHandler;
-use winit::dpi::LogicalSize;
-use winit::event::{ButtonSource, ElementState, MouseButton, MouseScrollDelta, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
-use winit::keyboard::{Key, ModifiersState, NamedKey};
-use winit::window::{Window, WindowAttributes, WindowId};
 
 use super::Notice;
 use super::raster::Raster;
@@ -31,9 +31,9 @@ pub(super) struct NoticeWindow {
     width: f32,
     theme: Theme,
     raster: Raster,
-    window: Option<Arc<dyn Window>>,
-    context: Option<Context<Arc<dyn Window>>>,
-    surface: Option<Surface<Arc<dyn Window>, Arc<dyn Window>>>,
+    window: Option<Window>,
+    context: Option<Context<Window>>,
+    surface: Option<Surface<Window, Window>>,
     surface_size: Option<(NonZeroU32, NonZeroU32)>,
     layout: Option<CardLayout>,
     interaction: Interaction,
@@ -48,7 +48,7 @@ pub(super) struct NoticeWindow {
 
 impl NoticeWindow {
     pub(super) fn run(notice: Notice) -> Result<Option<usize>, String> {
-        let event_loop = EventLoop::new().map_err(|error| error.to_string())?;
+        let mut event_loop = EventLoop::new(false)?;
         let proxy = event_loop.create_proxy();
         let outcome = Arc::new(Mutex::new(Ok(None)));
         let look = Look::current();
@@ -62,7 +62,7 @@ impl NoticeWindow {
             focus: Some(Part::Button(notice.default_button())),
             ..Interaction::default()
         };
-        let window = Self {
+        let mut window = Self {
             notice,
             look,
             width,
@@ -74,7 +74,7 @@ impl NoticeWindow {
             surface_size: None,
             layout: None,
             interaction,
-            modifiers: ModifiersState::empty(),
+            modifiers: ModifiersState::default(),
             details_open: false,
             scroll: 0.0,
             max_scroll: 0.0,
@@ -82,9 +82,7 @@ impl NoticeWindow {
             outcome: Arc::clone(&outcome),
             proxy,
         };
-        event_loop
-            .run_app(Box::new(window))
-            .map_err(|error| error.to_string())?;
+        event_loop.run(&mut window)?;
         let outcome = outcome.lock().map_err(|error| error.to_string())?;
         outcome.clone()
     }
@@ -95,23 +93,20 @@ impl NoticeWindow {
         CardLayout::new(&content, style, &mut self.raster, placement)
     }
 
-    fn style(&self, window: &dyn Window) -> Style {
+    fn style(&self, window: &Window) -> Style {
         self.look.style(&self.theme.scheme(window))
     }
 
-    fn create_window(&mut self, event_loop: &dyn ActiveEventLoop) -> Result<(), String> {
+    fn create_window(&mut self, event_loop: &ActiveEventLoop) -> Result<(), String> {
         let style = self.look.style(&resting_scheme());
         let height = self.lay_out(&style).height();
-        let attributes = WindowAttributes::default()
-            .with_title(&self.notice.title)
-            .with_surface_size(LogicalSize::new(f64::from(self.width), f64::from(height)))
-            .with_resizable(false);
-        let attributes = (self.notice.icon)(attributes);
-        let window: Arc<dyn Window> = Arc::from(
-            event_loop
-                .create_window(attributes)
-                .map_err(|error| error.to_string())?,
-        );
+        let attributes = (self.notice.icon)(WindowAttributes {
+            title: self.notice.title.clone(),
+            surface_size: Some(LogicalSize::new(f64::from(self.width), f64::from(height))),
+            resizable: false,
+            ..WindowAttributes::default()
+        });
+        let window = event_loop.create_window(attributes)?;
         let context = Context::new(window.clone()).map_err(|error| error.to_string())?;
         let surface = Surface::new(&context, window.clone()).map_err(|error| error.to_string())?;
         self.context = Some(context);
@@ -124,15 +119,16 @@ impl NoticeWindow {
         let Some(window) = self.window.clone() else {
             return Ok(());
         };
-        let style = self.style(window.as_ref());
+        let style = self.style(&window);
         let layout = self.lay_out(&style);
         let scale = window.scale_factor() as f32;
         let size = window.surface_size();
         let wanted = (layout.height() * scale).round() as u32;
         if wanted.abs_diff(size.height) > 1 {
-            let _ = window.request_surface_size(
-                LogicalSize::new(f64::from(self.width), f64::from(layout.height())).into(),
-            );
+            let _ = window.request_surface_size(LogicalSize::new(
+                f64::from(self.width),
+                f64::from(layout.height()),
+            ));
         }
         let (Some(width), Some(height)) =
             (NonZeroU32::new(size.width), NonZeroU32::new(size.height))
@@ -177,14 +173,14 @@ impl NoticeWindow {
         }
     }
 
-    fn finish(&self, event_loop: &dyn ActiveEventLoop, outcome: Result<Option<usize>, String>) {
+    fn finish(&self, event_loop: &ActiveEventLoop, outcome: Result<Option<usize>, String>) {
         if let Ok(mut finished) = self.outcome.lock() {
             *finished = outcome;
         }
         event_loop.exit();
     }
 
-    fn activate(&mut self, part: Part, event_loop: &dyn ActiveEventLoop) {
+    fn activate(&mut self, part: Part, event_loop: &ActiveEventLoop) {
         match part {
             Part::Details => {
                 self.details_open = !self.details_open;
@@ -254,7 +250,7 @@ impl NoticeWindow {
         }
     }
 
-    fn key(&mut self, key: &Key, repeat: bool, event_loop: &dyn ActiveEventLoop) {
+    fn key(&mut self, key: &Key, repeat: bool, event_loop: &ActiveEventLoop) {
         match key {
             Key::Named(NamedKey::Escape) => self.finish(event_loop, Ok(None)),
             Key::Named(NamedKey::Tab) => self.move_focus(!self.modifiers.shift_key()),
@@ -303,9 +299,8 @@ impl NoticeWindow {
     }
 }
 
-impl ApplicationHandler for NoticeWindow {
-    fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
-        event_loop.set_control_flow(ControlFlow::Wait);
+impl App for NoticeWindow {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_none()
             && let Err(error) = self.create_window(event_loop)
         {
@@ -313,7 +308,7 @@ impl ApplicationHandler for NoticeWindow {
         }
     }
 
-    fn proxy_wake_up(&mut self, _event_loop: &dyn ActiveEventLoop) {
+    fn woken(&mut self, _event_loop: &ActiveEventLoop) {
         if let Some(result) = self
             .logs_opened
             .as_ref()
@@ -327,23 +322,18 @@ impl ApplicationHandler for NoticeWindow {
         self.request_redraw();
     }
 
-    fn window_event(
-        &mut self,
-        event_loop: &dyn ActiveEventLoop,
-        _id: WindowId,
-        event: WindowEvent,
-    ) {
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => self.finish(event_loop, Ok(None)),
-            WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
+            WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers,
             WindowEvent::Focused(false) => {
                 self.interaction.pressed = None;
                 self.request_redraw();
             }
-            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+            WindowEvent::KeyboardInput(event) if event.state == ElementState::Pressed => {
                 self.key(&event.logical_key, event.repeat, event_loop);
             }
-            WindowEvent::MouseWheel { delta, .. } => {
+            WindowEvent::MouseWheel { delta } => {
                 let scale = self
                     .window
                     .as_ref()
@@ -351,7 +341,6 @@ impl ApplicationHandler for NoticeWindow {
                 let dy = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y * SCROLL_STEP,
                     MouseScrollDelta::PixelDelta(position) => (position.y / scale) as f32,
-                    _ => return,
                 };
                 self.scroll_by(-dy);
             }

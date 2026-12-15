@@ -3,17 +3,12 @@
 
 use std::{io, thread};
 
-use winit::{
-    application::ApplicationHandler,
-    event::WindowEvent,
-    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
-    window::WindowId,
-};
+use sabine_platform::shell::{ActiveEventLoop, App, EventLoop, WindowEvent, WindowId};
 
 use crate::host::SabineProcess;
 
 pub(crate) fn wait(process: &mut SabineProcess) -> io::Result<()> {
-    let mut event_loop = EventLoop::new().map_err(io::Error::other)?;
+    let mut event_loop = EventLoop::new(false).map_err(io::Error::other)?;
     let proxy = event_loop.create_proxy();
     let (sender, receiver) = crossbeam_channel::unbounded();
     let commands = std::mem::replace(&mut process.command_receiver, receiver);
@@ -39,14 +34,7 @@ pub(crate) fn wait(process: &mut SabineProcess) -> io::Result<()> {
         process,
         result: Ok(()),
     };
-    let result = event_loop
-        .run_on_demand_ext()
-        .ok_or_else(|| io::Error::other("The event loop can't run on demand here"))
-        .and_then(|on_demand| {
-            on_demand
-                .run_app_on_demand(&mut app)
-                .map_err(io::Error::other)
-        });
+    let result = event_loop.run(&mut app).map_err(io::Error::other);
     drop(stop);
     let _ = worker.join();
     result.and(app.result)
@@ -58,7 +46,7 @@ struct DesktopWait<'a> {
 }
 
 impl DesktopWait<'_> {
-    fn dispatch(&mut self, event_loop: &dyn ActiveEventLoop) {
+    fn dispatch(&mut self, event_loop: &ActiveEventLoop) {
         while let Ok(command) = self.process.command_receiver.try_recv() {
             self.process.handle_command(command);
         }
@@ -73,15 +61,14 @@ impl DesktopWait<'_> {
     }
 }
 
-impl ApplicationHandler for DesktopWait<'_> {
-    fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
-        event_loop.set_control_flow(ControlFlow::Wait);
+impl App for DesktopWait<'_> {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         self.dispatch(event_loop);
     }
 
-    fn proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
+    fn woken(&mut self, event_loop: &ActiveEventLoop) {
         self.dispatch(event_loop);
     }
 
-    fn window_event(&mut self, _: &dyn ActiveEventLoop, _: WindowId, _: WindowEvent) {}
+    fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, _: WindowEvent) {}
 }

@@ -22,10 +22,7 @@ impl OsrNativeHost {
             }
             MenuRole::Fullscreen => {
                 if let Some(window) = &self.window {
-                    let fullscreen = window.fullscreen().is_none();
-                    window.set_fullscreen(
-                        fullscreen.then_some(winit::monitor::Fullscreen::Borderless(None)),
-                    );
+                    window.set_fullscreen(!window.is_fullscreen());
                 }
             }
             role if role.edits() => {

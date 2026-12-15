@@ -11,13 +11,9 @@ use objc2_app_kit::{
 };
 use objc2_foundation::NSInteger;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use winit::{
-    event::{
-        ButtonSource, Force, MouseButton, PointerSource, TabletToolButton, TabletToolData,
-        TabletToolKind, TabletToolTilt, WindowEvent,
-    },
-    event_loop::EventLoopProxy,
-    window::Window,
+use sabine_platform::shell::{
+    ButtonSource, EventLoopProxy, Force, MouseButton, PointerSource, TabletToolButton,
+    TabletToolData, TabletToolKind, TabletToolTilt, Window, WindowEvent,
 };
 
 use crate::osr::host::native::OsrNativeHost;
@@ -33,7 +29,7 @@ const MOUSE: NSEventMask = NSEventMask::LeftMouseDown
     .union(NSEventMask::OtherMouseDragged)
     .union(NSEventMask::MouseMoved);
 
-/// Events winit turns into pointer moves too, which never come from a pen.
+/// Events the window system turns into pointer moves too, which never come from a pen.
 const OTHER_POINTING: NSEventMask = NSEventMask::ScrollWheel
     .union(NSEventMask::Magnify)
     .union(NSEventMask::Rotate)
@@ -41,9 +37,9 @@ const OTHER_POINTING: NSEventMask = NSEventMask::ScrollWheel
     .union(NSEventMask::Pressure);
 
 /// Tells which of the window's mouse events come from a tablet's pen, which
-/// AppKit delivers as mouse events and winit reports as a mouse. AppKit hands
+/// AppKit delivers as mouse events and the window system reports as a mouse. AppKit hands
 /// each event to the monitor right before the window handles it, so the
-/// sample the monitor keeps describes the pointer events winit reports next.
+/// sample the monitor keeps describes the pointer events reported next.
 /// The pen may come near over another app, so its proximity is watched
 /// everywhere.
 #[derive(Default)]
@@ -60,7 +56,7 @@ struct TabletState {
 }
 
 impl Tablet {
-    pub(in crate::osr::host) fn attach(&mut self, window: &dyn Window, proxy: EventLoopProxy) {
+    pub(in crate::osr::host) fn attach(&mut self, window: &Window, proxy: EventLoopProxy) {
         self.detach();
         let Ok(RawWindowHandle::AppKit(handle)) =
             window.window_handle().map(|handle| handle.as_raw())
@@ -111,8 +107,7 @@ impl Tablet {
 
     /// Reports a mouse event that came from the pen as the pen's own.
     pub(in crate::osr::host) fn retag(&self, mut event: WindowEvent) -> WindowEvent {
-        let (Some(kind), Some(data)) = (self.state.tool.get(), self.state.sample.borrow().clone())
-        else {
+        let (Some(kind), Some(data)) = (self.state.tool.get(), *self.state.sample.borrow()) else {
             return event;
         };
         match &mut event {
@@ -190,7 +185,6 @@ fn sample(event: &NSEvent) -> TabletToolData {
             x: degrees(tilt.x),
             y: degrees(tilt.y),
         }),
-        ..TabletToolData::default()
     }
 }
 

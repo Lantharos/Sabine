@@ -14,8 +14,8 @@ use windows as platform;
 
 pub use platform::DisplayWatcher;
 
+use crate::shell::ActiveEventLoop;
 use serde::{Deserialize, Serialize};
-use winit::event_loop::ActiveEventLoop;
 
 /// A rectangle of the desktop in physical pixels, in the coordinates windows
 /// are positioned in.
@@ -48,23 +48,25 @@ pub struct Display {
 
 /// The displays connected to the computer, as the window's event loop sees
 /// them.
-pub fn displays(event_loop: &dyn ActiveEventLoop) -> Vec<Display> {
-    let primary = event_loop.primary_monitor();
+pub fn displays(event_loop: &ActiveEventLoop) -> Vec<Display> {
+    let primary = event_loop
+        .primary_monitor()
+        .map(|monitor| monitor.native_id);
     event_loop
-        .available_monitors()
+        .monitors()
+        .into_iter()
         .filter_map(|monitor| {
             let (bounds, work_area) = platform::rects(&monitor)?;
             Some(Display {
-                id: monitor.native_id(),
-                name: monitor.name().map(std::borrow::Cow::into_owned),
+                id: monitor.native_id,
+                primary: primary == Some(monitor.native_id),
+                name: monitor.name,
                 bounds,
                 work_area,
-                scale_factor: monitor.scale_factor(),
+                scale_factor: monitor.scale_factor,
                 refresh_rate: monitor
-                    .current_video_mode()
-                    .and_then(|mode| mode.refresh_rate_millihertz())
-                    .map(|rate| f64::from(rate.get()) / 1000.0),
-                primary: primary.as_ref() == Some(&monitor),
+                    .refresh_rate_millihertz
+                    .map(|rate| f64::from(rate) / 1000.0),
             })
         })
         .collect()

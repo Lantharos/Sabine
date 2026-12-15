@@ -1,10 +1,10 @@
+use crate::shell::Window;
 use wayland_protocols::xdg::dialog::v1::client::{
     xdg_dialog_v1::XdgDialogV1, xdg_wm_dialog_v1::XdgWmDialogV1,
 };
 use wayland_protocols::xdg::foreign::zv2::client::{
     zxdg_imported_v2::ZxdgImportedV2, zxdg_importer_v2::ZxdgImporterV2,
 };
-use winit::window::Window;
 
 use super::wayland::Client;
 
@@ -25,7 +25,7 @@ impl ForeignParent {
     /// desktop portal's `parent_window` argument do. A modal window also
     /// keeps people from using its parent, on compositors that offer
     /// `xdg_wm_dialog_v1`.
-    pub fn attach(window: &dyn Window, identifier: &str, modal: bool) -> Result<Self, String> {
+    pub fn attach(window: &Window, identifier: &str, modal: bool) -> Result<Self, String> {
         let handle = identifier
             .strip_prefix(WAYLAND_PREFIX)
             .filter(|handle| !handle.is_empty())
@@ -48,7 +48,7 @@ impl ForeignParent {
         })
     }
 
-    fn modal_dialog(client: &Client, window: &dyn Window) -> Option<XdgDialogV1> {
+    fn modal_dialog(client: &Client, window: &Window) -> Option<XdgDialogV1> {
         let toplevel = client.toplevel(window).ok()?;
         let manager = client
             .globals

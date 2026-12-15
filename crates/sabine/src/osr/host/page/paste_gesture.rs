@@ -6,12 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use winit::{
-    event::KeyEvent,
-    event_loop::ActiveEventLoop,
-    keyboard::{KeyCode, NamedKey, PhysicalKey},
-    window::Window,
-};
+use sabine_platform::shell::{ActiveEventLoop, KeyCode, KeyEvent, NamedKey, Window};
 
 use crate::clipboard::SystemClipboard;
 use crate::osr::host::native::OsrNativeHost;
@@ -23,15 +18,12 @@ const PASTE_GESTURE: Duration = Duration::from_secs(2);
 impl OsrNativeHost {
     /// Connects before the browser starts, so its pages know they can reach
     /// the clipboard.
-    pub(in crate::osr::host) fn connect_clipboard(&mut self, event_loop: &dyn ActiveEventLoop) {
+    pub(in crate::osr::host) fn connect_clipboard(&mut self, event_loop: &ActiveEventLoop) {
         if self.clipboard.is_some() {
             return;
         }
         let proxy = self.proxy.clone();
-        match SystemClipboard::connect(
-            event_loop.rwh_06_handle(),
-            Arc::new(move || proxy.wake_up()),
-        ) {
+        match SystemClipboard::connect(&event_loop.display(), Arc::new(move || proxy.wake_up())) {
             Ok(clipboard) => {
                 self.clipboard = Some(clipboard);
                 self.config.bridge_policy["clipboard"] = true.into();
@@ -40,7 +32,7 @@ impl OsrNativeHost {
         }
     }
 
-    pub(in crate::osr::host) fn attach_clipboard(&self, window: &dyn Window) {
+    pub(in crate::osr::host) fn attach_clipboard(&self, window: &Window) {
         if let Some(clipboard) = &self.clipboard {
             clipboard.attach(window);
         }
@@ -49,7 +41,7 @@ impl OsrNativeHost {
     pub(in crate::osr::host) fn note_paste_key(&mut self, event: &KeyEvent) {
         let control = self.modifiers.control_key();
         let shift = self.modifiers.shift_key();
-        let paste = (control && event.physical_key == PhysicalKey::Code(KeyCode::KeyV))
+        let paste = (control && event.code == Some(KeyCode::KeyV))
             || (shift && event.logical_key == NamedKey::Insert);
         if paste {
             self.paste_gesture = Some(Instant::now());

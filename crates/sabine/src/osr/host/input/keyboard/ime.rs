@@ -1,11 +1,5 @@
-use winit::{
-    dpi::{LogicalPosition, LogicalSize},
-    event::Ime,
-    window::{
-        ImeCapabilities, ImeEnableRequest, ImeHint, ImePurpose, ImeRequest, ImeRequestData,
-        ImeSurroundingText,
-    },
-};
+use sabine_platform::shell::dpi::{LogicalPosition, LogicalSize};
+use sabine_platform::shell::{Ime, ImeHint, ImePurpose, ImeState};
 
 use crate::osr::host::native::OsrNativeHost;
 use crate::osr::host::types::{ImePreedit, ImeSurrounding};
@@ -109,9 +103,7 @@ impl OsrNativeHost {
         let Some(window) = self.window.as_ref() else {
             return;
         };
-        if let Err(error) =
-            window.request_ime_update(ImeRequest::Update(self.ime_request_data(purpose)))
-        {
+        if let Err(error) = window.update_ime(&self.ime_request_data(purpose)) {
             sabine_runtime::report_error(
                 "input",
                 format!("could not update the input method text: {error}"),
@@ -134,7 +126,7 @@ impl OsrNativeHost {
         };
         match (was_enabled, ime_purpose(mode)) {
             (_, None) if was_enabled => {
-                if let Err(error) = window.request_ime_update(ImeRequest::Disable) {
+                if let Err(error) = window.disable_ime() {
                     sabine_runtime::report_error(
                         "input",
                         format!("could not disable the input method: {error}"),
@@ -143,7 +135,7 @@ impl OsrNativeHost {
             }
             (true, Some(purpose)) => {
                 let update = self.ime_request_data(purpose);
-                if let Err(error) = window.request_ime_update(ImeRequest::Update(update)) {
+                if let Err(error) = window.update_ime(&update) {
                     sabine_runtime::report_error(
                         "input",
                         format!("could not update the input method: {error}"),
@@ -180,7 +172,7 @@ impl OsrNativeHost {
             return;
         };
         let update = self.ime_request_data(purpose);
-        if let Err(error) = window.request_ime_update(ImeRequest::Update(update)) {
+        if let Err(error) = window.update_ime(&update) {
             sabine_runtime::report_error(
                 "input",
                 format!("could not position the input method: {error}"),
@@ -195,14 +187,7 @@ impl OsrNativeHost {
         let Some(window) = self.window.as_ref() else {
             return;
         };
-        let capabilities = ImeCapabilities::new()
-            .with_hint_and_purpose()
-            .with_cursor_area()
-            .with_surrounding_text();
-        let request_data = self.ime_request_data(purpose);
-        let enable = ImeEnableRequest::new(capabilities, request_data)
-            .expect("Sabine IME capabilities and initial data must match");
-        if let Err(error) = window.request_ime_update(ImeRequest::Enable(enable)) {
+        if let Err(error) = window.enable_ime(&self.ime_request_data(purpose)) {
             sabine_runtime::report_error(
                 "input",
                 format!("could not enable the input method: {error}"),
@@ -222,28 +207,21 @@ impl OsrNativeHost {
         let Some(window) = self.window.as_ref() else {
             return;
         };
-        let data = ImeRequestData::default()
-            .with_hint_and_purpose(ImeHint::NONE, ImePurpose::Normal)
-            .with_cursor_area(
-                LogicalPosition::new(f64::from(x), f64::from(y)).into(),
-                LogicalSize::new(f64::from(width), f64::from(height)).into(),
-            );
+        let data = ImeState {
+            purpose: ImePurpose::Normal,
+            hint: ImeHint::default(),
+            cursor_position: LogicalPosition::new(f64::from(x), f64::from(y)),
+            cursor_size: LogicalSize::new(f64::from(width), f64::from(height)),
+            surrounding: None,
+        };
         if lent {
-            report_ime(window.request_ime_update(ImeRequest::Update(data)), "move");
+            report_ime(window.update_ime(&data), "move");
             return;
         }
         if ime_purpose(self.ime_mode).is_some() {
-            report_ime(window.request_ime_update(ImeRequest::Disable), "disable");
+            report_ime(window.disable_ime(), "disable");
         }
-        let capabilities = ImeCapabilities::new()
-            .with_hint_and_purpose()
-            .with_cursor_area();
-        let enable = ImeEnableRequest::new(capabilities, data)
-            .expect("Sabine IME capabilities and initial data must match");
-        report_ime(
-            window.request_ime_update(ImeRequest::Enable(enable)),
-            "enable",
-        );
+        report_ime(window.enable_ime(&data), "enable");
     }
 
     /// Gives the input method back to the page once the window's field is
@@ -253,36 +231,33 @@ impl OsrNativeHost {
         let Some(window) = self.window.as_ref() else {
             return;
         };
-        report_ime(window.request_ime_update(ImeRequest::Disable), "disable");
+        report_ime(window.disable_ime(), "disable");
         self.restore_ime_state();
     }
 
-    fn ime_request_data(&self, purpose: ImePurpose) -> ImeRequestData {
+    fn ime_request_data(&self, purpose: ImePurpose) -> ImeState {
         let (x, y, width, height) = self.ime_cursor_area;
-        let surrounding = ImeSurroundingText::new(
-            self.ime_surrounding.text.clone(),
-            self.ime_surrounding.cursor,
-            self.ime_surrounding.anchor,
-        )
-        .expect("Sabine IME surrounding text is normalized before platform updates");
-        ImeRequestData::default()
-            .with_hint_and_purpose(ime_hint(self.ime_mode), purpose)
-            .with_cursor_area(
-                LogicalPosition::new(
-                    f64::from(x),
-                    f64::from(y) + f64::from(self.titlebar_height()),
-                )
-                .into(),
-                LogicalSize::new(f64::from(width), f64::from(height)).into(),
-            )
-            .with_surrounding_text(surrounding)
+        ImeState {
+            purpose,
+            hint: ime_hint(self.ime_mode),
+            cursor_position: LogicalPosition::new(
+                f64::from(x),
+                f64::from(y) + f64::from(self.titlebar_height()),
+            ),
+            cursor_size: LogicalSize::new(f64::from(width), f64::from(height)),
+            surrounding: Some(sabine_platform::shell::ImeSurrounding {
+                text: self.ime_surrounding.text.clone(),
+                cursor: self.ime_surrounding.cursor,
+                anchor: self.ime_surrounding.anchor,
+            }),
+        }
     }
 
     pub(in crate::osr::host) fn send_screen_origin(&self) {
         let Some(window) = self.window.as_ref() else {
             return;
         };
-        let Ok(position) = window.outer_position() else {
+        let Some(position) = window.outer_position() else {
             return;
         };
         let titlebar = self.titlebar_height();
@@ -294,7 +269,7 @@ impl OsrNativeHost {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn report_ime(result: Result<(), winit::window::ImeRequestError>, action: &str) {
+fn report_ime(result: Result<(), String>, action: &str) {
     if let Err(error) = result {
         sabine_runtime::report_error(
             "input",
@@ -316,9 +291,15 @@ fn ime_purpose(mode: u32) -> Option<ImePurpose> {
 
 fn ime_hint(mode: u32) -> ImeHint {
     match mode {
-        2 => ImeHint::COMPLETION | ImeHint::SPELLCHECK,
-        8 => ImeHint::COMPLETION,
-        _ => ImeHint::NONE,
+        2 => ImeHint {
+            completion: true,
+            spellcheck: true,
+        },
+        8 => ImeHint {
+            completion: true,
+            spellcheck: false,
+        },
+        _ => ImeHint::default(),
     }
 }
 

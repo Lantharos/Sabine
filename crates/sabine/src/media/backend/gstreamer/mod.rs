@@ -7,7 +7,7 @@ mod present;
 use std::thread::JoinHandle;
 
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
-use winit::window::Window;
+use sabine_platform::shell::Window;
 
 use super::{Backend, Player};
 use crate::media::beneath::{MediaWayland, Placement};
@@ -32,7 +32,7 @@ pub(in crate::media) struct GstPlayer {
 impl Backend for GStreamer {
     type Player = GstPlayer;
 
-    fn attach(&mut self, window: &dyn Window) -> Result<(), String> {
+    fn attach(&mut self, window: &Window) -> Result<(), String> {
         let (Ok(RawDisplayHandle::Wayland(display)), Ok(RawWindowHandle::Wayland(surface))) = (
             window.display_handle().map(|handle| handle.as_raw()),
             window.window_handle().map(|handle| handle.as_raw()),

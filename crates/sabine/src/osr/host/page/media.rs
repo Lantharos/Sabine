@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use crate::media::{Events, Rect, SourcePolicy, Viewport};
 use crate::osr::control::ControlWriter;
-use winit::event_loop::EventLoopProxy;
+use sabine_platform::shell::EventLoopProxy;
 
 use super::BridgeRequest;
 use crate::osr::host::native::OsrNativeHost;

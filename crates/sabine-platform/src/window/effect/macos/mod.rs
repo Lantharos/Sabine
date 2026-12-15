@@ -1,8 +1,7 @@
 mod click_through;
 mod mask;
 
-use std::sync::Arc;
-
+use crate::shell::Window;
 use objc2::rc::Retained;
 use objc2_app_kit::{
     NSAutoresizingMaskOptions, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial,
@@ -10,7 +9,6 @@ use objc2_app_kit::{
 };
 use objc2_foundation::MainThreadMarker;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use winit::window::Window;
 
 use crate::{WindowBackgroundEffect, WindowOptions, WindowRegionRect};
 use click_through::ClickThrough;
@@ -24,7 +22,7 @@ pub(super) struct Backend {
 }
 
 impl Backend {
-    pub(super) fn new(window: &Arc<dyn Window>, options: &WindowOptions) -> Option<Self> {
+    pub(super) fn new(window: &Window, options: &WindowOptions) -> Option<Self> {
         let main_thread = MainThreadMarker::new()?;
         let RawWindowHandle::AppKit(handle) = window.window_handle().ok()?.as_raw() else {
             return None;

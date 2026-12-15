@@ -1,4 +1,4 @@
-use winit::{event_loop::DragIcon, icon::RgbaIcon};
+use sabine_platform::shell::DragIcon;
 
 use crate::osr::protocol::DragImage;
 
@@ -8,9 +8,10 @@ use crate::osr::protocol::DragImage;
 pub(super) fn drag_icon(image: DragImage, desktop_scale: f32) -> Option<DragIcon> {
     let image = shrunk_to(image, desktop_scale);
     let (offset_x, offset_y) = (-image.hotspot_x, -image.hotspot_y);
-    let icon = RgbaIcon::new(image.rgba, image.width, image.height).ok()?;
     Some(DragIcon {
-        icon: icon.into(),
+        rgba: image.rgba,
+        width: image.width,
+        height: image.height,
         offset_x,
         offset_y,
     })

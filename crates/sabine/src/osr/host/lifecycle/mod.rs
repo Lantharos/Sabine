@@ -9,7 +9,7 @@ pub(super) mod visibility;
 
 use std::time::Instant;
 
-use winit::monitor::MonitorHandle;
+use sabine_platform::shell::Monitor;
 
 use crate::osr::protocol::encode_component;
 
@@ -192,9 +192,8 @@ impl OsrNativeHost {
     }
 }
 
-fn monitor_frame_rate(monitor: MonitorHandle) -> Option<u32> {
+fn monitor_frame_rate(monitor: Monitor) -> Option<u32> {
     monitor
-        .current_video_mode()?
-        .refresh_rate_millihertz()
-        .map(|millihertz| millihertz.get().saturating_add(999) / 1000)
+        .refresh_rate_millihertz
+        .map(|millihertz| millihertz.saturating_add(999) / 1000)
 }

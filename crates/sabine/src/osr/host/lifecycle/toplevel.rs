@@ -1,3 +1,5 @@
+use sabine_platform::shell::Window;
+
 use crate::osr::host::native::OsrNativeHost;
 
 /// Whether the desktop maximized, fullscreened or tiled the window. Windows
@@ -27,8 +29,8 @@ impl OsrNativeHost {
         };
         ToplevelState {
             maximized: window.is_maximized(),
-            fullscreen: window.fullscreen().is_some(),
-            tiled: is_tiled(window.as_ref()),
+            fullscreen: window.is_fullscreen(),
+            tiled: is_tiled(window),
         }
     }
 
@@ -65,12 +67,11 @@ impl OsrNativeHost {
 }
 
 #[cfg(target_os = "linux")]
-fn is_tiled(window: &dyn winit::window::Window) -> bool {
-    use winit::platform::wayland::WindowExtWayland;
+fn is_tiled(window: &Window) -> bool {
     window.is_tiled()
 }
 
 #[cfg(not(target_os = "linux"))]
-fn is_tiled(_window: &dyn winit::window::Window) -> bool {
+fn is_tiled(_window: &Window) -> bool {
     false
 }

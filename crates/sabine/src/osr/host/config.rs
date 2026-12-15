@@ -84,7 +84,7 @@ impl OsrHostConfig {
     /// once.
     pub(crate) fn apply_screen_share(
         &mut self,
-        event_loop: &dyn winit::event_loop::ActiveEventLoop,
+        event_loop: &sabine_platform::shell::ActiveEventLoop,
     ) {
         let Some(share) = self.screen_share.take() else {
             return;

@@ -5,7 +5,7 @@ mod request;
 
 use std::sync::Arc;
 
-use winit::keyboard::{Key, NamedKey};
+use sabine_platform::shell::{Key, NamedKey};
 
 use crate::osr::host::native::OsrNativeHost;
 use crate::{MenuItem, MenuKind};
@@ -89,7 +89,7 @@ impl OsrNativeHost {
             request_id: request_id.to_string(),
             items,
         });
-        self.set_native_cursor(winit::cursor::CursorIcon::Default);
+        self.set_native_cursor(sabine_platform::shell::CursorIcon::Default);
         self.request_menu_redraw();
         true
     }

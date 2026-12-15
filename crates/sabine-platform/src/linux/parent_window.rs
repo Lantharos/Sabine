@@ -1,7 +1,7 @@
+use crate::shell::Window;
 use wayland_protocols::xdg::foreign::zv2::client::{
     zxdg_exported_v2::ZxdgExportedV2, zxdg_exporter_v2::ZxdgExporterV2,
 };
-use winit::window::Window;
 
 use super::wayland::Client;
 
@@ -14,7 +14,7 @@ pub struct ParentWindow {
 }
 
 impl ParentWindow {
-    pub fn export(window: &dyn Window) -> Result<Self, String> {
+    pub fn export(window: &Window) -> Result<Self, String> {
         let mut client = Client::connect(window)?;
         let surface = client.surface(window)?;
         let exporter = client

@@ -1,9 +1,6 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use winit::{
-    cursor::{Cursor, CursorIcon, CustomCursor, CustomCursorSource},
-    event_loop::ActiveEventLoop,
-};
+use sabine_platform::shell::{ActiveEventLoop, CursorIcon, CustomCursor};
 
 use crate::osr::host::native::OsrNativeHost;
 use crate::osr::protocol::{CursorImage, PageCursorMessage};
@@ -55,7 +52,7 @@ impl OsrNativeHost {
 
     pub(in crate::osr::host) fn set_page_cursor(
         &mut self,
-        event_loop: &dyn ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
         message: PageCursorMessage,
     ) {
         self.cursor.page = match message {
@@ -66,11 +63,7 @@ impl OsrNativeHost {
         self.apply_cursor();
     }
 
-    fn custom_cursor(
-        &mut self,
-        event_loop: &dyn ActiveEventLoop,
-        image: CursorImage,
-    ) -> PageCursor {
+    fn custom_cursor(&mut self, event_loop: &ActiveEventLoop, image: CursorImage) -> PageCursor {
         let mut hasher = DefaultHasher::new();
         image.hash(&mut hasher);
         let key = hasher.finish();
@@ -79,19 +72,17 @@ impl OsrNativeHost {
         {
             return PageCursor::Custom(cursor.clone());
         }
-        let source = CustomCursorSource::from_rgba(
+        match event_loop.create_custom_cursor(
             image.rgba,
             image.width,
             image.height,
-            image.hotspot_x,
-            image.hotspot_y,
-        );
-        match source.map(|source| event_loop.create_custom_cursor(source)) {
-            Ok(Ok(cursor)) => {
+            (image.hotspot_x, image.hotspot_y),
+        ) {
+            Ok(cursor) => {
                 self.cursor.custom = Some((key, cursor.clone()));
                 PageCursor::Custom(cursor)
             }
-            _ => PageCursor::default(),
+            Err(_) => PageCursor::default(),
         }
     }
 
@@ -111,8 +102,8 @@ impl OsrNativeHost {
             window.set_cursor_visible(!hidden);
         }
         match &wanted {
-            PageCursor::Icon(icon) => window.set_cursor(Cursor::Icon(*icon)),
-            PageCursor::Custom(cursor) => window.set_cursor(Cursor::Custom(cursor.clone())),
+            PageCursor::Icon(icon) => window.set_cursor(*icon),
+            PageCursor::Custom(cursor) => window.set_custom_cursor(cursor),
             PageCursor::Hidden => {}
         }
         self.cursor.applied = Some(wanted);

@@ -5,7 +5,7 @@ mod gstreamer;
 #[cfg(target_os = "windows")]
 mod mediafoundation;
 
-use winit::window::Window;
+use sabine_platform::shell::Window;
 
 #[cfg(target_os = "macos")]
 pub(super) use avfoundation::AvFoundation as Native;
@@ -23,7 +23,7 @@ pub(super) trait Backend: Default {
     type Player: Player;
 
     /// Prepares to stack surfaces beneath `window`.
-    fn attach(&mut self, window: &dyn Window) -> Result<(), String>;
+    fn attach(&mut self, window: &Window) -> Result<(), String>;
 
     /// Forgets the window after every player was unmounted.
     fn detach(&mut self);

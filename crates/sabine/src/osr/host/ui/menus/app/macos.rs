@@ -13,7 +13,7 @@ use objc2::runtime::{AnyObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{NSApplication, NSEvent, NSEventModifierFlags, NSMenu, NSMenuItem};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSString};
-use winit::event_loop::EventLoopProxy;
+use sabine_platform::shell::EventLoopProxy;
 
 use crate::menu::Accelerator;
 use crate::{MenuItem, MenuRole};

@@ -3,8 +3,8 @@
 
 use std::sync::mpsc;
 
+use sabine_platform::shell::Window;
 use sabine_platform::{KestrelAlert, KestrelAlertRole, KestrelAlerts, KestrelAnswer, ShownAlert};
-use winit::window::Window;
 
 use super::{SheetOrigin, SheetRequest};
 use crate::osr::host::native::OsrNativeHost;
@@ -37,7 +37,7 @@ impl KestrelSheets {
 impl OsrNativeHost {
     /// Hands the window's alerts to Kestrel from now on, when it draws them,
     /// starting with the ones waiting.
-    pub(in crate::osr::host) fn attach_kestrel_alerts(&mut self, window: &dyn Window) {
+    pub(in crate::osr::host) fn attach_kestrel_alerts(&mut self, window: &Window) {
         let (sender, answers) = mpsc::channel();
         let proxy = self.proxy.clone();
         let alerts = KestrelAlerts::new(window, move |id, answer| {

@@ -7,6 +7,7 @@
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
+use crate::shell::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::Win32::{
     Foundation::HWND,
@@ -19,7 +20,6 @@ use windows::Win32::{
         },
     },
 };
-use winit::window::Window;
 
 struct Watch {
     window: HWND,
@@ -36,7 +36,7 @@ pub struct CloakWatch {
 }
 
 impl CloakWatch {
-    pub fn new(window: &dyn Window, on_change: impl Fn(bool) + 'static) -> Result<Self, String> {
+    pub fn new(window: &Window, on_change: impl Fn(bool) + 'static) -> Result<Self, String> {
         let RawWindowHandle::Win32(handle) = window
             .window_handle()
             .map_err(|error| error.to_string())?

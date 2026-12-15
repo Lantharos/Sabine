@@ -1,4 +1,6 @@
-use winit::event::{MouseButton, TabletToolButton, TabletToolData, TabletToolKind, TabletToolTilt};
+use sabine_platform::shell::{
+    MouseButton, TabletToolButton, TabletToolData, TabletToolKind, TabletToolTilt,
+};
 
 use super::touch::{PEN_TOUCH_ID, TouchPhase};
 use crate::osr::host::native::OsrNativeHost;
@@ -21,7 +23,7 @@ pub(super) fn pen_mouse_button(button: TabletToolButton) -> Option<MouseButton> 
         TabletToolButton::Other(BTN_MIDDLE) => Some(MouseButton::Middle),
         TabletToolButton::Other(BTN_SIDE) => Some(MouseButton::Back),
         TabletToolButton::Other(BTN_EXTRA) => Some(MouseButton::Forward),
-        other => other.into(),
+        other => other.mouse_button(),
     }
 }
 
@@ -60,7 +62,7 @@ impl OsrNativeHost {
     }
 
     pub(super) fn pen_moved(&mut self, kind: TabletToolKind, data: TabletToolData, x: f32, y: f32) {
-        let tilt = data.clone().tilt();
+        let tilt = data.tilt;
         self.update_pen(|pen| {
             pen.eraser = kind == TabletToolKind::Eraser;
             pen.near = true;

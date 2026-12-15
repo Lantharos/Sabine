@@ -1,5 +1,5 @@
-use winit::event_loop::EventLoopProxy;
-use winit::window::Window;
+use sabine_platform::shell::EventLoopProxy;
+use sabine_platform::shell::Window;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Palette {
@@ -46,23 +46,23 @@ impl Theme {
         Self {}
     }
 
-    pub(crate) fn palette(&self, window: &dyn Window) -> Palette {
+    pub(crate) fn palette(&self, window: &Window) -> Palette {
         #[cfg(not(target_os = "macos"))]
         let dark = self
             .watcher
-            .appearance(window.theme() == Some(winit::window::Theme::Dark))
+            .appearance(window.theme() == Some(sabine_platform::shell::Theme::Dark))
             .dark;
         #[cfg(target_os = "macos")]
-        let dark = window.theme() == Some(winit::window::Theme::Dark);
+        let dark = window.theme() == Some(sabine_platform::shell::Theme::Dark);
         if dark { DARK } else { LIGHT }
     }
 
     /// The desktop's colors, for the dialogs drawn in its style.
     #[cfg(not(target_os = "macos"))]
-    pub(crate) fn scheme(&self, window: &dyn Window) -> crate::look::Scheme {
+    pub(crate) fn scheme(&self, window: &Window) -> crate::look::Scheme {
         let appearance = self
             .watcher
-            .appearance(window.theme() == Some(winit::window::Theme::Dark));
+            .appearance(window.theme() == Some(sabine_platform::shell::Theme::Dark));
         crate::look::Scheme {
             dark: appearance.dark,
             accent: appearance.accent,
