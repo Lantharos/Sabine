@@ -937,6 +937,12 @@ checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 [[package]]
 name = "dpi"
 version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
+
+[[package]]
+name = "dpi"
+version = "0.1.2"
 source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d#43be5ecb58c4403c35914489266d3321ed1c5e7d"
 
 [[package]]
@@ -2052,7 +2058,7 @@ checksum = "3e7609cfd65ff44fcff6158e8213370778297a978c1bc0633be63a79b8900a73"
 dependencies = [
  "block2 0.6.2",
  "crossbeam-channel",
- "dpi",
+ "dpi 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
  "keyboard-types",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -3182,7 +3188,7 @@ version = "0.126.0"
 dependencies = [
  "block2 0.6.2",
  "cursor-icon",
- "dpi",
+ "dpi 0.1.2 (git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d)",
  "keyboard-types",
  "log",
  "memmap2",
@@ -4754,7 +4760,7 @@ dependencies = [
  "bitflags",
  "cfg_aliases",
  "cursor-icon",
- "dpi",
+ "dpi 0.1.2 (git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d)",
  "raw-window-handle",
  "smol_str",
  "tracing",
@@ -4774,7 +4780,7 @@ source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c359144
 dependencies = [
  "android-activity",
  "bitflags",
- "dpi",
+ "dpi 0.1.2 (git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d)",
  "ndk",
  "raw-window-handle",
  "smol_str",
@@ -4790,7 +4796,7 @@ dependencies = [
  "bitflags",
  "block2 0.6.2",
  "dispatch2",
- "dpi",
+ "dpi 0.1.2 (git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d)",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-core-foundation",
@@ -4810,7 +4816,7 @@ version = "0.31.0-beta.5"
 source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d#43be5ecb58c4403c35914489266d3321ed1c5e7d"
 dependencies = [
  "block2 0.6.2",
- "dpi",
+ "dpi 0.1.2 (git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d)",
  "objc2 0.6.5",
  "objc2-core-foundation",
  "objc2-foundation 0.3.2",
@@ -4825,7 +4831,7 @@ source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c359144
 dependencies = [
  "bitflags",
  "cursor-icon",
- "dpi",
+ "dpi 0.1.2 (git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d)",
  "keyboard-types",
  "raw-window-handle",
  "smol_str",
@@ -4838,7 +4844,7 @@ version = "0.31.0-beta.5"
 source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d#43be5ecb58c4403c35914489266d3321ed1c5e7d"
 dependencies = [
  "bitflags",
- "dpi",
+ "dpi 0.1.2 (git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d)",
  "libredox",
  "orbclient",
  "raw-window-handle",
@@ -4856,7 +4862,7 @@ dependencies = [
  "bitflags",
  "block2 0.6.2",
  "dispatch2",
- "dpi",
+ "dpi 0.1.2 (git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d)",
  "objc2 0.6.5",
  "objc2-core-foundation",
  "objc2-foundation 0.3.2",
@@ -4877,7 +4883,7 @@ dependencies = [
  "bitflags",
  "concurrent-queue",
  "cursor-icon",
- "dpi",
+ "dpi 0.1.2 (git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d)",
  "js-sys",
  "pin-project",
  "raw-window-handle",
@@ -4897,7 +4903,7 @@ source = "git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c359144
 dependencies = [
  "bitflags",
  "cursor-icon",
- "dpi",
+ "dpi 0.1.2 (git+https://github.com/rust-windowing/winit?rev=43be5ecb58c4403c35914489266d3321ed1c5e7d)",
  "percent-encoding",
  "raw-window-handle",
  "smol_str",

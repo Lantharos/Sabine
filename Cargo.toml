@@ -108,7 +108,7 @@ mach2 = "0.8.1"
 raw-window-handle = "0.6.2"
 keyboard-types = { version = "0.8.3", default-features = false, features = ["std"] }
 cursor-icon = "1.2.0"
-dpi = "0.1.2"
+dpi = { git = "https://github.com/rust-windowing/winit", rev = "43be5ecb58c4403c35914489266d3321ed1c5e7d" }
 smol_str = "0.3.7"
 rfd = "0.18.0"
 roxmltree = "0.21.2"
@@ -149,9 +149,6 @@ xdg-mime = "0.4.0"
 windows = "0.62.2"
 windows-core = "0.62.2"
 zbus = { version = "6.6.0", default-features = false, features = ["tokio"] }
-
-[patch.crates-io]
-dpi = { git = "https://github.com/rust-windowing/winit", rev = "43be5ecb58c4403c35914489266d3321ed1c5e7d" }
 
 [profile.release]
 lto = "fat"
