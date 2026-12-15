@@ -259,6 +259,11 @@ impl State {
                 inputs,
             } => self.render_chrome(backdrop, ui, size, logical, scale, inputs),
             Command::RegionsChanged => self.regions_changed = true,
+            Command::CommitWindow => {
+                if self.shown {
+                    self.parent.commit();
+                }
+            }
             Command::ClearLayers => self.clear_layers(),
         }
     }

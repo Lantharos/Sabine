@@ -86,6 +86,7 @@ enum Command {
         inputs: Vec<InputStamp>,
     },
     RegionsChanged,
+    CommitWindow,
     ClearLayers,
 }
 
@@ -207,6 +208,12 @@ impl WaylandCompositor {
     /// one, since they are double-buffered state of the parent surface.
     pub(in crate::osr::host) fn regions_changed(&self) {
         self.send(Command::RegionsChanged);
+    }
+
+    /// Commits the window's surface now, since compositors such as mutter
+    /// hand the input method a text field's caret only with that commit.
+    pub(in crate::osr::host) fn commit_window(&self) {
+        self.send(Command::CommitWindow);
     }
 
     pub(in crate::osr::host) fn clear_layers(&self) {

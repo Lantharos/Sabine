@@ -178,6 +178,7 @@ impl OsrNativeHost {
                 format!("could not position the input method: {error}"),
             );
         }
+        self.apply_ime_state();
     }
 
     pub(in crate::osr::host) fn restore_ime_state(&self) {
@@ -193,6 +194,7 @@ impl OsrNativeHost {
                 format!("could not enable the input method: {error}"),
             );
         }
+        self.apply_ime_state();
     }
 
     /// Hands the input method from the page to a field the window draws,
@@ -216,12 +218,20 @@ impl OsrNativeHost {
         };
         if lent {
             report_ime(window.update_ime(&data), "move");
-            return;
+        } else {
+            if ime_purpose(self.ime_mode).is_some() {
+                report_ime(window.disable_ime(), "disable");
+            }
+            report_ime(window.enable_ime(&data), "enable");
         }
-        if ime_purpose(self.ime_mode).is_some() {
-            report_ime(window.disable_ime(), "disable");
+        self.apply_ime_state();
+    }
+
+    fn apply_ime_state(&self) {
+        #[cfg(target_os = "linux")]
+        if let Some(wayland) = &self.wayland {
+            wayland.commit_window();
         }
-        report_ime(window.enable_ime(&data), "enable");
     }
 
     /// Gives the input method back to the page once the window's field is
