@@ -1,3 +1,8 @@
+# Unreleased
+
+- Apps build on Windows and macOS again. Sabine took `dpi` from winit through a patch that apps
+  don't inherit, so they got a second copy whose types didn't match winit's.
+
 # Sabine 0.126
 
 - Linux windows talk to the Wayland compositor directly instead of through winit, and a window
