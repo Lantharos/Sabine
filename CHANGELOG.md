@@ -1,3 +1,10 @@
+# Unreleased
+
+- On Kestrel, glass comes in three materials. Maris is now the acrylic look that blurs what is
+  behind a window wider in the lightness of the surface colour, Niko and `BackdropPreference::Niko`
+  are gone, and Rina is clear or frosted as people chose. Pages still draw no tint over Maris and a
+  light one over Rina.
+
 # Sabine 0.127
 
 - Apps build on Windows and macOS again. Sabine took `dpi` from winit through a patch that apps
