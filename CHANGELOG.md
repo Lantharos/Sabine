@@ -1,5 +1,6 @@
 # Unreleased
 
+- Fix a Linux startup crash when the first frame arrived while Sabine was opening its Vulkan device.
 - On Kestrel, glass comes in three materials. Maris is now the acrylic look that blurs what is
   behind a window wider in the lightness of the surface colour, Niko and `BackdropPreference::Niko`
   are gone, and Rina is clear or frosted as people chose. Pages still draw no tint over Maris and a

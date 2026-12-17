@@ -39,6 +39,8 @@ Slots belong to one browser and are released when it closes, or replaced when th
 <Tabs syncKey="platform">
   <TabItem label="Linux">
 
+The host opens its Vulkan device in the background while Chromium starts. If the first frame arrives before the device is ready, the copy waits for that same device.
+
 Chromium renders into dma-bufs. The host imports each one into Vulkan with its DRM format modifier and copies it into one of four Sabine-owned dma-bufs per surface. The copy runs on the GPU the desktop composites on, which Chromium renders on too, matched by its DRM device node, so laptops whose page renders on one GPU never copy every frame across to another. Chromium's pooled buffers are imported once and reused.
 
 Each owned dma-buf reaches the window once, as a file descriptor on the socket with its modifier, stride and offset. The window imports it through `zwp_linux_dmabuf_v1` and attaches it directly to the Wayland subsurface for the main page, popup, or guest — with `wp_viewport` cropping and scaling. Backdrop and UI chrome layers attach `wl_shm` buffers only when changed (using a 1×1 buffer for a plain backdrop and detaching the UI subsurface when empty).

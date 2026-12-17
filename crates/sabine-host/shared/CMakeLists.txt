@@ -23,6 +23,10 @@ endif()
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CEF_ROOT}/cmake")
 find_package(CEF REQUIRED)
 
+if(OS_LINUX)
+  list(REMOVE_ITEM CEF_CXX_COMPILER_FLAGS -fno-threadsafe-statics)
+endif()
+
 if(OS_MAC)
   enable_language(OBJCXX)
   set(CMAKE_OBJCXX_STANDARD 20)
