@@ -440,11 +440,13 @@ jobs:
         if: always() && matrix.platform == 'windows-x86_64'
         uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: startup-diagnostics-${{ inputs.artifact }}
           path: ${{ runner.temp }}/sabine-msi-*.log
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
         with:
+          retention-days: 1
           name: ${{ inputs.artifact }}-${{ matrix.platform }}
           path: dist/release
           if-no-files-found: error
